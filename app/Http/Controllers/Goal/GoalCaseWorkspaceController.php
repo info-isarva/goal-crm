@@ -1132,7 +1132,7 @@ class GoalCaseWorkspaceController extends Controller
 
         $case->lender_name = $lender;
         $amount = \App\Helpers\MoneyFormatter::parseAmount(
-            $br['amount'] ?? $br['recommended_amount'] ?? $br['eligibility'] ?? $case->loan_amount
+            $br['recommended_amount'] ?? $br['amount'] ?? $br['required_amount'] ?? $case->loan_amount
         );
         if ($amount === null) {
             $amount = \App\Helpers\MoneyFormatter::parseAmount($case->loan_amount);

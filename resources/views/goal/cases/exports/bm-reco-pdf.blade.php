@@ -120,8 +120,8 @@
         <tr><td class="k">Banker Contact</td><td>{{ $txt($br['banker_contact'] ?? null) }}</td></tr>
         <tr><td class="k">Banker Mail</td><td>{{ $txt($br['banker_mail'] ?? null) }}</td></tr>
         <tr><td class="k">Requirement</td><td>{{ $txt($br['requirement'] ?? $case->product) }}</td></tr>
-        <tr><td class="k">Amount</td><td>{{ $money($br['amount'] ?? $br['recommended_amount'] ?? $case->loan_amount) }}</td></tr>
-        <tr><td class="k">Eligibility</td><td>{{ $txt($br['eligibility'] ?? null) }}</td></tr>
+        <tr><td class="k">Required Amount</td><td>{{ $money($br['amount'] ?? $br['required_amount'] ?? $case->loan_amount) }}</td></tr>
+        <tr><td class="k">Recommended Amount</td><td>{{ $money($br['recommended_amount'] ?? null) }}</td></tr>
     </table>
 
     @if($btRows !== [])
@@ -150,9 +150,6 @@
         </table>
     @endif
 
-    <h2>App &amp; Co-App Background</h2>
-    <div class="block">{{ $txt($br['background'] ?? null) }}</div>
-
     <h2>Collateral Details</h2>
     <table class="kv">
         <tr><td class="k">Type of Collateral</td><td>{{ $txt($col['type'] ?? null) }}</td></tr>
@@ -161,12 +158,6 @@
         <tr><td class="k">Construction Stage</td><td>{{ $txt($col['stage'] ?? null) }}</td></tr>
         <tr><td class="k">Type of Khata</td><td>{{ $txt($col['khata'] ?? null) }}</td></tr>
     </table>
-
-    <h2>Mitigates</h2>
-    <div class="block">{{ $txt($br['mitigants'] ?? null) }}</div>
-
-    <h2>Deviation</h2>
-    <div class="block">{{ $txt($br['deviation'] ?? 'NA') }}</div>
 
     @if(!empty($br['remarks']))
         <h2>Remarks</h2>

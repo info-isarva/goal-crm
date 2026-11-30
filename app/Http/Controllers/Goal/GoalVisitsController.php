@@ -148,12 +148,7 @@ class GoalVisitsController extends Controller
         $task->setRelation('loanCase', $case);
         GoalNotify::visitAssigned($task, User::query()->find((int) $data['assigned_to']));
 
-        return redirect()
-            ->route('goal.visits.index', [
-                'cal' => $dueAt->format('Y-m'),
-                'day' => $dueAt->format('Y-m-d'),
-            ])
-            ->with('success', $typeLabel.' scheduled.');
+        return $this->visitsRedirect($request, $dueAt, $typeLabel.' scheduled.');
     }
 
     public function update(Request $request, GoalCaseTask $task)
@@ -205,12 +200,7 @@ class GoalVisitsController extends Controller
             GoalNotify::visitAssigned($task, User::query()->find((int) $data['assigned_to']));
         }
 
-        return redirect()
-            ->route('goal.visits.index', [
-                'cal' => $dueAt->format('Y-m'),
-                'day' => $dueAt->format('Y-m-d'),
-            ])
-            ->with('success', 'Task updated.');
+        return $this->visitsRedirect($request, $dueAt, 'Task updated.');
     }
 
     public function complete(Request $request, GoalCaseTask $task)
@@ -246,6 +236,11 @@ class GoalVisitsController extends Controller
             'related_id' => $task->id,
             'body' => $data['notes'] ?? null,
         ]);
+
+        $returnTo = (string) $request->input('return_to', '');
+        if ($returnTo !== '' && str_starts_with($returnTo, url('/goal/cases/'))) {
+            return redirect()->to($returnTo)->with('success', 'Task marked complete.');
+        }
 
         return back()->with('success', 'Task marked complete.');
     }
@@ -302,6 +297,30 @@ class GoalVisitsController extends Controller
             'customer-visits-'.$stamp.'.'.$ext,
             $writerType
         );
+    }
+
+    /**
+     * Prefer returning to the case Follow-ups tab when scheduled from workspace;
+     * otherwise land on the Visits hub calendar day.
+     */
+    protected function visitsRedirect(Request $request, Carbon $dueAt, string $message)
+    {
+        $returnTo = (string) $request->input('return_to', '');
+        if ($returnTo !== '' && str_starts_with($returnTo, url('/goal/cases/'))) {
+            return redirect()->to($returnTo)->with('success', $message);
+        }
+
+        $referer = (string) $request->headers->get('referer', '');
+        if ($referer !== '' && str_contains($referer, '/goal/cases/')) {
+            return redirect()->to($referer)->with('success', $message);
+        }
+
+        return redirect()
+            ->route('goal.visits.index', [
+                'cal' => $dueAt->format('Y-m'),
+                'day' => $dueAt->format('Y-m-d'),
+            ])
+            ->with('success', $message);
     }
 
     /**

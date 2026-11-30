@@ -220,7 +220,7 @@
                 </div>
             </div>
 
-            {{-- Requirement & Eligibility --}}
+            {{-- Requirement --}}
             @php
                 $sugBankName = (string) ($br['suggested_bank'] ?? '');
                 $sugBankCode = (string) ($br['bank_code'] ?? '');
@@ -232,7 +232,7 @@
             <div class="cw-card-tw cw-reco-req">
                 <div class="cw-card-head">
                     <span class="cw-ico cw-ico-blue"><i class="bi bi-clipboard-check"></i></span>
-                    <h6 class="cw-card-title">Requirement &amp; Eligibility</h6>
+                    <h6 class="cw-card-title">Requirement</h6>
                 </div>
                 <div class="cw-reco-req-body">
                     <div class="cw-reco-bank-block">
@@ -293,16 +293,25 @@
                     </div>
 
                     @php
-                        $recoAmountRaw = $br['amount'] ?? $br['recommended_amount'] ?? null;
-                        $recoAmountNorm = is_string($recoAmountRaw)
-                            ? str_replace([',', ' '], '', trim($recoAmountRaw))
-                            : $recoAmountRaw;
-                        $recoAmountEmpty = $recoAmountRaw === null
-                            || $recoAmountRaw === ''
-                            || (is_numeric($recoAmountNorm) && (float) $recoAmountNorm == 0.0);
-                        $recoAmountValue = ! $recoAmountEmpty
-                            ? $recoAmountRaw
+                        // Required = customer need (case/lead loan amount). Recommended = BM proposal (separate).
+                        $requiredRaw = $br['amount'] ?? $br['required_amount'] ?? null;
+                        $recommendedRaw = $br['recommended_amount'] ?? null;
+                        // Legacy: older records stored the single amount only under recommended_amount.
+                        if (($requiredRaw === null || $requiredRaw === '') && filled($recommendedRaw)
+                            && ! array_key_exists('amount', $br) && ! array_key_exists('required_amount', $br)) {
+                            $requiredRaw = $recommendedRaw;
+                            $recommendedRaw = null;
+                        }
+                        $requiredNorm = is_string($requiredRaw)
+                            ? str_replace([',', ' '], '', trim($requiredRaw))
+                            : $requiredRaw;
+                        $requiredEmpty = $requiredRaw === null
+                            || $requiredRaw === ''
+                            || (is_numeric($requiredNorm) && (float) $requiredNorm == 0.0);
+                        $requiredAmountValue = ! $requiredEmpty
+                            ? $requiredRaw
                             : ($case->loan_amount ?? ($case->lead->loan_amount ?? ''));
+                        $recommendedAmountValue = $recommendedRaw ?? '';
                         $recoRequirementValue = filled($br['requirement'] ?? null)
                             ? (string) $br['requirement']
                             : (string) ($case->product ?? '');
@@ -312,14 +321,24 @@
                     @endphp
                     <div class="cw-reco-req-top">
                         <div>
+                            <label class="cw-label">Required Amount</label>
+                            <div class="cw-input-group">
+                                <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
+                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal"
+                                       name="bm_reco[amount]" value="{{ $requiredAmountValue }}"
+                                       placeholder="From lead / case loan amount" {{ $ro }}>
+                            </div>
+                            <div class="cw-field-hint">Customer required amount (from lead / case).</div>
+                        </div>
+                        <div>
                             <label class="cw-label">Recommended Amount</label>
                             <div class="cw-input-group">
                                 <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
                                 <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal"
-                                       name="bm_reco[amount]" value="{{ $recoAmountValue }}"
-                                       placeholder="From lead loan amount" {{ $ro }}>
+                                       name="bm_reco[recommended_amount]" value="{{ $recommendedAmountValue }}"
+                                       placeholder="BM recommended amount" {{ $ro }}>
                             </div>
-                            <div class="cw-field-hint">Prefills from lead / case loan amount; you can revise before submit.</div>
+                            <div class="cw-field-hint">Amount the BM recommends for bank login.</div>
                         </div>
                         <div>
                             <label class="cw-label">Requirement</label>
@@ -334,37 +353,11 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div>
-                            <label class="cw-label">Eligibility</label>
-                            <div class="cw-input-group">
-                                <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal"
-                                       name="bm_reco[eligibility]" value="{{ $br['eligibility'] ?? '' }}"
-                                       placeholder="0.00" {{ $ro }}>
-                            </div>
-                        </div>
                     </div>
 
                     <div>
-                        <label class="cw-label">App &amp; Co-App Background</label>
-                        <textarea class="cw-textarea" rows="3" name="bm_reco[background]" placeholder="Background notes" {{ $ro }}>{{ $br['background'] ?? '' }}</textarea>
-                    </div>
-
-                    <div class="cw-reco-req-mid">
-                        <div>
-                            <label class="cw-label">Mitigants</label>
-                            <textarea class="cw-textarea" rows="5" name="bm_reco[mitigants]" placeholder="Mitigants" {{ $ro }}>{{ $br['mitigants'] ?? '' }}</textarea>
-                        </div>
-                        <div class="cw-reco-req-side">
-                            <div>
-                                <label class="cw-label">Deviation</label>
-                                <input class="cw-input" name="bm_reco[deviation]" value="{{ $br['deviation'] ?? '' }}" placeholder="Deviation" {{ $ro }}>
-                            </div>
-                            <div>
-                                <label class="cw-label">Remarks</label>
-                                <textarea class="cw-textarea" rows="3" name="bm_reco[remarks]" placeholder="Remarks" {{ $ro }}>{{ $br['remarks'] ?? '' }}</textarea>
-                            </div>
-                        </div>
+                        <label class="cw-label">Remarks</label>
+                        <textarea class="cw-textarea" rows="3" name="bm_reco[remarks]" placeholder="Remarks" {{ $ro }}>{{ $br['remarks'] ?? '' }}</textarea>
                     </div>
 
                     <div class="cw-reco-req-bottom">

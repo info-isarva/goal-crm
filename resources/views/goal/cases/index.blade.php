@@ -89,32 +89,12 @@
 .lc-page .doc-progress.ok{background:#dcfce7;color:#15803d}
 .lc-page .doc-progress.bad{background:#fee2e2;color:#b91c1c}
 
-.lc-page .lc-tabs-card,
 .lc-page .lc-filter-card,
 .lc-page .table-card{
     background:#fff;border:1px solid #e8edf5;border-radius:16px;
     box-shadow:0 10px 28px rgba(148,163,184,.14);
 }
-.lc-page .lc-tabs-card{
-    padding:.7rem .85rem;margin-bottom:.85rem;
-}
 .lc-page .lc-filter-card{padding:1rem 1.15rem;margin-bottom:1.15rem}
-.lc-page .status-tabs{
-    display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;
-}
-.lc-page .status-tab{
-    display:inline-flex;align-items:center;gap:7px;
-    height:38px;padding:0 14px;border-radius:999px;
-    border:0;background:transparent;color:#334155;
-    font-size:.86rem;font-weight:600;text-decoration:none;
-    transition:background .15s,color .15s,box-shadow .15s;
-}
-.lc-page .status-tab i{font-size:.95rem;opacity:.9}
-.lc-page .status-tab:hover{background:#f8fafc;color:#0f172a}
-.lc-page .status-tab.active{
-    background:var(--theme-primary);color:#fff;
-    box-shadow:0 6px 14px var(--theme-primary-ring);
-}
 .lc-page .filter-grid{
     display:grid;
     grid-template-columns:minmax(200px,1.5fr) repeat(3,minmax(130px,1fr)) minmax(180px,1.1fr) auto;
@@ -347,17 +327,6 @@
     .lc-page .stat-body,
     .lc-page .stat-value-row{display:contents}
 
-    /* Status tabs: swipe row */
-    .lc-page .lc-tabs-card{padding:.45rem;margin-bottom:.7rem;border-radius:14px}
-    .lc-page .status-tabs{
-        flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
-        gap:4px;scrollbar-width:none;padding:2px;
-    }
-    .lc-page .status-tabs::-webkit-scrollbar{display:none}
-    .lc-page .status-tab{
-        flex:0 0 auto;height:36px;padding:0 12px;font-size:.78rem;gap:5px;
-    }
-
     /* Filters */
     .lc-page .lc-filter-card{padding:.85rem .85rem;margin-bottom:.7rem;border-radius:14px}
     .lc-page .filter-grid{grid-template-columns:1fr;gap:10px}
@@ -420,7 +389,7 @@
 @section('content')
 @php
     $statusLabel = function ($status) {
-        return $status === 'Processing' ? 'In Process' : $status;
+        return (string) $status;
     };
     /** Case workflow status, refined by BM reco while still Draft. */
     $displayCaseStatus = function ($case) {
@@ -680,7 +649,7 @@
             <div class="col-6 col-md">
                 <a class="stat-tile tone-orange {{ $tab === 'in_process' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('in_process')) }}">
                     <span class="stat-icon"><i class="bi bi-hourglass-split"></i></span>
-                    <div class="stat-meta"><p class="stat-label">In Process</p><span class="stat-chip">Active pipeline</span></div>
+                    <div class="stat-meta"><p class="stat-label">Processing</p><span class="stat-chip">Bank processing</span></div>
                     <div class="stat-value">{{ number_format($kpis['in_process']) }}</div>
                 </a>
             </div>
@@ -707,19 +676,6 @@
             </div>
         @endif
     </div>
-
-    @unless($isModuleHub)
-    <div class="lc-tabs-card">
-        <div class="status-tabs">
-            @foreach($tabs as $key => $meta)
-                <a href="{{ route('goal.cases.index', $tabQuery($key)) }}"
-                   class="status-tab {{ $tab === $key ? 'active' : '' }}">
-                    <i class="bi {{ $meta['icon'] }}"></i> {{ $meta['label'] }}
-                </a>
-            @endforeach
-        </div>
-    </div>
-    @endunless
 
     <div class="lc-filter-card">
         <form method="GET" action="{{ route('goal.cases.index') }}" class="filter-grid" id="lcFilterForm">

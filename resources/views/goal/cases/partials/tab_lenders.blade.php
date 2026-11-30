@@ -3,7 +3,7 @@
     $recoBankStatus = (string) ($brBank['approval_status'] ?? $brBank['status'] ?? '');
     $showApprovedBank = $recoBankStatus === 'Approved' && filled($brBank['suggested_bank'] ?? null);
     $recoAmountDisp = \App\Helpers\MoneyFormatter::formatIndian(
-        $brBank['amount'] ?? $brBank['recommended_amount'] ?? $case->loan_amount,
+        $brBank['recommended_amount'] ?? $brBank['amount'] ?? $brBank['required_amount'] ?? $case->loan_amount,
         2
     );
     $approvedAtDisp = null;

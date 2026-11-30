@@ -254,7 +254,7 @@ class GoalLoanCaseController extends Controller
         $tabs = [
             'all' => ['label' => 'All Cases', 'icon' => 'bi-layers'],
             'mine' => ['label' => 'My Cases', 'icon' => 'bi-person'],
-            'in_process' => ['label' => 'In Process', 'icon' => 'bi-hourglass-split'],
+            'in_process' => ['label' => 'Processing', 'icon' => 'bi-hourglass-split'],
             'bank_query' => ['label' => 'Bank Query', 'icon' => 'bi-bank'],
             'sanctioned' => ['label' => 'Sanctioned', 'icon' => 'bi-check-circle'],
             'disbursed' => ['label' => 'Disbursed', 'icon' => 'bi-coin'],
