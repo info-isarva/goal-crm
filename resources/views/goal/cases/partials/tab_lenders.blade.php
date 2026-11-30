@@ -160,19 +160,19 @@
                     <div class="table-responsive">
                         <table class="table mb-0 align-middle cw-lender-table cw-stage-table">
                             <colgroup>
-                                <col style="width:16%">
                                 <col style="width:15%">
-                                <col style="width:24%">
+                                <col style="width:14%">
                                 <col style="width:28%">
-                                <col style="width:17%">
+                                <col style="width:18%">
+                                <col style="width:25%">
                             </colgroup>
                             <thead>
                                 <tr>
                                     <th>Stage</th>
                                     <th>Status</th>
-                                    <th>Action</th>
                                     <th>Details</th>
                                     <th>Updated On</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -221,6 +221,45 @@
                                             @else
                                                 <span class="cw-stage-status is-locked"><i class="bi bi-lock"></i> Locked</span>
                                             @endif
+                                        </td>
+                                        <td data-label="Details">
+                                            @if($isLogin)
+                                                @if($hasLoginId)
+                                                    <span class="cw-login-id">{{ $ba->application_ref }}</span>
+                                                @else
+                                                    <span class="cw-login-id is-missing">Not added</span>
+                                                @endif
+                                            @elseif($isSanction)
+                                                @if($hasSanctionFile)
+                                                    <div class="cw-stage-details">
+                                                        <button type="button"
+                                                                class="cw-stage-file"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwSanctionPreviewModal"
+                                                                data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
+                                                                data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
+                                                                data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
+                                                            <i class="bi bi-file-earmark-pdf"></i>
+                                                            {{ $fileName !== '' ? $fileName : 'View file' }}
+                                                        </button>
+                                                        @if(filled($note))
+                                                            <span class="cw-stage-note" title="{{ $note }}">{{ \Illuminate\Support\Str::limit($note, 70) }}</span>
+                                                        @endif
+                                                    </div>
+                                                @else
+                                                    <span class="cw-stage-muted">File required</span>
+                                                @endif
+                                            @elseif(filled($note))
+                                                <span class="cw-stage-note" title="{{ $note }}">
+                                                    <span class="cw-stage-note-label">Query added:</span>
+                                                    {{ \Illuminate\Support\Str::limit($note, 80) }}
+                                                </span>
+                                            @else
+                                                <span class="cw-stage-optional">No query (optional)</span>
+                                            @endif
+                                        </td>
+                                        <td data-label="Updated On">
+                                            <span class="cw-stage-updated">{{ $updatedDisp }}</span>
                                         </td>
                                         <td data-label="Action">
                                             <div class="cw-stage-actions">
@@ -305,45 +344,6 @@
                                                     </form>
                                                 @endif
                                             </div>
-                                        </td>
-                                        <td data-label="Details">
-                                            @if($isLogin)
-                                                @if($hasLoginId)
-                                                    <span class="cw-login-id">{{ $ba->application_ref }}</span>
-                                                @else
-                                                    <span class="cw-login-id is-missing">Not added</span>
-                                                @endif
-                                            @elseif($isSanction)
-                                                @if($hasSanctionFile)
-                                                    <div class="cw-stage-details">
-                                                        <button type="button"
-                                                                class="cw-stage-file"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#cwSanctionPreviewModal"
-                                                                data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
-                                                                data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
-                                                                data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
-                                                            <i class="bi bi-file-earmark-pdf"></i>
-                                                            {{ $fileName !== '' ? $fileName : 'View file' }}
-                                                        </button>
-                                                        @if(filled($note))
-                                                            <span class="cw-stage-note" title="{{ $note }}">{{ \Illuminate\Support\Str::limit($note, 70) }}</span>
-                                                        @endif
-                                                    </div>
-                                                @else
-                                                    <span class="cw-stage-muted">File required</span>
-                                                @endif
-                                            @elseif(filled($note))
-                                                <span class="cw-stage-note" title="{{ $note }}">
-                                                    <span class="cw-stage-note-label">Query added:</span>
-                                                    {{ \Illuminate\Support\Str::limit($note, 80) }}
-                                                </span>
-                                            @else
-                                                <span class="cw-stage-optional">No query (optional)</span>
-                                            @endif
-                                        </td>
-                                        <td data-label="Updated On">
-                                            <span class="cw-stage-updated">{{ $updatedDisp }}</span>
                                         </td>
                                     </tr>
                                 @endforeach
