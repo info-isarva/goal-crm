@@ -959,7 +959,7 @@ class GoalCaseWorkspaceController extends Controller
     }
 
     /**
-     * Submit BM Recommendation for Cluster approval.
+     * Sales submits recommendation → BM review queue.
      */
     public function submitBmReco(Request $request, GoalLoanCase $case)
     {
@@ -970,8 +970,8 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         $br = is_array($case->bm_reco) ? $case->bm_reco : [];
-        $status = (string) ($br['approval_status'] ?? $br['status'] ?? 'Draft');
-        if (! in_array($status, ['Draft', 'Rejected', ''], true)) {
+        $status = $this->normalizeRecoStatus((string) ($br['approval_status'] ?? $br['status'] ?? 'Draft'));
+        if (! in_array($status, ['Draft', 'Rejected'], true)) {
             return $this->ajaxFail([
                 'bm_reco' => 'Recommendation is already '.$status.'.',
             ], 'recommendation');
@@ -984,8 +984,8 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         $user = auth()->user();
-        $br['approval_status'] = 'Submitted';
-        $br['status'] = 'Submitted';
+        $br['approval_status'] = 'Pending BM';
+        $br['status'] = 'Pending BM';
         $br['by'] = (string) ($user->name ?? '');
         $br['by_user_id'] = (int) $user->id;
         $br['submitted_at'] = now()->toDateTimeString();
@@ -994,46 +994,69 @@ class GoalCaseWorkspaceController extends Controller
         if (! filled($br['date'] ?? null)) {
             $br['date'] = now()->format('d-m-Y');
         }
-        unset($br['rejection_reason'], $br['rejected_at'], $br['rejected_by'], $br['rejected_by_id']);
+        unset(
+            $br['rejection_reason'],
+            $br['rejected_at'],
+            $br['rejected_by'],
+            $br['rejected_by_id'],
+            $br['bm_reviewed_at'],
+            $br['bm_reviewed_by'],
+            $br['bm_reviewed_by_id'],
+            $br['approved_at'],
+            $br['approved_by'],
+            $br['approved_by_id']
+        );
 
         $case->bm_reco = $br;
         $case->save();
 
-        GoalCaseAudit::record($case, 'bm_reco', 'BM Recommendation submitted for Cluster approval', $user, [
+        GoalCaseAudit::record($case, 'bm_reco', 'Recommendation submitted for BM review', $user, [
             'by' => $br['by'],
             'suggested_bank' => $br['suggested_bank'] ?? null,
         ]);
 
-        return $this->ajaxOk('Recommendation submitted for Cluster approval.', 'recommendation');
+        return $this->ajaxOk('Recommendation submitted for BM review.', 'recommendation');
     }
 
     /**
-     * Cluster review — Approve or Reject BM Recommendation.
+     * Two-step review: BM approve/reject → Cluster (final) approve/reject.
+     * RD / MD are not part of this chain — Cluster is last.
      */
     public function reviewBmReco(Request $request, GoalLoanCase $case)
     {
         $user = auth()->user();
-        $canApprove = in_array((int) ($user->crm_role_type ?? -1), [0, 4, 5, 6, 7], true) // Super/MD/CEO/RD/Cluster
-            || $user->isSuperAdmin()
-            || $user->hasCrmPermission('approve_bm_reco_guard')
-            || $user->hasCrmPermission('manage_permissions_guard');
-        if (! $canApprove) {
-            abort(403, 'You do not have permission to approve BM Recommendations.');
-        }
         $this->assertCaseInScope($case);
 
         $data = $request->validate([
             'review_action' => 'required|in:Approved,Rejected',
             'rejection_reason' => 'nullable|string|max:500',
         ]);
-        // Back-compat if any older clients still post "action"
         $reviewAction = (string) ($data['review_action'] ?? $request->input('action') ?? '');
 
         $br = is_array($case->bm_reco) ? $case->bm_reco : [];
-        $status = (string) ($br['approval_status'] ?? $br['status'] ?? 'Draft');
-        if ($status !== 'Submitted') {
+        $status = $this->normalizeRecoStatus((string) ($br['approval_status'] ?? $br['status'] ?? 'Draft'));
+
+        $role = (int) ($user->crm_role_type ?? -1);
+        $job = strtolower(trim((string) ($user->job_role ?? '')));
+        $isSuper = $user->isSuperAdmin() || $user->hasCrmPermission('manage_permissions_guard');
+        $isBm = $role === 8 || in_array($job, ['bm', 'branch_manager'], true)
+            || $user->hasCrmPermission('bm_allocation_guard');
+        $isCluster = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
+
+        $stage = null;
+        if (in_array($status, ['Pending BM', 'Submitted'], true)) {
+            $stage = 'bm';
+            if (! $isBm && ! $isSuper) {
+                abort(403, 'Only the Branch Manager can review this recommendation.');
+            }
+        } elseif ($status === 'Pending Cluster') {
+            $stage = 'cluster';
+            if (! $isCluster && ! $isSuper) {
+                abort(403, 'Only the Cluster Head can give final approval.');
+            }
+        } else {
             return $this->ajaxFail([
-                'bm_reco' => 'Only a Submitted recommendation can be reviewed.',
+                'bm_reco' => 'This recommendation is not awaiting review ('.$status.').',
             ], 'recommendation');
         }
 
@@ -1043,27 +1066,39 @@ class GoalCaseWorkspaceController extends Controller
             ], 'recommendation');
         }
 
-        if ($reviewAction === 'Approved') {
-            $br['approval_status'] = 'Approved';
-            $br['status'] = 'Approved';
-            $br['approved_at'] = now()->toDateTimeString();
-            $br['approved_by'] = (string) ($user->name ?? '');
-            $br['approved_by_id'] = (int) $user->id;
-            unset($br['rejection_reason'], $br['rejected_at'], $br['rejected_by'], $br['rejected_by_id']);
-        } else {
+        $advanced = false;
+        $bankAppCreated = false;
+        $nextStatus = $status;
+
+        if ($reviewAction === 'Rejected') {
             $br['approval_status'] = 'Rejected';
             $br['status'] = 'Rejected';
             $br['rejection_reason'] = trim((string) $data['rejection_reason']);
             $br['rejected_at'] = now()->toDateTimeString();
             $br['rejected_by'] = (string) ($user->name ?? '');
             $br['rejected_by_id'] = (int) $user->id;
-        }
+            $br['rejected_stage'] = $stage;
+            $nextStatus = 'Rejected';
+        } elseif ($stage === 'bm') {
+            // BM approve → send to Cluster (not final)
+            $br['approval_status'] = 'Pending Cluster';
+            $br['status'] = 'Pending Cluster';
+            $br['bm_reviewed_at'] = now()->toDateTimeString();
+            $br['bm_reviewed_by'] = (string) ($user->name ?? '');
+            $br['bm_reviewed_by_id'] = (int) $user->id;
+            unset($br['rejection_reason'], $br['rejected_at'], $br['rejected_by'], $br['rejected_by_id'], $br['rejected_stage']);
+            $nextStatus = 'Pending Cluster';
+        } else {
+            // Cluster approve → final
+            $br['approval_status'] = 'Approved';
+            $br['status'] = 'Approved';
+            $br['approved_at'] = now()->toDateTimeString();
+            $br['approved_by'] = (string) ($user->name ?? '');
+            $br['approved_by_id'] = (int) $user->id;
+            unset($br['rejection_reason'], $br['rejected_at'], $br['rejected_by'], $br['rejected_by_id'], $br['rejected_stage']);
+            $nextStatus = 'Approved';
 
-        $case->bm_reco = $br;
-
-        $advanced = false;
-        $bankAppCreated = false;
-        if ($reviewAction === 'Approved') {
+            $case->bm_reco = $br;
             $bankAppCreated = $this->syncApprovedRecoToBanking($case, $br, $user);
 
             if ($case->status === 'Draft') {
@@ -1081,14 +1116,28 @@ class GoalCaseWorkspaceController extends Controller
             }
         }
 
+        $case->bm_reco = $br;
         $case->save();
 
-        $auditTitle = 'BM Recommendation '.$reviewAction;
-        if ($reviewAction === 'Rejected' && filled($br['rejection_reason'] ?? null)) {
-            $auditTitle .= ' — '.$br['rejection_reason'];
+        if ($reviewAction === 'Rejected') {
+            $auditTitle = 'Recommendation rejected by '.($stage === 'bm' ? 'BM' : 'Cluster');
+            if (filled($br['rejection_reason'] ?? null)) {
+                $auditTitle .= ' — '.$br['rejection_reason'];
+            }
+            $msg = 'Recommendation rejected. Sales can revise and resubmit.';
+            $tab = 'recommendation';
+        } elseif ($stage === 'bm') {
+            $auditTitle = 'BM approved recommendation — sent to Cluster';
+            $msg = 'BM approved. Recommendation sent to Cluster for final approval.';
+            $tab = 'recommendation';
         } else {
-            $auditTitle .= ($advanced ? ' — case moved to Ready for Login' : '')
+            $auditTitle = 'Cluster approved recommendation'
+                .($advanced ? ' — case moved to Ready for Login' : '')
                 .($bankAppCreated ? ' — bank application created' : '');
+            $msg = 'Cluster approved recommendation.'
+                .($bankAppCreated ? ' Bank details added under Banking.' : '')
+                .($advanced ? ' Case is Ready for Login.' : '');
+            $tab = 'banking';
         }
 
         GoalCaseAudit::record(
@@ -1102,8 +1151,11 @@ class GoalCaseWorkspaceController extends Controller
                     : null,
                 'meta' => [
                     'action' => $reviewAction,
+                    'stage' => $stage,
+                    'next_status' => $nextStatus,
                     'rejection_reason' => $br['rejection_reason'] ?? null,
                     'rejected_by' => $br['rejected_by'] ?? null,
+                    'bm_reviewed_by' => $br['bm_reviewed_by'] ?? null,
                     'approved_by' => $br['approved_by'] ?? null,
                     'case_status' => $case->status,
                     'suggested_bank' => $br['suggested_bank'] ?? null,
@@ -1111,13 +1163,18 @@ class GoalCaseWorkspaceController extends Controller
             ]
         );
 
-        $msg = $reviewAction === 'Approved'
-            ? ('Recommendation approved.'
-                .($bankAppCreated ? ' Bank details added under Banking.' : '')
-                .($advanced ? ' Case is Ready for Login.' : ''))
-            : 'Recommendation rejected. BM can revise and resubmit.';
+        return $this->ajaxOk($msg, $tab);
+    }
 
-        return $this->ajaxOk($msg, $reviewAction === 'Approved' ? 'banking' : 'recommendation');
+    /** Legacy "Submitted" = Pending BM. */
+    protected function normalizeRecoStatus(string $status): string
+    {
+        $status = trim($status);
+        if ($status === '' || $status === 'Submitted') {
+            return $status === 'Submitted' ? 'Pending BM' : 'Draft';
+        }
+
+        return $status;
     }
 
     /**

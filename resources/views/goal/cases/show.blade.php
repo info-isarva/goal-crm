@@ -2037,6 +2037,7 @@
             $canSubmitReco = $canSubmitReco ?? false;
             $canApproveReco = $canApproveReco ?? false;
             $recoStatus = $recoStatus ?? 'Draft';
+            $recoReviewStage = $recoReviewStage ?? null;
             $roPage = $ro;
             $disPage = $dis;
             $ro = $canEditReco ? '' : 'readonly';
@@ -2048,10 +2049,10 @@
             <input type="hidden" name="customer_name" value="{{ old('customer_name', $case->customer_name) }}">
             <input type="hidden" name="mobile" value="{{ old('mobile', $case->mobile) }}">
             @include('goal.cases.partials.customer_extras')
-            @if($canEditReco || $canSubmitReco || $canApproveReco || in_array($recoStatus, ['Submitted', 'Approved', 'Rejected'], true))
+            @if($canEditReco || $canSubmitReco || $canApproveReco || in_array($recoStatus, ['Pending BM', 'Pending Cluster', 'Submitted', 'Approved', 'Rejected'], true))
             @php
                 $recoStickyTone = match ($recoStatus) {
-                    'Submitted' => 'is-submitted',
+                    'Pending BM', 'Pending Cluster', 'Submitted' => 'is-submitted',
                     'Approved' => 'is-approved',
                     'Rejected' => 'is-rejected',
                     default => '',
@@ -2060,21 +2061,25 @@
             @endphp
             <div class="cw-footer cw-reco-sticky-bar {{ $recoStickyTone }}">
                 <div class="hint mb-0 cw-reco-sticky-hint">
-                    @if($canApproveReco)
-                        Status: <strong>Submitted</strong> — approve to push bank details into Banking, or reject with a reason.
-                    @elseif($recoStatus === 'Submitted')
-                        Status: <strong>Submitted</strong> — awaiting Cluster / RD / MD approval before banking.
+                    @if($canApproveReco && $recoReviewStage === 'bm')
+                        Status: <strong>Pending BM</strong> — BM can approve (sends to Cluster) or reject with a reason.
+                    @elseif($canApproveReco && $recoReviewStage === 'cluster')
+                        Status: <strong>Pending Cluster</strong> — Cluster final approval pushes bank details into Banking, or reject with a reason.
+                    @elseif($recoStatus === 'Pending BM' || $recoStatus === 'Submitted')
+                        Status: <strong>Pending BM</strong> — awaiting Branch Manager review.
+                    @elseif($recoStatus === 'Pending Cluster')
+                        Status: <strong>Pending Cluster</strong> — awaiting Cluster final approval.
                     @elseif($recoStatus === 'Approved')
                         Status: <strong>Approved</strong> — bank details are available under Banking.
                     @elseif($recoStatus === 'Rejected')
-                        Status: <strong>Rejected</strong> — revise, save, then resubmit for approval.
+                        Status: <strong>Rejected</strong> — revise, save, then resubmit for BM review.
                         @if(!empty($brSticky['rejection_reason']))
                             <span class="cw-reco-sticky-reason">Reason: {{ $brSticky['rejection_reason'] }}</span>
                         @endif
                     @elseif($canSubmitReco)
-                        Status: <strong>Draft</strong> — save first if you changed fields, then submit for Cluster / RD / MD.
+                        Status: <strong>Draft</strong> — save first if you changed fields, then submit for BM review.
                     @else
-                        Status: <strong>Draft</strong> — save, then submit for Cluster / RD / MD approval.
+                        Status: <strong>Draft</strong> — save, then submit for BM review.
                     @endif
                 </div>
                 <div class="cw-reco-sticky-actions">
@@ -2087,7 +2092,11 @@
                             </button>
                         </div>
                         <button type="submit" form="cwBmRecoApproveForm" class="btn-reco-approve">
-                            <i class="bi bi-check2-circle"></i> Approve
+                            @if($recoReviewStage === 'bm')
+                                <i class="bi bi-check2-circle"></i> Approve &amp; Send to Cluster
+                            @else
+                                <i class="bi bi-check2-circle"></i> Approve (Final)
+                            @endif
                         </button>
                     @else
                         <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'overview']) }}" class="btn btn-outline-secondary" style="height:42px;border-radius:10px;display:inline-flex;align-items:center;white-space:nowrap;">Cancel</a>
@@ -2096,7 +2105,7 @@
                         @endif
                         @if($canSubmitReco)
                             <button type="submit" form="cwBmRecoSubmitForm" class="btn-reco-submit">
-                                <i class="bi bi-send-check"></i> Submit for Approval
+                                <i class="bi bi-send-check"></i> Submit for BM Review
                             </button>
                         @endif
                     @endif

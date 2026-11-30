@@ -3,9 +3,11 @@
     <div class="cw-extra-section" id="cwBmReco">
         @php
             $recoStatusUi = $recoStatus ?? (string) ($br['approval_status'] ?? $br['status'] ?? 'Draft');
-            if ($recoStatusUi === '') { $recoStatusUi = 'Draft'; }
+            if ($recoStatusUi === '' || $recoStatusUi === 'Submitted') {
+                $recoStatusUi = $recoStatusUi === 'Submitted' ? 'Pending BM' : 'Draft';
+            }
             $recoStatusClass = match ($recoStatusUi) {
-                'Submitted' => 'is-submitted',
+                'Pending BM', 'Pending Cluster', 'Submitted' => 'is-submitted',
                 'Approved' => 'is-approved',
                 'Rejected' => 'is-rejected',
                 default => 'is-draft',
@@ -25,6 +27,7 @@
                 }
             };
             $approvedAtUi = $fmtRecoAt($br['approved_at'] ?? null);
+            $bmReviewedAtUi = $fmtRecoAt($br['bm_reviewed_at'] ?? null);
             $rejectedAtUi = $fmtRecoAt($br['rejected_at'] ?? null);
         @endphp
         <div class="cw-reco-banner {{ $recoStatusClass }}">
@@ -34,7 +37,7 @@
                         <i class="bi bi-x-octagon"></i>
                     @elseif($recoStatusUi === 'Approved')
                         <i class="bi bi-check2-circle"></i>
-                    @elseif($recoStatusUi === 'Submitted')
+                    @elseif(in_array($recoStatusUi, ['Pending BM', 'Pending Cluster', 'Submitted'], true))
                         <i class="bi bi-hourglass-split"></i>
                     @else
                         <i class="bi bi-lightbulb"></i>
@@ -44,14 +47,18 @@
                 </div>
                 <div class="cw-reco-banner-sub">
                     Proposal brief for <strong>{{ strtoupper($case->customer_name) }}</strong>
-                    @if($recoStatusUi === 'Submitted')
-                        · Awaiting Cluster / RD / MD approval
+                    @if($recoStatusUi === 'Pending BM' || $recoStatusUi === 'Submitted')
+                        · Awaiting Branch Manager review
+                    @elseif($recoStatusUi === 'Pending Cluster')
+                        · BM approved{{ !empty($br['bm_reviewed_by']) ? ' by '.$br['bm_reviewed_by'] : '' }}
+                        @if($bmReviewedAtUi) · {{ $bmReviewedAtUi }} @endif
+                        · Awaiting Cluster final approval
                     @elseif($recoStatusUi === 'Approved')
-                        · Approved{{ !empty($br['approved_by']) ? ' by '.$br['approved_by'] : '' }}
+                        · Approved by Cluster{{ !empty($br['approved_by']) ? ' ('.$br['approved_by'].')' : '' }}
                         @if($approvedAtUi) · {{ $approvedAtUi }} @endif
                         · Ready for Banking
                     @elseif($recoStatusUi === 'Rejected')
-                        · Revise the recommendation, save, then resubmit for approval
+                        · Revise the recommendation, save, then resubmit for BM review
                     @endif
                 </div>
             </div>
@@ -70,8 +77,11 @@
                 <div class="cw-reco-reject-notice-meta">
                     @if(!empty($br['rejected_by']))
                         By <strong>{{ $br['rejected_by'] }}</strong>
+                        @if(!empty($br['rejected_stage']))
+                            ({{ $br['rejected_stage'] === 'bm' ? 'BM' : 'Cluster' }})
+                        @endif
                     @else
-                        By higher authority
+                        By BM / Cluster
                     @endif
                     @if($rejectedAtUi)
                         · {{ $rejectedAtUi }}

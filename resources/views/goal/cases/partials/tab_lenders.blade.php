@@ -75,18 +75,23 @@
         </div>
     </div>
 </div>
-@elseif(in_array($recoBankStatus, ['Draft', 'Submitted', 'Rejected', ''], true))
-<div class="cw-reco-bank-gate {{ $recoBankStatus === 'Rejected' ? 'is-rejected' : ($recoBankStatus === 'Submitted' ? 'is-submitted' : 'is-draft') }}">
+@elseif(in_array($recoBankStatus, ['Draft', 'Submitted', 'Pending BM', 'Pending Cluster', 'Rejected', ''], true))
+@php
+    $recoGatePending = in_array($recoBankStatus, ['Submitted', 'Pending BM', 'Pending Cluster'], true);
+@endphp
+<div class="cw-reco-bank-gate {{ $recoBankStatus === 'Rejected' ? 'is-rejected' : ($recoGatePending ? 'is-submitted' : 'is-draft') }}">
     <span class="cw-reco-bank-gate-ico" aria-hidden="true">
-        <i class="bi {{ $recoBankStatus === 'Rejected' ? 'bi-x-octagon' : ($recoBankStatus === 'Submitted' ? 'bi-hourglass-split' : 'bi-info-circle') }}"></i>
+        <i class="bi {{ $recoBankStatus === 'Rejected' ? 'bi-x-octagon' : ($recoGatePending ? 'bi-hourglass-split' : 'bi-info-circle') }}"></i>
     </span>
     <div>
-        @if($recoBankStatus === 'Submitted')
-            BM Recommendation is <strong>Submitted</strong> — waiting for Cluster / RD / MD approval before bank details appear here.
+        @if($recoBankStatus === 'Pending Cluster')
+            BM Recommendation is <strong>Pending Cluster</strong> — waiting for Cluster final approval before bank details appear here.
+        @elseif(in_array($recoBankStatus, ['Submitted', 'Pending BM'], true))
+            BM Recommendation is <strong>Pending BM</strong> — waiting for Branch Manager review, then Cluster final approval.
         @elseif($recoBankStatus === 'Rejected')
             BM Recommendation was <strong>Rejected</strong>. Revise and resubmit from the Recommendation tab.
         @else
-            Approve the BM Recommendation first — suggested bank details will appear here after Cluster / RD / MD approval.
+            Complete recommendation approval first — bank details appear here after Cluster final approval (Sales → BM → Cluster).
         @endif
     </div>
 </div>

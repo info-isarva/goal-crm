@@ -1077,19 +1077,34 @@ class GoalLoanCaseController extends Controller
 
         $brShow = is_array($case->bm_reco) ? $case->bm_reco : [];
         $recoStatus = (string) ($brShow['approval_status'] ?? $brShow['status'] ?? 'Draft');
-        if ($recoStatus === '') {
-            $recoStatus = 'Draft';
+        if ($recoStatus === '' || $recoStatus === 'Submitted') {
+            // Legacy "Submitted" = awaiting BM
+            $recoStatus = $recoStatus === 'Submitted' ? 'Pending BM' : 'Draft';
         }
-        $recoLocked = in_array($recoStatus, ['Submitted', 'Approved'], true);
+        $recoLocked = in_array($recoStatus, ['Pending BM', 'Pending Cluster', 'Submitted', 'Approved'], true);
         $canEditReco = $canEdit && ! $recoLocked;
         $canSubmitReco = $canEdit && in_array($recoStatus, ['Draft', 'Rejected'], true);
-        $higherAuthority = in_array((int) ($user->crm_role_type ?? -1), [0, 4, 5, 6, 7], true) // Super/MD/CEO/RD/Cluster
-            || $user->isSuperAdmin()
-            || $user->hasCrmPermission('approve_bm_reco_guard')
-            || $user->hasCrmPermission('manage_permissions_guard');
+
+        $role = (int) ($user->crm_role_type ?? -1);
+        $job = strtolower(trim((string) ($user->job_role ?? '')));
+        $isSuperOps = $user->isSuperAdmin() || $user->hasCrmPermission('manage_permissions_guard');
+        $isBmReviewer = $role === 8 || in_array($job, ['bm', 'branch_manager'], true)
+            || $user->hasCrmPermission('bm_allocation_guard');
+        // Cluster is final — RD/MD are not in this chain.
+        $isClusterReviewer = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
+
+        $recoReviewStage = null;
+        if (in_array($recoStatus, ['Pending BM', 'Submitted'], true)) {
+            $recoReviewStage = 'bm';
+        } elseif ($recoStatus === 'Pending Cluster') {
+            $recoReviewStage = 'cluster';
+        }
         $canApproveReco = (! $workspaceLocked || $canOverrideLock)
-            && $recoStatus === 'Submitted'
-            && $higherAuthority;
+            && $recoReviewStage !== null
+            && (
+                ($recoReviewStage === 'bm' && ($isBmReviewer || $isSuperOps))
+                || ($recoReviewStage === 'cluster' && ($isClusterReviewer || $isSuperOps))
+            );
 
         $bmId = $this->resolveCaseBranchManagerId($case);
         $branchManager = $bmId
@@ -1184,6 +1199,7 @@ class GoalLoanCaseController extends Controller
             'canSubmitReco',
             'canApproveReco',
             'recoStatus',
+            'recoReviewStage',
             'canAdvanceStatus',
             'workspaceLocked',
             'canDisburse',
@@ -1410,20 +1426,27 @@ class GoalLoanCaseController extends Controller
                 $incomingBm['submitted_at'],
                 $incomingBm['submitted_by'],
                 $incomingBm['submitted_by_id'],
+                $incomingBm['bm_reviewed_at'],
+                $incomingBm['bm_reviewed_by'],
+                $incomingBm['bm_reviewed_by_id'],
                 $incomingBm['approved_at'],
                 $incomingBm['approved_by'],
                 $incomingBm['approved_by_id'],
                 $incomingBm['rejected_at'],
                 $incomingBm['rejected_by'],
                 $incomingBm['rejected_by_id'],
-                $incomingBm['rejection_reason']
+                $incomingBm['rejection_reason'],
+                $incomingBm['rejected_stage']
             );
         } else {
             $incomingBm = $data['bm_reco'] ?? null;
         }
-        if ($cwTabEarly === 'recommendation' && in_array($prevRecoStatus, ['Submitted', 'Approved'], true)) {
+        $prevRecoNorm = in_array($prevRecoStatus, ['Submitted', ''], true)
+            ? ($prevRecoStatus === 'Submitted' ? 'Pending BM' : 'Draft')
+            : $prevRecoStatus;
+        if ($cwTabEarly === 'recommendation' && in_array($prevRecoNorm, ['Pending BM', 'Pending Cluster', 'Approved'], true)) {
             return $this->ajaxFail([
-                'bm_reco' => 'Recommendation is '.$prevRecoStatus.' and locked. Cluster must reject to allow edits, or wait for banking after approval.',
+                'bm_reco' => 'Recommendation is '.$prevRecoNorm.' and locked. Reject at the current stage to allow edits, or wait for Cluster final approval.',
             ], 'recommendation');
         }
         $case->bm_reco = $this->mergeWorkspaceJson($case->bm_reco, $incomingBm);
