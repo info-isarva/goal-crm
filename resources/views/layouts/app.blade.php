@@ -298,12 +298,41 @@
                                         </div>
                                     </div>
 
-                                    <a href="{{ route('calendar.events') }}"
-                                       class="header-icon-btn"
-                                       title="Calendar"
-                                       aria-label="Open calendar">
-                                        <i class="bi bi-calendar3"></i>
-                                    </a>
+                                    <div class="dropdown">
+                                        <button class="header-icon-btn position-relative" type="button"
+                                            id="followupDropdownBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                            aria-expanded="false"
+                                            title="Follow-up calendar" aria-label="Follow-up calendar">
+                                            <i class="bi bi-calendar3"></i>
+                                            <span id="followupCount" class="header-notif-badge" style="display:none;"></span>
+                                        </button>
+                                        <div class="dropdown-menu dropdown-menu-end p-0 header-followup-menu"
+                                            aria-labelledby="followupDropdownBtn">
+                                            <div class="hf-head">
+                                                <div>
+                                                    <div class="hf-title">Follow-up Calendar</div>
+                                                    <div class="hf-sub">Visits &amp; follow-ups in your scope</div>
+                                                </div>
+                                                <span id="followupCountLabel" class="hf-today-badge" style="display:none;">0 today</span>
+                                            </div>
+                                            <div class="hf-cal-nav">
+                                                <button type="button" class="hf-nav-btn" id="hfCalPrev" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+                                                <span class="hf-month-label" id="hfCalLabel">—</span>
+                                                <button type="button" class="hf-nav-btn" id="hfCalNext" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+                                            </div>
+                                            <div class="hf-cal-grid" id="hfCalGrid"></div>
+                                            <div class="hf-sched-head">
+                                                <span id="hfSchedTitle">Today</span>
+                                                <span class="hf-sched-count" id="hfSchedCount">0</span>
+                                            </div>
+                                            <div class="hf-sched-list" id="followupItems">
+                                                <div class="hf-empty">Loading…</div>
+                                            </div>
+                                            <div class="hf-foot">
+                                                <a href="{{ route('goal.visits.index', ['tab' => 'today']) }}">View all visits &amp; follow-ups</a>
+                                            </div>
+                                        </div>
+                                    </div>
 
                                     @if(in_array((int) (Auth::user()->crm_role_type ?? -1), [2, 3], true))
                                         <button type="button"
@@ -824,6 +853,196 @@
                 fetchNotifications();
                 // Poll every 1 seconds (user requested)
                 setInterval(fetchNotifications, 30000);
+
+                // Follow-up calendar — header / mobile dropdown
+                (function () {
+                    var countEl = document.getElementById('followupCount');
+                    var countLabelEl = document.getElementById('followupCountLabel');
+                    var mobileCountEl = document.getElementById('mobileFollowupCount');
+                    var mobileCountLabelEl = document.getElementById('mobileFollowupCountLabel');
+                    var itemsEl = document.getElementById('followupItems');
+                    var mobileItemsEl = document.getElementById('mobileFollowupItems');
+                    var gridEl = document.getElementById('hfCalGrid');
+                    var mobileGridEl = document.getElementById('mobileHfCalGrid');
+                    var labelEl = document.getElementById('hfCalLabel');
+                    var mobileLabelEl = document.getElementById('mobileHfCalLabel');
+                    var schedTitleEl = document.getElementById('hfSchedTitle');
+                    var mobileSchedTitleEl = document.getElementById('mobileHfSchedTitle');
+                    var schedCountEl = document.getElementById('hfSchedCount');
+                    var mobileSchedCountEl = document.getElementById('mobileHfSchedCount');
+                    if (!itemsEl && !mobileItemsEl) return;
+
+                    var monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+                    var state = { month: '', day: '', dayCounts: {}, loading: false };
+
+                    function pad2(n) { return String(n).padStart(2, '0'); }
+                    function todayKey() {
+                        var d = new Date();
+                        return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+                    }
+                    function escapeHtml(str) {
+                        return String(str == null ? '' : str)
+                            .replace(/&/g, '&amp;')
+                            .replace(/</g, '&lt;')
+                            .replace(/>/g, '&gt;')
+                            .replace(/"/g, '&quot;');
+                    }
+                    function shiftMonth(ym, delta) {
+                        var parts = (ym || todayKey().slice(0, 7)).split('-');
+                        var y = parseInt(parts[0], 10);
+                        var m = parseInt(parts[1], 10) - 1 + delta;
+                        while (m < 0) { m += 12; y -= 1; }
+                        while (m > 11) { m -= 12; y += 1; }
+                        return y + '-' + pad2(m + 1);
+                    }
+
+                    function setCount(n) {
+                        var badge = n > 99 ? '99+' : String(n);
+                        [countEl, mobileCountEl].forEach(function (el) {
+                            if (!el) return;
+                            el.textContent = badge;
+                            el.style.display = n > 0 ? '' : 'none';
+                        });
+                        [countLabelEl, mobileCountLabelEl].forEach(function (el) {
+                            if (!el) return;
+                            el.textContent = badge + ' today';
+                            el.style.display = n > 0 ? '' : 'none';
+                        });
+                    }
+
+                    function renderCalendar() {
+                        if (!state.month) return;
+                        var parts = state.month.split('-');
+                        var y = parseInt(parts[0], 10);
+                        var m = parseInt(parts[1], 10) - 1;
+                        var labelHtml = monthNames[m] + ' ' + y;
+                        if (labelEl) labelEl.textContent = labelHtml;
+                        if (mobileLabelEl) mobileLabelEl.textContent = labelHtml;
+
+                        var first = new Date(y, m, 1);
+                        var pad = first.getDay();
+                        var daysInMonth = new Date(y, m + 1, 0).getDate();
+                        var today = todayKey();
+                        var html = ['Su','Mo','Tu','We','Th','Fr','Sa'].map(function (d) {
+                            return '<div class="hf-dow">' + d + '</div>';
+                        }).join('');
+                        for (var i = 0; i < pad; i++) html += '<div class="hf-day mute"></div>';
+                        for (var day = 1; day <= daysInMonth; day++) {
+                            var key = y + '-' + pad2(m + 1) + '-' + pad2(day);
+                            var count = state.dayCounts[key] || 0;
+                            var cls = 'hf-day'
+                                + (count ? ' has' : '')
+                                + (key === today ? ' today' : '')
+                                + (state.day === key ? ' active' : '');
+                            html += '<button type="button" class="' + cls + '" data-hf-day="' + key + '"><span>' + day + '</span>'
+                                + (count ? '<span class="dot" title="' + count + ' task(s)"></span>' : '')
+                                + '</button>';
+                        }
+                        if (gridEl) gridEl.innerHTML = html;
+                        if (mobileGridEl) mobileGridEl.innerHTML = html;
+                    }
+
+                    function renderItems(items, dayLabel) {
+                        var n = items ? items.length : 0;
+                        if (schedTitleEl) schedTitleEl.textContent = dayLabel || 'Schedule';
+                        if (mobileSchedTitleEl) mobileSchedTitleEl.textContent = dayLabel || 'Schedule';
+                        if (schedCountEl) schedCountEl.textContent = n;
+                        if (mobileSchedCountEl) mobileSchedCountEl.textContent = n;
+
+                        if (!items || items.length === 0) {
+                            var empty = '<div class="hf-empty">No visits or follow-ups for this day.</div>';
+                            if (itemsEl) itemsEl.innerHTML = empty;
+                            if (mobileItemsEl) mobileItemsEl.innerHTML = empty;
+                            return;
+                        }
+                        var html = '';
+                        items.forEach(function (item) {
+                            var overdueCls = item.is_overdue ? ' is-overdue' : '';
+                            var typeIcon = item.type === 'visit' ? 'bi-geo-alt' : 'bi-telephone';
+                            html += '<button type="button" class="followup-item' + overdueCls + '" data-link="' + escapeHtml(item.url || '') + '">';
+                            html += '<span class="followup-item-icon"><i class="bi ' + typeIcon + '"></i></span>';
+                            html += '<span class="min-w-0 flex-grow-1 text-start">';
+                            html += '<span class="d-flex align-items-center justify-content-between gap-2">';
+                            html += '<span class="fw-semibold small text-truncate">' + escapeHtml(item.customer) + '</span>';
+                            html += '<span class="followup-item-time' + (item.is_overdue ? ' text-danger' : '') + '">' + escapeHtml(item.due_label || item.due_at || '') + '</span>';
+                            html += '</span>';
+                            html += '<span class="small text-muted text-truncate d-block">' + escapeHtml(item.case_no) + ' · ' + escapeHtml(item.type_label) + '</span>';
+                            html += '</span></button>';
+                        });
+                        if (itemsEl) itemsEl.innerHTML = html;
+                        if (mobileItemsEl) mobileItemsEl.innerHTML = html;
+
+                        document.querySelectorAll('#followupItems .followup-item, #mobileFollowupItems .followup-item').forEach(function (row) {
+                            row.addEventListener('click', function () {
+                                var link = this.getAttribute('data-link');
+                                if (link) window.location = link;
+                            });
+                        });
+                    }
+
+                    function fetchCalendar(opts) {
+                        opts = opts || {};
+                        if (state.loading) return;
+                        state.loading = true;
+                        var month = opts.month || state.month || todayKey().slice(0, 7);
+                        var day = opts.day || state.day || todayKey();
+                        var qs = '?month=' + encodeURIComponent(month) + '&day=' + encodeURIComponent(day);
+                        fetch("{{ route('goal.visits.today') }}" + qs, {
+                            credentials: 'same-origin',
+                            headers: { 'Accept': 'application/json' }
+                        })
+                            .then(function (r) { return r.json(); })
+                            .then(function (j) {
+                                state.loading = false;
+                                if (!j || !j.success) return;
+                                state.month = j.month || month;
+                                state.day = j.day || day;
+                                state.dayCounts = j.day_counts || {};
+                                setCount(parseInt(j.count || 0, 10));
+                                renderCalendar();
+                                renderItems(j.items || [], j.day_label || 'Schedule');
+                            })
+                            .catch(function (e) {
+                                state.loading = false;
+                                console.error('Failed to fetch follow-up calendar', e);
+                                var err = '<div class="hf-empty">Unable to load calendar.</div>';
+                                if (itemsEl) itemsEl.innerHTML = err;
+                                if (mobileItemsEl) mobileItemsEl.innerHTML = err;
+                            });
+                    }
+
+                    function onGridClick(e) {
+                        var btn = e.target.closest('[data-hf-day]');
+                        if (!btn) return;
+                        e.preventDefault();
+                        e.stopPropagation();
+                        fetchCalendar({ month: state.month, day: btn.getAttribute('data-hf-day') });
+                    }
+                    if (gridEl) gridEl.addEventListener('click', onGridClick);
+                    if (mobileGridEl) mobileGridEl.addEventListener('click', onGridClick);
+
+                    function bindNav(prevId, nextId) {
+                        var prev = document.getElementById(prevId);
+                        var next = document.getElementById(nextId);
+                        if (prev) prev.addEventListener('click', function (e) {
+                            e.preventDefault(); e.stopPropagation();
+                            var nm = shiftMonth(state.month, -1);
+                            fetchCalendar({ month: nm, day: nm + '-01' });
+                        });
+                        if (next) next.addEventListener('click', function (e) {
+                            e.preventDefault(); e.stopPropagation();
+                            var nm = shiftMonth(state.month, 1);
+                            fetchCalendar({ month: nm, day: nm + '-01' });
+                        });
+                    }
+                    bindNav('hfCalPrev', 'hfCalNext');
+                    bindNav('mobileHfCalPrev', 'mobileHfCalNext');
+
+                    fetchCalendar({ month: todayKey().slice(0, 7), day: todayKey() });
+                    setInterval(function () {
+                        fetchCalendar({ month: state.month || todayKey().slice(0, 7), day: state.day || todayKey() });
+                    }, 60000);
+                })();
 
                 // Weekly assigned target alert — timed popups + header announcement
                 (function () {

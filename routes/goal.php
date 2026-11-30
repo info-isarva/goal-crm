@@ -128,6 +128,7 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('sanction-disbursement', [GoalSanctionDisbursementController::class, 'index'])->name('sanction-disbursement.index');
 
     Route::get('visits', [GoalVisitsController::class, 'index'])->name('visits.index');
+    Route::get('visits/today', [GoalVisitsController::class, 'today'])->name('visits.today');
     Route::get('visits/export', [GoalVisitsController::class, 'export'])->name('visits.export');
     Route::post('visits', [GoalVisitsController::class, 'store'])->name('visits.store');
     Route::put('visits/{task}', [GoalVisitsController::class, 'update'])->name('visits.update');

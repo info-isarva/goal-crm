@@ -242,6 +242,119 @@ class GoalVisitsController extends Controller
         return $this->visitsRedirect($request, $task->due_at ?: now(), 'Task marked complete.');
     }
 
+    /**
+     * Header calendar dropdown: month grid + selected-day visits / follow-ups (scoped).
+     */
+    public function today(Request $request)
+    {
+        $user = auth()->user();
+        if (! $user
+            || (! $user->hasCrmPermission('customer_visits_guard')
+                && ! $user->hasCrmPermission('edit_case_workspace_guard'))) {
+            return response()->json([
+                'success' => true,
+                'count' => 0,
+                'month' => now()->format('Y-m'),
+                'day' => now()->format('Y-m-d'),
+                'day_counts' => (object) [],
+                'items' => [],
+            ]);
+        }
+
+        $monthRaw = (string) $request->input('month', now()->format('Y-m'));
+        try {
+            $month = Carbon::createFromFormat('Y-m', $monthRaw)->startOfMonth();
+        } catch (\Throwable $e) {
+            $month = now()->copy()->startOfMonth();
+        }
+
+        $dayRaw = (string) $request->input('day', '');
+        try {
+            $day = $dayRaw !== ''
+                ? Carbon::createFromFormat('Y-m-d', $dayRaw)->startOfDay()
+                : now()->copy()->startOfDay();
+        } catch (\Throwable $e) {
+            $day = now()->copy()->startOfDay();
+        }
+
+        // Keep selected day inside the visible month when navigating months.
+        if ($day->format('Y-m') !== $month->format('Y-m')) {
+            $day = $month->copy()->startOfDay();
+            if ($month->isSameMonth(now())) {
+                $day = now()->copy()->startOfDay();
+            }
+        }
+
+        $scoped = GoalCaseTask::query()
+            ->visitTypes()
+            ->open()
+            ->whereHas('loanCase', function (Builder $q) {
+                $this->scopeByOrgColumn($q);
+            });
+
+        $todayCount = (clone $scoped)->dueToday()->count();
+
+        $monthFrom = $month->copy()->startOfMonth();
+        $monthTo = $month->copy()->endOfMonth();
+        $dayCounts = [];
+        (clone $scoped)
+            ->whereBetween('due_at', [$monthFrom, $monthTo])
+            ->get(['due_at'])
+            ->each(function (GoalCaseTask $task) use (&$dayCounts) {
+                if (! $task->due_at) {
+                    return;
+                }
+                $key = $task->due_at->format('Y-m-d');
+                $dayCounts[$key] = ($dayCounts[$key] ?? 0) + 1;
+            });
+
+        $items = (clone $scoped)
+            ->whereBetween('due_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+            ->with([
+                'loanCase:id,case_no,customer_name,mobile,goal_org_unit_id,status',
+                'assignee:id,name',
+            ])
+            ->orderBy('due_at')
+            ->limit(20)
+            ->get()
+            ->map(fn (GoalCaseTask $task) => $this->headerFollowupItem($task))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'count' => $todayCount,
+            'month' => $month->format('Y-m'),
+            'day' => $day->format('Y-m-d'),
+            'day_label' => $day->isToday() ? 'Today' : $day->format('d M Y'),
+            'day_counts' => $dayCounts,
+            'items' => $items,
+        ]);
+    }
+
+    protected function headerFollowupItem(GoalCaseTask $task): array
+    {
+        $case = $task->loanCase;
+        $due = $task->due_at;
+        $isOverdue = $task->isOverdue();
+
+        return [
+            'id' => $task->id,
+            'type' => $task->task_type,
+            'type_label' => $task->typeLabel(),
+            'title' => $task->title ?: $task->typeLabel(),
+            'customer' => $case?->customer_name ?: '—',
+            'case_no' => $case?->case_no ?: '—',
+            'assignee' => $task->assignee?->name ?: '—',
+            'due_at' => $due?->format('h:i A'),
+            'due_label' => $due ? ($isOverdue ? 'Overdue · '.$due->format('h:i A') : $due->format('h:i A')) : '—',
+            'status' => $task->displayStatus(),
+            'is_overdue' => $isOverdue,
+            'url' => $case
+                ? route('goal.cases.show', $case).'?tab=followups&section=visits'
+                : route('goal.visits.index', ['tab' => 'today']),
+        ];
+    }
+
     public function export(Request $request): StreamedResponse|BinaryFileResponse|\Illuminate\Http\Response
     {
         $this->requireGoalPermission('edit_case_workspace_guard');

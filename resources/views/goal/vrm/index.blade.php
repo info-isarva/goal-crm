@@ -13,26 +13,26 @@
 }
 .vrm-page .page-hero {
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-    gap: 1rem; margin-bottom: 1.25rem;
+    gap: .65rem; margin-bottom: .7rem;
 }
 .vrm-page .page-hero-left {
-    display: flex; align-items: center; gap: 14px; min-width: 0;
+    display: flex; align-items: center; gap: 10px; min-width: 0;
 }
 .vrm-page .page-hero-icon {
-    width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+    width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
     background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%);
     color: #fff; display: inline-flex; align-items: center; justify-content: center;
-    font-size: 1.35rem; box-shadow: 0 10px 20px rgba(22, 163, 74, 0.28);
+    font-size: 1rem; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.2);
 }
-.vrm-page .vrm-title { font-size: 1.55rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.2; }
-.vrm-page .vrm-subtitle { color: #64748b; font-size: 0.9rem; margin-top: 4px; line-height: 1.35; }
+.vrm-page .vrm-title { font-size: 1.18rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.2; }
+.vrm-page .vrm-subtitle { color: #64748b; font-size: 0.76rem; margin-top: 1px; line-height: 1.3; }
 .vrm-page .page-hero-actions {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
 .vrm-page .progress-card {
-    background: #fff; border: 1px solid var(--g200); border-radius: 14px;
-    padding: 10px 14px; min-width: 220px; max-width: 280px;
-    box-shadow: 0 6px 16px rgba(22, 163, 74, 0.08);
+    background: #fff; border: 1px solid var(--g200); border-radius: 12px;
+    padding: 8px 12px; min-width: 200px; max-width: 260px;
+    box-shadow: 0 4px 12px rgba(22, 163, 74, 0.08);
 }
 .vrm-page .progress-card .pc-top {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -56,35 +56,45 @@
 .vrm-page .assign-group-row.collapsed .ag-collapse-icon { transform: rotate(-90deg); }
 .vrm-page .assign-contact-row.is-hidden-by-group { display: none; }
 .vrm-page .analytics-grid {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
-    padding: 1.15rem;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+    padding: .7rem .85rem;
 }
+@media (max-width: 1199.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 991.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 575.98px) { .vrm-page .analytics-grid { grid-template-columns: 1fr; } }
+@media (max-width: 575.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; } }
 .vrm-page .analytics-card {
-    border: 1px solid #e8edf5; border-radius: 14px; padding: 14px 16px; background: #fff;
+    border: 1px solid #e8edf5; border-radius: 10px; padding: 8px 10px; background: #f8fafc;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    min-height: 48px;
 }
-.vrm-page .analytics-card .al { font-size: .78rem; font-weight: 700; color: #64748b; text-transform: uppercase; }
-.vrm-page .analytics-card .av { font-size: 1.65rem; font-weight: 800; color: #0f172a; margin-top: 4px; }
-.vrm-page .disp-bars { padding: 0 1.15rem 1.25rem; }
+.vrm-page .analytics-card .al {
+    font-size: .65rem; font-weight: 700; color: #64748b; text-transform: uppercase;
+    letter-spacing: .03em; line-height: 1.2; margin: 0; max-width: 62%;
+}
+.vrm-page .analytics-card .av {
+    font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1;
+    letter-spacing: -.02em; white-space: nowrap;
+}
+.vrm-page .analytics-card .av-wrap { text-align: right; flex-shrink: 0; }
+.vrm-page .disp-bars { padding: 0 .85rem 1rem; }
 .vrm-page .disp-bar-row {
-    display: grid; grid-template-columns: 120px 1fr 40px; gap: 10px; align-items: center;
-    margin-bottom: 8px; font-size: .82rem;
+    display: grid; grid-template-columns: minmax(72px, 110px) 1fr 28px; gap: 8px; align-items: center;
+    margin-bottom: 5px; font-size: .75rem;
 }
-.vrm-page .disp-bar-row .track { height: 10px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+.vrm-page .disp-bar-row .track { height: 7px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
 .vrm-page .disp-bar-row .fill { height: 100%; background: linear-gradient(90deg, #86efac, var(--g)); border-radius: 999px; }
 .vrm-page .analytics-charts {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px;
-    padding: 0 1.15rem 1.25rem;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    padding: 0 .85rem .85rem;
 }
 @media (max-width: 991.98px) { .vrm-page .analytics-charts { grid-template-columns: 1fr; } }
 .vrm-page .chart-panel {
-    border: 1px solid #e8edf5; border-radius: 14px; padding: 14px 16px; background: #fff;
+    border: 1px solid #e8edf5; border-radius: 10px; padding: 8px 10px; background: #fff;
 }
 .vrm-page .chart-panel h6 {
-    font-size: .88rem; font-weight: 800; color: #0f172a; margin: 0 0 10px;
+    font-size: .76rem; font-weight: 800; color: #0f172a; margin: 0 0 6px;
 }
-.vrm-page .chart-panel .chart-wrap { position: relative; height: 220px; }
+.vrm-page .chart-panel .chart-wrap { position: relative; height: 155px; }
 .vrm-page .callback-overdue { color: #b45309 !important; font-weight: 700; }
 .vrm-page .filter-grid.calls-filters {
     grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(130px, 1fr)) minmax(220px, 1.2fr) auto;
@@ -99,7 +109,17 @@
     grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(130px, 1fr)) auto;
 }
 .vrm-page .filter-grid.analytics-filters {
-    grid-template-columns: minmax(240px, 1fr) auto;
+    grid-template-columns: minmax(220px, 320px) auto;
+    justify-content: start;
+}
+.vrm-page .filter-grid.analytics-filters .filter-actions {
+    display: inline-flex; align-items: center; align-self: end; gap: 8px;
+}
+.vrm-page .filter-grid.analytics-filters .btn-apply,
+.vrm-page .filter-grid.analytics-filters .btn-reset {
+    height: 38px;
+    min-width: 88px;
+    justify-content: center;
 }
 .vrm-page .filter-grid .date-range-wrap {
     position: relative;
@@ -133,10 +153,10 @@
     }
 }
 .vrm-page .vrm-pill {
-    display: inline-flex; align-items: center; gap: 0.45rem;
+    display: inline-flex; align-items: center; gap: 0.4rem;
     background: var(--theme-50); color: var(--theme-primary-hover); border: 1px solid var(--theme-200);
-    border-radius: 999px; padding: 0.45rem 0.95rem; font-size: 0.85rem; font-weight: 600;
-    height: 40px;
+    border-radius: 999px; padding: 0.35rem 0.8rem; font-size: 0.78rem; font-weight: 600;
+    height: 36px;
 }
 .vrm-page .vrm-pill .dot {
     width: 8px; height: 8px; border-radius: 50%; background: var(--theme-primary); display: inline-block;
@@ -144,32 +164,32 @@
 .vrm-page .btn-log-call {
     background: linear-gradient(90deg, var(--g), var(--gd));
     color: #fff; border: none; border-radius: 10px;
-    height: 40px; padding: 0 1.05rem; font-weight: 700; font-size: 0.9rem;
-    display: inline-flex; align-items: center; gap: 0.4rem;
-    box-shadow: 0 8px 16px rgba(22, 163, 74, 0.28);
+    height: 36px; padding: 0 .9rem; font-weight: 700; font-size: 0.84rem;
+    display: inline-flex; align-items: center; gap: 0.35rem;
+    box-shadow: 0 6px 12px rgba(22, 163, 74, 0.22);
 }
 .vrm-page .btn-log-call:hover { filter: brightness(1.05); color: #fff; }
 .vrm-page .vrm-tabs {
     display: flex; flex-wrap: wrap; align-items: flex-end;
-    gap: 6px;
+    gap: 4px;
     margin: 0;
-    padding: 8px 10px 0;
+    padding: 6px 8px 0;
     background: #f1f5f9;
     border: 1px solid #e2e8f0;
     border-bottom: 0;
-    border-radius: 14px 14px 0 0;
+    border-radius: 12px 12px 0 0;
 }
 .vrm-page .vrm-tab {
     position: relative;
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 10px 16px;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 12px;
     margin: 0;
     border: 1px solid #dbe3ee;
     border-bottom: 0;
-    border-radius: 10px 10px 0 0;
+    border-radius: 8px 8px 0 0;
     background: #e8eef5;
     color: #64748b;
-    font-size: .88rem; font-weight: 700;
+    font-size: .8rem; font-weight: 700;
     text-decoration: none;
     cursor: pointer;
     transition: color .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
@@ -346,17 +366,17 @@
 }
 
 /* KPI cards — icon left (centered), text right, corner wedge accent */
-.vrm-page .kpi-row { margin-bottom: 1.25rem; }
+.vrm-page .kpi-row { margin-bottom: .75rem; --bs-gutter-x: .65rem; --bs-gutter-y: .65rem; }
 .vrm-page .kpi-card {
     position: relative; overflow: hidden;
     background: #fff;
     border: 1px solid rgba(226, 232, 240, 0.9);
-    border-radius: 18px;
-    padding: 1.15rem 1.2rem;
-    min-height: 96px;
+    border-radius: 12px;
+    padding: .65rem .8rem;
+    min-height: 64px;
     height: 100%;
-    box-shadow: 0 8px 24px rgba(148, 163, 184, 0.14);
-    display: flex; align-items: center; gap: 14px;
+    box-shadow: 0 3px 10px rgba(148, 163, 184, 0.09);
+    display: flex; align-items: center; gap: 9px;
 }
 /* Soft corner wedge / wave like design */
 .vrm-page .kpi-card::before {
@@ -404,9 +424,9 @@
 .vrm-page .kpi-card.tone-amber::after { background: #d97706; }
 .vrm-page .kpi-icon {
     position: relative; z-index: 1;
-    width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0;
+    width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    font-size: 1.3rem; line-height: 1;
+    font-size: 0.95rem; line-height: 1;
 }
 .vrm-page .kpi-icon.blue { background: var(--theme-100); color: var(--theme-primary); }
 .vrm-page .kpi-icon.green { background: #dcfce7; color: #16a34a; }
@@ -420,41 +440,41 @@
     display: flex; flex-direction: column; justify-content: center;
 }
 .vrm-page .kpi-label {
-    font-size: 0.82rem; color: #475569; font-weight: 600;
-    margin: 0 0 6px; line-height: 1.2;
+    font-size: 0.7rem; color: #475569; font-weight: 600;
+    margin: 0 0 3px; line-height: 1.2;
 }
 .vrm-page .kpi-value {
-    font-size: 1.85rem; font-weight: 800; color: #0f172a;
+    font-size: 1.2rem; font-weight: 800; color: #0f172a;
     line-height: 1; margin: 0; letter-spacing: -0.02em;
 }
 
 .vrm-page .vrm-card {
-    background: #fff; border: 1px solid #e8edf5; border-radius: 16px;
-    box-shadow: 0 8px 24px rgba(148, 163, 184, 0.12); overflow: visible;
+    background: #fff; border: 1px solid #e8edf5; border-radius: 12px;
+    box-shadow: 0 3px 12px rgba(148, 163, 184, 0.09); overflow: visible;
 }
 .vrm-page .vrm-card-head {
-    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-    padding: 1.1rem 1.25rem 1rem; border-bottom: 1px solid #eef2f7;
+    display: flex; align-items: center; justify-content: space-between; gap: .65rem;
+    padding: .65rem .85rem; border-bottom: 1px solid #eef2f7;
 }
 .vrm-page .vrm-card-head-left {
-    display: flex; align-items: center; gap: 12px; min-width: 0;
+    display: flex; align-items: center; gap: 8px; min-width: 0;
 }
 .vrm-page .section-icon {
-    width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+    width: 30px; height: 30px; border-radius: 8px; flex-shrink: 0;
     background: var(--theme-100); color: var(--theme-primary);
-    display: inline-flex; align-items: center; justify-content: center; font-size: 1.15rem;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .9rem;
 }
 .vrm-page .vrm-card-head h5 {
-    margin: 0; font-size: 1.08rem; font-weight: 800; color: #0f172a; line-height: 1.2;
+    margin: 0; font-size: .9rem; font-weight: 800; color: #0f172a; line-height: 1.2;
 }
 .vrm-page .vrm-card-head .head-sub {
-    margin: 3px 0 0; font-size: 0.82rem; color: #64748b; line-height: 1.3;
+    margin: 1px 0 0; font-size: 0.72rem; color: #64748b; line-height: 1.3;
 }
 .vrm-page .vrm-card-body { padding: 0; }
 .vrm-page .filter-card {
-    background: #fff; border: 1px solid #e8edf5; border-radius: 16px;
-    box-shadow: 0 8px 24px rgba(148, 163, 184, 0.12); margin-bottom: 1.15rem;
-    padding: 1rem 1.15rem;
+    background: #fff; border: 1px solid #e8edf5; border-radius: 12px;
+    box-shadow: 0 4px 14px rgba(148, 163, 184, 0.1); margin-bottom: .85rem;
+    padding: .75rem .9rem;
 }
 .vrm-page .vrm-tabs + .filter-card {
     margin-top: 0;
@@ -487,14 +507,14 @@
 .vrm-page .filter-card, .vrm-page .filter-grid { overflow: visible !important; position: relative; z-index: 5; }
 /* .form-select / Select2 use global dropdown theme */
 .vrm-page .btn-apply {
-    height: 31px; border-radius: 8px; border: none; background: var(--g); color: #fff;
-    padding: 0 14px; font-weight: 700; font-size: 0.85rem;
+    height: 38px; border-radius: 8px; border: none; background: var(--g); color: #fff;
+    padding: 0 14px; font-weight: 700; font-size: 0.84rem;
     display: inline-flex; align-items: center; gap: 6px;
 }
 .vrm-page .btn-apply:hover { background: var(--gd); color: #fff; }
 .vrm-page .btn-reset {
-    height: 31px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #475569;
-    padding: 0 14px; font-weight: 600; font-size: 0.85rem; text-decoration: none;
+    height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; color: #475569;
+    padding: 0 14px; font-weight: 600; font-size: 0.84rem; text-decoration: none;
     display: inline-flex; align-items: center; gap: 6px;
 }
 .vrm-page .btn-reset:hover { background: #f8fafc; color: #0f172a; }
@@ -1313,25 +1333,29 @@
         height: 38px;
         justify-content: center;
     }
-    .vrm-page .kpi-row { margin-bottom: 1rem; }
+    .vrm-page .kpi-row { margin-bottom: .75rem; }
     .vrm-page .kpi-card {
-        padding: 0.9rem 0.85rem;
-        min-height: 84px;
-        gap: 10px;
-        border-radius: 14px;
+        padding: 0.7rem 0.75rem;
+        min-height: 64px;
+        gap: 8px;
+        border-radius: 12px;
     }
     .vrm-page .kpi-icon {
-        width: 42px; height: 42px; border-radius: 12px; font-size: 1.1rem;
+        width: 36px; height: 36px; border-radius: 10px; font-size: 0.95rem;
     }
-    .vrm-page .kpi-label { font-size: 0.74rem; margin-bottom: 4px; }
-    .vrm-page .kpi-value { font-size: 1.45rem; }
+    .vrm-page .kpi-label { font-size: 0.7rem; margin-bottom: 3px; }
+    .vrm-page .kpi-value { font-size: 1.2rem; }
+    .vrm-page .analytics-grid { padding: .6rem .7rem; gap: 6px; }
+    .vrm-page .analytics-charts { padding: 0 .7rem .7rem; gap: 8px; }
+    .vrm-page .analytics-card { min-height: 44px; padding: 7px 9px; }
+    .vrm-page .chart-panel .chart-wrap { height: 140px; }
     .vrm-page .vrm-card-head {
-        padding: 0.95rem 0.95rem 0.85rem;
+        padding: 0.65rem 0.75rem;
     }
-    .vrm-page .vrm-card-head h5 { font-size: 1rem; }
-    .vrm-page .vrm-card-head .head-sub { font-size: 0.78rem; }
+    .vrm-page .vrm-card-head h5 { font-size: .92rem; }
+    .vrm-page .vrm-card-head .head-sub { font-size: 0.72rem; }
     .vrm-page .section-icon {
-        width: 36px; height: 36px; border-radius: 10px; font-size: 1rem;
+        width: 32px; height: 32px; border-radius: 9px; font-size: .9rem;
     }
     .vrm-page .vrm-card-body { padding: 0; }
     .vrm-page .toolbar-actions {
@@ -1555,7 +1579,7 @@
     $dispositionValue = request('disposition', request('disposition_filter'));
 @endphp
 
-<div class="container-fluid p-4 vrm-page">
+<div class="container-fluid px-3 py-3 vrm-page">
     <div class="page-hero">
         <div class="page-hero-left">
             <span class="page-hero-icon"><i class="bi bi-telephone-outbound"></i></span>
@@ -1755,20 +1779,15 @@
                 </div>
             </div>
             <div class="filter-actions">
-                <div>
-                    <label class="d-none d-xl-block">&nbsp;</label>
-                    <button type="submit" class="btn-apply"><i class="bi bi-funnel"></i> Apply</button>
-                </div>
-                <div>
-                    <label class="d-none d-xl-block">&nbsp;</label>
-                    <a href="{{ route('goal.vrm.index', ['tab' => 'analytics']) }}" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
-                </div>
+                <button type="submit" class="btn-apply"><i class="bi bi-funnel"></i> Apply</button>
+                <a href="{{ route('goal.vrm.index', ['tab' => 'analytics']) }}" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
             </div>
         </form>
     </div>
     @endif
 
-    <div class="row g-3 kpi-row">
+    @if($activeTab !== 'analytics')
+    <div class="row g-2 kpi-row">
         @if($canSeeAssignedContacts)
         <div class="col-6 col-xl-2">
             <a href="{{ route('goal.vrm.index', ['tab' => 'assigned']) }}" class="text-decoration-none">
@@ -1838,6 +1857,7 @@
             </a>
         </div>
     </div>
+    @endif
 
     @if($activeTab === 'assigned' && $canSeeAssignedContacts)
     @php
@@ -2079,42 +2099,42 @@
                 <span class="section-icon"><i class="bi bi-bar-chart-line"></i></span>
                 <div>
                     <h5>Call Analytics</h5>
-                    <div class="head-sub">Aggregates for {{ $callAnalytics['from'] ?? '—' }} → {{ $callAnalytics['to'] ?? '—' }} (your visibility scope).</div>
+                    <div class="head-sub">{{ $callAnalytics['from'] ?? '—' }} → {{ $callAnalytics['to'] ?? '—' }}</div>
                 </div>
             </div>
         </div>
         <div class="analytics-grid">
             <div class="analytics-card">
                 <div class="al">Assigned contacts</div>
-                <div class="av">{{ (int) ($callAnalytics['assigned_contacts'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['assigned_contacts'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Total calls</div>
-                <div class="av">{{ (int) ($callAnalytics['total_calls'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['total_calls'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Connected</div>
-                <div class="av">{{ (int) ($callAnalytics['connected'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['connected'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Not connected</div>
-                <div class="av">{{ (int) ($callAnalytics['not_connected'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['not_connected'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Interested</div>
-                <div class="av">{{ (int) ($callAnalytics['interested'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['interested'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Callbacks scheduled</div>
-                <div class="av">{{ (int) ($callAnalytics['callbacks'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['callbacks'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Leads created</div>
-                <div class="av">{{ (int) ($callAnalytics['leads_created'] ?? 0) }}</div>
+                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['leads_created'] ?? 0) }}</div></div>
             </div>
             <div class="analytics-card">
                 <div class="al">Conversion</div>
-                <div class="av">{{ $callAnalytics['conversion_pct'] ?? 0 }}%</div>
+                <div class="av-wrap"><div class="av">{{ $callAnalytics['conversion_pct'] ?? 0 }}%</div></div>
             </div>
         </div>
         <div class="analytics-charts">
@@ -3692,7 +3712,7 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
     function emptyNote(canvasId) {
         const el = document.getElementById(canvasId);
         if (!el || !el.parentElement) return;
-        el.parentElement.innerHTML = '<div class="text-muted small py-4 text-center">No data in selected range.</div>';
+        el.parentElement.innerHTML = '<div class="text-muted small d-flex align-items-center justify-content-center h-100" style="min-height:120px">No data in selected range.</div>';
     }
     function makeChart(canvasId, type, labels, values, opts) {
         const canvas = document.getElementById(canvasId);

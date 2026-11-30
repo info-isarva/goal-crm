@@ -85,6 +85,46 @@
             <div class="dropdown">
                 <button class="mtb-icon-btn position-relative"
                         type="button"
+                        id="mobileFollowupDropdownBtn"
+                        data-bs-toggle="dropdown"
+                        data-bs-auto-close="outside"
+                        aria-expanded="false"
+                        aria-label="Follow-up calendar"
+                        title="Follow-up calendar">
+                    <i class="bi bi-calendar3" aria-hidden="true"></i>
+                    <span id="mobileFollowupCount" class="mtb-notif-badge" style="display:none;"></span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end mtb-dropdown-panel header-followup-menu"
+                    aria-labelledby="mobileFollowupDropdownBtn">
+                    <div class="hf-head">
+                        <div>
+                            <div class="hf-title">Follow-up Calendar</div>
+                            <div class="hf-sub">Visits &amp; follow-ups</div>
+                        </div>
+                        <span id="mobileFollowupCountLabel" class="hf-today-badge" style="display:none;">0 today</span>
+                    </div>
+                    <div class="hf-cal-nav">
+                        <button type="button" class="hf-nav-btn" id="mobileHfCalPrev" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+                        <span class="hf-month-label" id="mobileHfCalLabel">—</span>
+                        <button type="button" class="hf-nav-btn" id="mobileHfCalNext" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+                    </div>
+                    <div class="hf-cal-grid" id="mobileHfCalGrid"></div>
+                    <div class="hf-sched-head">
+                        <span id="mobileHfSchedTitle">Today</span>
+                        <span class="hf-sched-count" id="mobileHfSchedCount">0</span>
+                    </div>
+                    <div class="hf-sched-list" id="mobileFollowupItems">
+                        <div class="hf-empty">Loading…</div>
+                    </div>
+                    <div class="hf-foot">
+                        <a href="{{ route('goal.visits.index', ['tab' => 'today']) }}">View all visits &amp; follow-ups</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dropdown">
+                <button class="mtb-icon-btn position-relative"
+                        type="button"
                         id="mobileNotificationDropdownBtn"
                         data-bs-toggle="dropdown"
                         aria-expanded="false"
