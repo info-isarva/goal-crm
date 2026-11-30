@@ -364,20 +364,18 @@ class GoalCaseWorkspaceController extends Controller
         $stages[$stage]['completed_by'] = auth()->id();
         $application->process_stages = $stages;
 
-        if ($stage === 'login' && ! filled($application->status)) {
+        if ($stage === 'login') {
             $application->status = 'Bank Login';
-        }
-        if (in_array($stage, ['legal', 'technical', 'credit'], true) && in_array($application->status, ['Bank Login', 'Bank Query'], true)) {
-            $application->status = 'Processing';
-        }
-        if ($stage === 'sanction') {
-            $application->status = 'Sanctioned';
-            if (in_array($case->status, ['Processing', 'Bank Query', 'Bank Login'], true)) {
-                $case->status = 'Sanctioned';
-                $case->save();
+        } elseif (in_array($stage, ['legal', 'technical', 'credit'], true)) {
+            if (in_array((string) $application->status, ['Bank Login', 'Bank Query', ''], true) || ! filled($application->status)) {
+                $application->status = 'Processing';
             }
+        } elseif ($stage === 'sanction') {
+            $application->status = 'Sanctioned';
         }
         $application->save();
+
+        GoalWorkflow::syncCaseFromLenderApplication($case->fresh(), $application->fresh(), auth()->user());
 
         GoalCaseAudit::record($case, 'application', $application->stageLabel($stage).' marked completed', auth()->user(), [
             'related_type' => GoalBankApplication::class,

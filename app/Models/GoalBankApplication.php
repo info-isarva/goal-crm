@@ -119,4 +119,24 @@ class GoalBankApplication extends Model
             default => ucfirst($stage),
         };
     }
+
+    /**
+     * Target case status implied by completed lender checklist stages.
+     */
+    public function impliedCaseStatus(): ?string
+    {
+        if ($this->isStageCompleted('sanction')) {
+            return 'Sanctioned';
+        }
+        if ($this->isStageCompleted('legal')
+            || $this->isStageCompleted('technical')
+            || $this->isStageCompleted('credit')) {
+            return 'Processing';
+        }
+        if ($this->isStageCompleted('login')) {
+            return 'Bank Login';
+        }
+
+        return null;
+    }
 }

@@ -57,6 +57,63 @@ class GoalWorkflow
     }
 
     /**
+     * Advance case status from lender process checklist (skips Bank Query).
+     * Returns the new status when changed, otherwise null.
+     */
+    public static function syncCaseFromLenderApplication(\App\Models\GoalLoanCase $case, \App\Models\GoalBankApplication $application, $actor = null): ?string
+    {
+        $target = $application->impliedCaseStatus();
+        if (! $target) {
+            return null;
+        }
+
+        $order = self::CASE_PROGRESS_STAGES;
+        $from = (string) $case->status;
+        $fromIdx = array_search($from, $order, true);
+        $toIdx = array_search($target, $order, true);
+        if ($fromIdx === false || $toIdx === false || $toIdx <= $fromIdx) {
+            return null;
+        }
+
+        $current = $from;
+        $last = null;
+        for ($i = $fromIdx + 1; $i <= $toIdx; $i++) {
+            $next = $order[$i];
+            if ($next === 'Bank Query') {
+                continue;
+            }
+            if (! self::canCase($current, $next)) {
+                break;
+            }
+
+            $prev = $current;
+            $case->status = $next;
+            if ($next === 'Bank Login') {
+                if (! filled($case->lender_name)) {
+                    $case->lender_name = $application->lender_name;
+                }
+                if (! filled($case->application_ref) && filled($application->application_ref)) {
+                    $case->application_ref = $application->application_ref;
+                }
+            }
+            $case->save();
+
+            GoalCaseAudit::record($case, 'status', 'Case moved to '.$next, $actor, [
+                'from' => $prev,
+                'to' => $next,
+                'related_type' => \App\Models\GoalBankApplication::class,
+                'related_id' => $application->id,
+                'meta' => ['source' => 'lender_process_stages'],
+            ]);
+
+            $current = $next;
+            $last = $next;
+        }
+
+        return $last;
+    }
+
+    /**
      * Statuses where case workspace capture is frozen.
      * Accounts / PMS / revenue adjustment remain on their own modules.
      * Disbursed still allows PD-01 partials + transfer to PMS.

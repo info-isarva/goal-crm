@@ -1075,6 +1075,16 @@ class GoalLoanCaseController extends Controller
             'sanctions' => fn ($q) => $q->latest(),
             'sanctions.application',
             'sanctions.recorder',
+        ]);
+
+        // Catch up case progress when lender checklist is ahead (e.g. Login done but still Ready for Login).
+        foreach ($case->bankApplications as $bankApp) {
+            if (GoalWorkflow::syncCaseFromLenderApplication($case, $bankApp, auth()->user())) {
+                $case->refresh();
+            }
+        }
+
+        $case->load([
             'events' => fn ($q) => $q->with('user:id,name,job_role,crm_role_type')->latest()->limit(100),
         ]);
 
