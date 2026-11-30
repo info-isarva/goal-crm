@@ -24,8 +24,9 @@
 .btn-bp-cancel{
     height:40px;border-radius:10px;border:1px solid #cbd5e1 !important;
     background:#fff !important;color:#334155 !important;padding:0 16px;font-weight:600;font-size:.88rem;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;
 }
-.btn-bp-cancel:hover{background:#f8fafc !important}
+.btn-bp-cancel:hover{background:#f8fafc !important;border-color:#94a3b8 !important;color:#0f172a !important}
 
 .bp-page .kpi-row{margin-bottom:.9rem}
 .bp-page .stat-tile{
@@ -115,6 +116,14 @@
 .bp-page .status-pill.disbursed{background:#ecfeff;color:#0e7490}
 .bp-page .status-pill.open,.bp-page .status-pill.pending{background:#ffedd5;color:#c2410c}
 .bp-page .status-pill.overdue{background:#fee2e2;color:#b91c1c}
+.bp-page .bp-login-id{
+    display:inline-flex;align-items:center;max-width:100%;padding:.2rem .55rem;border-radius:8px;
+    background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;font-size:.78rem;font-weight:700;
+    font-variant-numeric:tabular-nums;word-break:break-all;
+}
+.bp-page .bp-login-id.is-missing{
+    background:#fff7ed;border-color:#fed7aa;color:#c2410c;font-weight:600;
+}
 .bp-page .actions-cell{display:inline-flex;align-items:center;gap:4px}
 .bp-page .action-btn{
     width:32px;height:32px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;color:#475569;
@@ -229,9 +238,10 @@
 }
 .bp-modal .modal-footer{
     flex-shrink:0;
-    display:grid !important;
-    grid-template-columns:1fr 1fr;
-    gap:12px;
+    display:flex !important;
+    justify-content:flex-end;
+    align-items:center;
+    gap:10px;
     padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
     border-top:1px solid #eef2f7;
     background:#f8fafc;
@@ -239,17 +249,50 @@
 .bp-modal .form-label{
     display:block;font-size:.78rem;font-weight:700;color:#475569;margin:0 0 6px;
 }
+.bp-modal .form-text{margin-top:.4rem;font-size:.72rem;color:#64748b;line-height:1.35;min-height:1.1em}
 .bp-modal .form-control,
 .bp-modal .form-select{
-    min-height:46px;height:46px;border-radius:10px;border:1px solid #CBD5E1;
-    font-size:.9rem;background:#fff;color:#0f172a;width:100%;
+    min-height:42px;height:42px;border-radius:10px;border:1px solid #CBD5E1;
+    font-size:.88rem;background:#fff;color:#0f172a;width:100%;
 }
-.bp-modal textarea.form-control{height:auto;min-height:88px;padding-top:10px}
+.bp-modal .form-control.is-invalid,
+.bp-modal .form-select.is-invalid{
+    border-color:#f87171 !important;
+    box-shadow:0 0 0 3px rgba(248,113,113,.16) !important;
+}
+.bp-modal textarea.form-control{height:auto;min-height:72px;padding-top:10px}
 .bp-modal .form-control:focus,
 .bp-modal .form-select:focus{
     border-color:#14B8A6;box-shadow:0 0 0 3px var(--bp-teal-ring);outline:none;
 }
-.bp-modal .bp-field-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.bp-modal .bp-field-grid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+.bp-modal .bp-field{
+    display:flex;flex-direction:column;min-width:0;
+}
+.bp-modal .bp-field-alert{
+    margin-top:8px;padding:8px 10px;border-radius:10px;font-size:.75rem;font-weight:600;line-height:1.35;
+}
+.bp-modal .bp-field-alert.is-warn{
+    background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;
+}
+.bp-modal .bp-field-alert.is-danger{
+    background:#fff1f2;border:1px solid #fecdd3;color:#be123c;
+}
+.bp-modal .select2-container{width:100% !important}
+.bp-modal .select2-container .select2-selection--single{
+    min-height:42px;height:42px;border-radius:10px;border:1px solid #CBD5E1;
+    display:flex;align-items:center;
+}
+.bp-modal .select2-container--default .select2-selection--single .select2-selection__rendered{
+    line-height:40px;padding-left:12px;font-size:.88rem;color:#0f172a;
+}
+.bp-modal .select2-container--default .select2-selection--single .select2-selection__arrow{
+    height:40px;
+}
+.bp-modal .select2-container--default.select2-container--focus .select2-selection--single,
+.bp-modal .select2-container--default.select2-container--open .select2-selection--single{
+    border-color:#14B8A6;box-shadow:0 0 0 3px var(--bp-teal-ring);
+}
 .bp-modal .bp-amount-wrap{position:relative}
 .bp-modal .bp-amount-wrap > span{
     position:absolute;left:12px;top:50%;transform:translateY(-50%);
@@ -258,15 +301,23 @@
 .bp-modal .bp-amount-wrap .form-control{padding-left:28px}
 .bp-modal .bp-file{
     border:1.5px dashed #cbd5e1;border-radius:12px;background:#f8fafc;
-    padding:14px;text-align:center;
+    padding:10px 12px;text-align:center;
 }
-.bp-modal .bp-file input[type=file]{width:100%;font-size:.84rem;color:#475569}
-.bp-modal .bp-file-hint{margin-top:6px;font-size:.74rem;color:#94a3b8}
+.bp-modal .bp-file input[type=file]{width:100%;font-size:.82rem;color:#475569}
+.bp-modal .bp-file-hint{margin-top:4px;font-size:.72rem;color:#94a3b8}
 .bp-modal .btn-bp-cancel,
 .bp-modal .btn-bp-primary{
-    width:100%;justify-content:center;min-height:48px;height:48px;border-radius:10px;margin:0;
+    min-width:132px;width:auto;justify-content:center;min-height:42px;height:42px;border-radius:10px;margin:0;
 }
-.bp-modal .btn-bp-primary{background:var(--bp-teal)!important;border-color:var(--bp-teal)!important;box-shadow:none}
+.bp-modal .btn-bp-primary{
+    background:var(--bp-teal)!important;border-color:var(--bp-teal)!important;
+    box-shadow:0 6px 14px rgba(15,139,114,.28)!important;color:#fff!important;
+}
+.bp-modal .btn-bp-primary:hover{background:#0c7a64!important;border-color:#0c7a64!important;color:#fff!important}
+.bp-modal .btn-bp-cancel{
+    background:#fff!important;border:1px solid #cbd5e1!important;color:#475569!important;
+}
+.bp-modal .btn-bp-cancel:hover{background:#f1f5f9!important;border-color:#94a3b8!important;color:#0f172a!important}
 
 /* Mobile / small tablet: sheet under app header */
 @media (max-width:767.98px){
@@ -283,6 +334,15 @@
         border-left:0;border-right:0;border-bottom:0;
         height:100% !important;
         max-height:100% !important;
+    }
+    .bp-modal .modal-footer{
+        display:grid !important;
+        grid-template-columns:1fr 1fr;
+        gap:10px;
+    }
+    .bp-modal .btn-bp-cancel,
+    .bp-modal .btn-bp-primary{
+        width:100%;min-width:0;
     }
 }
 
@@ -411,7 +471,7 @@
     }
 
     .bp-page .table-wrap > table td[data-label="#"],
-    .bp-page .table-wrap > table td[data-label="Application Reference"],
+    .bp-page .table-wrap > table td[data-label="Bank Login ID"],
     .bp-page .table-wrap > table td[data-label="Follow-up"],
     .bp-page .side-card-body .table-wrap > table td[data-label="Assigned To"]{
         display:none !important;
@@ -449,7 +509,14 @@
     };
     $queryClass = fn ($q) => strtolower($q->displayStatus()) === 'overdue' ? 'overdue' : (strtolower($q->displayStatus()) === 'resolved' ? 'sanctioned' : 'pending');
     $tabQuery = fn ($key) => array_filter(array_merge(request()->except('page'), ['tab' => $key]));
-    $fmtInr = fn ($n) => $n !== null && $n !== '' ? '₹ '.number_format((float) $n, 0) : '—';
+    $fmtInr = function ($n) {
+        $parsed = \App\Helpers\MoneyFormatter::parseAmount($n);
+        if ($parsed === null) {
+            return '—';
+        }
+
+        return '₹ '.\App\Helpers\MoneyFormatter::formatIndian($parsed, 0);
+    };
     $lenderInitials = function ($name) {
         $parts = preg_split('/\s+/', trim((string) $name)) ?: [];
         return strtoupper(substr($parts[0] ?? 'B', 0, 1).substr($parts[1] ?? '', 0, 1));
@@ -538,7 +605,7 @@
                     <div class="bp-search">
                         <i class="bi bi-search"></i>
                         <input type="text" name="q" id="q" class="form-control" value="{{ request('q') }}"
-                               placeholder="Case Reference / Customer / Application Reference">
+                               placeholder="Case Reference / Customer / Bank Login ID">
                     </div>
                 </div>
                 <div>
@@ -610,7 +677,7 @@
                             <th>Case Reference</th>
                             <th>Customer</th>
                             <th>Lender</th>
-                            <th>Application Reference</th>
+                            <th>Bank Login ID</th>
                             <th>Login Date</th>
                             <th>Requested Amount</th>
                             <th>Status</th>
@@ -636,7 +703,13 @@
                                     {{ $app->lender_name }}
                                 </span>
                             </td>
-                            <td data-label="Application Reference">{{ $app->application_ref ?: '—' }}</td>
+                            <td data-label="Bank Login ID">
+                                @if(filled($app->application_ref))
+                                    <span class="bp-login-id">{{ $app->application_ref }}</span>
+                                @else
+                                    <span class="bp-login-id is-missing">Not added</span>
+                                @endif
+                            </td>
                             <td data-label="Login Date">{{ optional($app->login_date)->format('d M Y') ?: '—' }}</td>
                             <td data-label="Requested Amount">{{ $fmtInr($app->requested_amount) }}</td>
                             <td data-label="Status"><span class="status-pill {{ $statusClass($app->status) }}">{{ $app->status }}</span></td>
@@ -655,7 +728,8 @@
                                         <button type="button" class="action-btn" title="Raise Query"
                                                 data-bs-toggle="modal" data-bs-target="#bpAddQueryModal"
                                                 data-app-id="{{ $app->id }}"
-                                                data-app-label="{{ $app->lender_name }} — {{ $app->application_ref ?: ('#'.$app->id) }}">
+                                                data-app-label="{{ $app->lender_name }} — {{ $app->application_ref ?: ('#'.$app->id) }}"
+                                                data-owner-id="{{ $case->owner_id }}">
                                             <i class="bi bi-chat-left-text"></i>
                                         </button>
                                     @endif
@@ -790,49 +864,77 @@
                 <div class="bp-field-grid">
                     <div class="bp-span-2">
                         <label class="form-label" for="bp_case_id">Loan Case <span class="text-danger">*</span></label>
-                        <select name="case_id" id="bp_case_id" class="form-select" required>
+                        <select name="case_id" id="bp_case_id" class="form-select" required data-placeholder="Select case..." data-search="true">
                             <option value="">Select case...</option>
                             @foreach($cases as $c)
-                                <option value="{{ $c->id }}" data-amount="{{ $c->loan_amount }}">
-                                    {{ $c->case_no }} — {{ $c->customer_name }}
+                                @php
+                                    $caseAmt = \App\Helpers\MoneyFormatter::parseAmount($c->loan_amount)
+                                        ?? \App\Helpers\MoneyFormatter::parseAmount(data_get($c->bm_reco, 'amount'))
+                                        ?? \App\Helpers\MoneyFormatter::parseAmount(data_get($c->bm_reco, 'recommended_amount'))
+                                        ?? \App\Helpers\MoneyFormatter::parseAmount(data_get($c->bm_reco, 'eligibility'));
+                                    $caseLender = filled($c->lender_name)
+                                        ? (string) $c->lender_name
+                                        : (string) (data_get($c->bm_reco, 'suggested_bank') ?: '');
+                                    $caseLoginId = filled($c->application_ref)
+                                        ? (string) $c->application_ref
+                                        : '';
+                                    $existingLenders = $c->bankApplications
+                                        ->filter(fn ($ba) => (string) ($ba->status ?? '') !== 'Rejected')
+                                        ->pluck('lender_name')
+                                        ->filter()
+                                        ->unique()
+                                        ->values()
+                                        ->all();
+                                @endphp
+                                <option value="{{ $c->id }}"
+                                        data-amount="{{ $caseAmt !== null ? number_format($caseAmt, 2, '.', '') : '' }}"
+                                        data-lender="{{ $caseLender }}"
+                                        data-login-id="{{ $caseLoginId }}"
+                                        data-product="{{ $c->product }}"
+                                        data-existing-lenders="{{ e(json_encode($existingLenders)) }}">
+                                    {{ $c->case_no }} — {{ $c->customer_name }}@if(count($existingLenders)) ({{ count($existingLenders) }} lender{{ count($existingLenders) === 1 ? '' : 's' }})@endif
                                 </option>
                             @endforeach
                         </select>
+                        <div class="bp-field-alert is-warn d-none" id="bpExistingLendersHint" role="status"></div>
                     </div>
-                    <div>
+                    <div class="bp-field">
                         <label class="form-label" for="bp_lender_name">Lender <span class="text-danger">*</span></label>
-                        <input type="text" name="lender_name" id="bp_lender_name" class="form-control" required maxlength="150" list="bpLenderList" placeholder="e.g. HDFC Bank" autocomplete="off">
-                        <datalist id="bpLenderList">
-                            <option value="HDFC Bank"></option>
-                            <option value="ICICI Bank"></option>
-                            <option value="SBI"></option>
-                            <option value="Axis Bank"></option>
-                            <option value="Kotak Mahindra"></option>
-                            <option value="Bajaj Finserv"></option>
-                            <option value="Tata Capital"></option>
-                        </datalist>
+                        <select name="lender_name" id="bp_lender_name" class="form-select" required data-placeholder="Select lender..." data-search="true" data-allow-clear="false">
+                            <option value="">Select lender...</option>
+                            @foreach(['HDFC Bank','ICICI Bank','SBI','Axis Bank','Kotak Mahindra','Bajaj Finserv','Tata Capital'] as $ln)
+                                <option value="{{ $ln }}">{{ $ln }}</option>
+                            @endforeach
+                            @foreach(($lenders ?? collect()) as $ln)
+                                @if(! in_array($ln, ['HDFC Bank','ICICI Bank','SBI','Axis Bank','Kotak Mahindra','Bajaj Finserv','Tata Capital'], true))
+                                    <option value="{{ $ln }}">{{ $ln }}</option>
+                                @endif
+                            @endforeach
+                        </select>
+                        <div class="bp-field-alert is-danger d-none" id="bpDuplicateLenderHint" role="alert">This lender is already logged for the selected case. Open the existing application instead.</div>
                     </div>
-                    <div>
-                        <label class="form-label" for="bp_application_ref">Application Reference</label>
-                        <input type="text" name="application_ref" id="bp_application_ref" class="form-control" maxlength="100" placeholder="Bank application number">
+                    <div class="bp-field">
+                        <label class="form-label" for="bp_application_ref">Bank Login ID <span class="text-danger">*</span></label>
+                        <input type="text" name="application_ref" id="bp_application_ref" class="form-control" required maxlength="100" placeholder="Bank login / application ID" autocomplete="off">
+                        <div class="form-text">ID issued by the bank when the case is logged in.</div>
                     </div>
-                    <div>
+                    <div class="bp-field">
                         <label class="form-label" for="bp_login_date">Login Date</label>
                         <input type="date" name="login_date" id="bp_login_date" class="form-control" value="{{ now()->toDateString() }}">
                     </div>
-                    <div>
+                    <div class="bp-field">
                         <label class="form-label" for="bpAppStatus">Status</label>
-                        <select name="status" class="form-select" id="bpAppStatus">
+                        <select name="status" class="form-select" id="bpAppStatus" data-search="false">
                             <option value="Bank Login" selected>Bank Login</option>
                             <option value="Processing">Processing</option>
                             <option value="Rejected">Rejected</option>
                         </select>
                     </div>
-                    <div>
+                    <div class="bp-field">
                         <label class="form-label" for="bp_follow_up_at">Follow-up</label>
                         <input type="date" name="follow_up_at" id="bp_follow_up_at" class="form-control">
                     </div>
-                    <div>
+                    <div class="bp-field">
                         <label class="form-label" for="bpReqAmount">Requested Amount</label>
                         <div class="bp-amount-wrap">
                             <span>₹</span>
@@ -857,7 +959,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn-bp-cancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn-bp-cancel" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Cancel</button>
                 <button type="submit" class="btn-bp-primary"><i class="bi bi-check2"></i> Save Application</button>
             </div>
         </form>
@@ -883,12 +985,13 @@
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Responsible Employee <span class="text-danger">*</span></label>
-                    <select name="responsible_user_id" class="form-select" required>
-                        <option value="">Select employee...</option>
+                    <select name="responsible_user_id" id="bpQueryOwner" class="form-select" required>
+                        <option value="">Select sales employee...</option>
                         @foreach($assignees as $u)
-                            <option value="{{ $u->id }}">{{ $u->name }}</option>
+                            <option value="{{ $u->id }}">{{ $u->name }} ({{ strtoupper($u->job_role ?: 'SM') }})</option>
                         @endforeach
                     </select>
+                    <div class="form-text">Sales team only (JSM / SM / SSM). Defaults to case owner.</div>
                 </div>
                 <div class="mb-3">
                     <label class="form-label">Due Date <span class="text-danger">*</span></label>
@@ -900,7 +1003,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn-bp-cancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn-bp-cancel" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Cancel</button>
                 <button type="submit" class="btn-bp-primary"><i class="bi bi-chat-left-text"></i> Raise Query</button>
             </div>
         </form>
@@ -946,14 +1049,148 @@
         }
     }
 
-    var caseSelect = document.querySelector('#bpAddAppModal select[name="case_id"]');
-    var amt = document.getElementById('bpReqAmount');
-    if (caseSelect && amt) {
-        caseSelect.addEventListener('change', function () {
-            var opt = caseSelect.options[caseSelect.selectedIndex];
-            if (opt && opt.getAttribute('data-amount')) amt.value = opt.getAttribute('data-amount');
+    function selectedCaseOption() {
+        var caseSelect = document.getElementById('bp_case_id');
+        if (!caseSelect) return null;
+        var opt = caseSelect.options[caseSelect.selectedIndex];
+        return (opt && opt.value) ? opt : null;
+    }
+
+    function existingLendersForCase() {
+        var opt = selectedCaseOption();
+        if (!opt) return [];
+        try {
+            var raw = opt.getAttribute('data-existing-lenders') || '[]';
+            var parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function isDuplicateLender(lenderName) {
+        var needle = String(lenderName || '').trim().toLowerCase();
+        if (!needle) return false;
+        return existingLendersForCase().some(function (name) {
+            return String(name || '').trim().toLowerCase() === needle;
         });
     }
+
+    function setLenderValue(value) {
+        var lender = document.getElementById('bp_lender_name');
+        if (!lender) return;
+        var next = String(value || '');
+        if (next && !Array.prototype.some.call(lender.options, function (o) { return o.value === next; })) {
+            var opt = document.createElement('option');
+            opt.value = next;
+            opt.textContent = next;
+            lender.appendChild(opt);
+        }
+        lender.value = next;
+        if (window.jQuery && jQuery(lender).hasClass('select2-hidden-accessible')) {
+            jQuery(lender).val(next).trigger('change.select2');
+        }
+    }
+
+    function updateLenderHints() {
+        var hint = document.getElementById('bpExistingLendersHint');
+        var dupHint = document.getElementById('bpDuplicateLenderHint');
+        var lender = document.getElementById('bp_lender_name');
+        var lenders = existingLendersForCase();
+        if (hint) {
+            if (lenders.length) {
+                hint.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i>Already logged with <strong>' + lenders.join(', ') + '</strong>. Choose a different lender, or open the existing application.';
+                hint.classList.remove('d-none');
+            } else {
+                hint.innerHTML = '';
+                hint.classList.add('d-none');
+            }
+        }
+        if (dupHint && lender) {
+            var dup = isDuplicateLender(lender.value);
+            dupHint.classList.toggle('d-none', !dup);
+            lender.classList.toggle('is-invalid', dup);
+            var $wrap = window.jQuery ? jQuery(lender).next('.select2-container') : null;
+            if ($wrap && $wrap.length) {
+                $wrap.toggleClass('is-invalid', dup);
+            }
+        }
+    }
+
+    function applyCaseDefaults() {
+        var amt = document.getElementById('bpReqAmount');
+        var lender = document.getElementById('bp_lender_name');
+        var loginId = document.getElementById('bp_application_ref');
+        var opt = selectedCaseOption();
+        if (!opt) {
+            updateLenderHints();
+            return;
+        }
+
+        var amount = opt.getAttribute('data-amount') || '';
+        var lenderName = opt.getAttribute('data-lender') || '';
+        var existingLoginId = opt.getAttribute('data-login-id') || '';
+        var existing = existingLendersForCase();
+
+        if (amt && amount !== '') {
+            amt.value = amount;
+        }
+
+        // Prefill suggested lender only when that lender is not already logged.
+        if (lender) {
+            var already = lenderName && existing.some(function (name) {
+                return String(name || '').trim().toLowerCase() === lenderName.trim().toLowerCase();
+            });
+            if (lenderName && !already) {
+                setLenderValue(lenderName);
+            } else if (already && isDuplicateLender(lender.value)) {
+                setLenderValue('');
+            }
+        }
+        if (loginId && existingLoginId && !String(loginId.value || '').trim() && existing.length === 0) {
+            loginId.value = existingLoginId;
+        }
+        updateLenderHints();
+    }
+
+    var caseSelect = document.getElementById('bp_case_id');
+    if (caseSelect) {
+        caseSelect.addEventListener('change', applyCaseDefaults);
+        if (window.jQuery) {
+            jQuery(caseSelect).on('change select2:select', applyCaseDefaults);
+        }
+    }
+
+    var lenderSelect = document.getElementById('bp_lender_name');
+    if (lenderSelect) {
+        lenderSelect.addEventListener('change', updateLenderHints);
+        if (window.jQuery) {
+            jQuery(lenderSelect).on('change select2:select', updateLenderHints);
+        }
+    }
+
+    var addAppModal = document.getElementById('bpAddAppModal');
+    var addAppForm = addAppModal ? addAppModal.querySelector('form') : null;
+    if (addAppModal) {
+        addAppModal.addEventListener('shown.bs.modal', function () {
+            applyCaseDefaults();
+            if (window.jQuery && caseSelect && jQuery(caseSelect).hasClass('select2-hidden-accessible')) {
+                jQuery(caseSelect).trigger('change.select2');
+            }
+        });
+    }
+    if (addAppForm) {
+        addAppForm.addEventListener('submit', function (e) {
+            var lender = document.getElementById('bp_lender_name');
+            if (lender && isDuplicateLender(lender.value)) {
+                e.preventDefault();
+                updateLenderHints();
+                alert('This loan case already has a ' + String(lender.value).trim() + ' application. Open the existing application instead of adding a duplicate.');
+                lender.focus();
+            }
+        });
+    }
+
     var statusEl = document.getElementById('bpAppStatus');
     var rejectWrap = document.getElementById('bpRejectWrap');
     if (statusEl && rejectWrap) {
@@ -971,6 +1208,13 @@
             var id = btn.getAttribute('data-app-id');
             queryForm.action = @json(url('goal/bank-processing/applications')) + '/' + id + '/queries';
             document.getElementById('bpQueryAppLabel').value = btn.getAttribute('data-app-label') || '';
+            var ownerSelect = document.getElementById('bpQueryOwner');
+            if (ownerSelect) {
+                var ownerId = btn.getAttribute('data-owner-id') || '';
+                ownerSelect.value = ownerId && ownerSelect.querySelector('option[value="' + ownerId + '"]')
+                    ? ownerId
+                    : '';
+            }
         });
     }
 })();

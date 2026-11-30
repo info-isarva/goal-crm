@@ -14,8 +14,8 @@ class ProductCategoryTypeController extends Controller
             return;
         }
         if (
-            !$user->hasCrmPermission($permission)
-            && !$user->hasCrmPermission('manage_crm_product_category_guard')
+            ! $user->hasCrmPermission($permission)
+            && ! $user->hasCrmPermission('manage_crm_product_category_guard')
         ) {
             abort(403, 'Unauthorized action.');
         }
@@ -25,31 +25,23 @@ class ProductCategoryTypeController extends Controller
     {
         $this->allow('manage_crm_product_category_guard');
 
-        $search = trim((string) $request->query('search', ''));
-        $status = $request->query('status');
-
         $types = ProductCategoryType::query()
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($inner) use ($search) {
-                    $inner->where('name', 'like', '%' . $search . '%')
-                        ->orWhere('description', 'like', '%' . $search . '%');
-                });
-            })
-            ->when($status !== null && $status !== '', function ($query) use ($status) {
-                $query->where('is_active', (int) $status === 1);
-            })
             ->ordered()
-            ->paginate(20)
-            ->appends($request->query());
+            ->limit(500)
+            ->get();
 
-        return view('product_category_types.index', compact('types'));
+        $kpis = [
+            'total' => ProductCategoryType::query()->count(),
+            'active' => ProductCategoryType::query()->where('is_active', true)->count(),
+            'inactive' => ProductCategoryType::query()->where('is_active', false)->count(),
+        ];
+
+        return view('product_category_types.index', compact('types', 'kpis'));
     }
 
     public function create()
     {
-        $this->allow('create_crm_product_category_guard');
-
-        return view('product_category_types.create');
+        return redirect()->route('product_category_types.index');
     }
 
     public function store(Request $request)
@@ -72,16 +64,12 @@ class ProductCategoryTypeController extends Controller
 
         return redirect()
             ->route('product_category_types.index')
-            ->with('success', 'Product category type created successfully!');
+            ->with('success', 'Category type created successfully!');
     }
 
     public function edit($id)
     {
-        $this->allow('edit_crm_product_category_guard');
-
-        $type = ProductCategoryType::findOrFail($id);
-
-        return view('product_category_types.edit', compact('type'));
+        return redirect()->route('product_category_types.index');
     }
 
     public function update(Request $request, $id)
@@ -106,7 +94,7 @@ class ProductCategoryTypeController extends Controller
 
         return redirect()
             ->route('product_category_types.index')
-            ->with('success', 'Product category type updated successfully!');
+            ->with('success', 'Category type updated successfully!');
     }
 
     public function destroy($id)
@@ -118,6 +106,6 @@ class ProductCategoryTypeController extends Controller
 
         return redirect()
             ->route('product_category_types.index')
-            ->with('success', 'Product category type deleted successfully!');
+            ->with('success', 'Category type deleted successfully!');
     }
 }

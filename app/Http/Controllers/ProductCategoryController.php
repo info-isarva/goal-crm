@@ -32,129 +32,102 @@ class ProductCategoryController extends Controller
 
     public function index(Request $request)
     {
-        if (!auth()->user()->hasCrmPermission('manage_crm_product_category_guard')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeCategory('manage_crm_product_category_guard');
 
-        $search = trim((string) $request->query('search', ''));
-        $status = $request->query('status');
-        $type = trim((string) $request->query('type', ''));
-
-        $query = ProductCategory::query()
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($inner) use ($search) {
-                    $inner->where('category_name', 'like', '%' . $search . '%')
-                        ->orWhere('description', 'like', '%' . $search . '%')
-                        ->orWhere('type', 'like', '%' . $search . '%');
-                });
-            })
-            ->when($status !== null && $status !== '', function ($q) use ($status) {
-                $q->where('status', (int) $status);
-            })
-            ->when($type !== '', function ($q) use ($type) {
-                $q->where('type', $type);
-            })
-            ->orderBy('category_name');
-
-        $categories = $query->paginate(15)->appends($request->query());
+        $categories = ProductCategory::query()
+            ->orderBy('category_name')
+            ->limit(500)
+            ->get();
         $types = $this->typeOptions();
+        $kpis = [
+            'total' => ProductCategory::query()->count(),
+            'active' => ProductCategory::query()->where('status', 1)->count(),
+            'inactive' => ProductCategory::query()->where('status', 0)->count(),
+        ];
 
-        return view('product_categories.index', compact('categories', 'types'));
+        return view('product_categories.index', compact('categories', 'types', 'kpis'));
     }
 
     public function create()
     {
-        if (!auth()->user()->hasCrmPermission('create_crm_product_category_guard')) {
-            abort(403, 'Unauthorized action.');
-        }
-
-        $types = $this->typeOptions();
-
-        return view('product_categories.create', compact('types'));
+        return redirect()->route('product_categories.index');
     }
 
     public function store(Request $request)
     {
-        if (!auth()->user()->hasCrmPermission('create_crm_product_category_guard')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeCategory('create_crm_product_category_guard');
 
         if ($request->input('type') === '') {
             $request->merge(['type' => null]);
         }
 
-        $allowedTypes = $this->typeOptions()->all();
-
-        $validated = $request->validate([
-            'category_name' => [
-                'required', 'string', 'max:150',
-                'regex:/^[A-Za-z][A-Za-z .\'-]*$/',
-            ],
-            'description' => 'nullable|string',
-            'type' => ['nullable', 'string', 'max:50', Rule::in($allowedTypes)],
-            'status' => 'required|boolean',
-        ], [
-            'category_name.regex' => 'Product Category must start with a letter and may only contain letters, spaces, dots, apostrophes, and hyphens.',
-            'type.in' => 'Please select a valid type.',
-        ]);
+        $validated = $this->validatedPayload($request);
+        $validated['status'] = $request->boolean('status') ? 1 : 0;
         $validated['created_by'] = auth()->id();
         $validated['created_at'] = now();
         ProductCategory::create($validated);
+
         return redirect()->route('product_categories.index')->with('success', 'Product category created successfully!');
     }
 
     public function edit($id)
     {
-        if (!auth()->user()->hasCrmPermission('edit_crm_product_category_guard')) {
-            abort(403, 'Unauthorized action.');
-        }
-        $category = ProductCategory::findOrFail($id);
-        $types = $this->typeOptions($category->type);
-
-        return view('product_categories.edit', compact('category', 'types'));
+        return redirect()->route('product_categories.index');
     }
 
     public function update(Request $request, $id)
     {
-        if (!auth()->user()->hasCrmPermission('edit_crm_product_category_guard')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeCategory('edit_crm_product_category_guard');
         $category = ProductCategory::findOrFail($id);
 
         if ($request->input('type') === '') {
             $request->merge(['type' => null]);
         }
 
-        $allowedTypes = $this->typeOptions($category->type)->all();
-
-        $validated = $request->validate([
-            'category_name' => [
-                'required', 'string', 'max:150',
-                'regex:/^[A-Za-z][A-Za-z .\'-]*$/',
-            ],
-            'description' => 'nullable|string',
-            'type' => ['nullable', 'string', 'max:50', Rule::in($allowedTypes)],
-            'status' => 'required|boolean',
-        ], [
-            'category_name.regex' => 'Product Category must start with a letter and may only contain letters, spaces, dots, apostrophes, and hyphens.',
-            'type.in' => 'Please select a valid type.',
-        ]);
+        $validated = $this->validatedPayload($request, $category->type);
+        $validated['status'] = $request->boolean('status') ? 1 : 0;
         $validated['updated_by'] = auth()->id();
         $validated['updated_at'] = now();
         $category->update($validated);
+
         return redirect()->route('product_categories.index')->with('success', 'Product category updated successfully!');
     }
 
     public function destroy($id)
     {
-        if (!auth()->user()->hasCrmPermission('delete_crm_product_category_guard')) {
-            abort(403, 'Unauthorized action.');
-        }
+        $this->authorizeCategory('delete_crm_product_category_guard');
         $category = ProductCategory::findOrFail($id);
         $category->deleted_by = auth()->id();
         $category->deleted_at = now();
         $category->save();
         $category->delete();
+
         return redirect()->route('product_categories.index')->with('success', 'Product category deleted successfully!');
+    }
+
+    protected function validatedPayload(Request $request, ?string $includeType = null): array
+    {
+        $allowedTypes = $this->typeOptions($includeType)->all();
+
+        return $request->validate([
+            'category_name' => 'required|string|max:150',
+            'description' => 'nullable|string|max:500',
+            'type' => ['nullable', 'string', 'max:50', Rule::in($allowedTypes)],
+            'status' => 'nullable|boolean',
+        ], [
+            'type.in' => 'Please select a valid type.',
+        ]);
+    }
+
+    protected function authorizeCategory(string $permission): void
+    {
+        $user = auth()->user();
+        if ((int) ($user->crm_role_type ?? -1) === 0) {
+            return;
+        }
+        if ($user->hasCrmPermission($permission) || $user->hasCrmPermission('manage_crm_product_category_guard')) {
+            return;
+        }
+        abort(403, 'Unauthorized action.');
     }
 }

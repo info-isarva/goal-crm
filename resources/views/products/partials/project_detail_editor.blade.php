@@ -1,12 +1,15 @@
 @php
     $projectDetailValue = $projectDetailValue ?? '';
+    $compact = (bool) ($compact ?? false);
 @endphp
 @include('quotations.partials.rich_editor_assets')
 @include('partials.tinymce_draw_tool')
-<div class="mb-3">
-    <label for="project_detail" class="form-label">Project Detail</label>
+<div class="{{ $compact ? 'mb-0' : 'mb-3' }}">
+    @unless($compact)
+        <label for="project_detail" class="form-label">Project Detail</label>
+    @endunless
     <div class="qt-rich-wrap">
-        <textarea class="form-control qt-rich-editor" id="project_detail" name="project_detail" rows="8"></textarea>
+        <textarea class="form-control qt-rich-editor" id="project_detail" name="project_detail" rows="{{ $compact ? 5 : 8 }}"></textarea>
         <script type="application/json" id="project_detail_json">@json($projectDetailValue)</script>
     </div>
     @error('project_detail')
@@ -92,7 +95,15 @@
             return errors;
         }
 
+        var isCompact = {{ $compact ? 'true' : 'false' }};
+
         function buildToolbar() {
+            if (isCompact) {
+                return [
+                    'undo redo | bold italic underline | bullist numlist |',
+                    'link image table | removeformat | code | placeholders'
+                ].join(' ');
+            }
             return [
                 'undo redo | styles | bold italic underline strikethrough | forecolor backcolor |',
                 'alignleft aligncenter alignright alignjustify | outdent indent |',
@@ -130,8 +141,10 @@
                 license_key: 'gpl',
                 base_url: 'https://cdn.jsdelivr.net/npm/tinymce@7.6.1',
                 suffix: '.min',
-                height: 320,
-                menubar: 'file edit view insert format tools table help',
+                height: isCompact ? 200 : 320,
+                menubar: isCompact ? false : 'file edit view insert format tools table help',
+                statusbar: true,
+                elementpath: !isCompact,
                 plugins: [
                     'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
                     'anchor', 'searchreplace', 'visualblocks', 'visualchars', 'code', 'fullscreen',
@@ -139,9 +152,9 @@
                     'nonbreaking', 'quickbars'
                 ].join(' '),
                 toolbar: buildToolbar(),
-                toolbar_mode: 'sliding',
+                toolbar_mode: isCompact ? 'wrap' : 'sliding',
                 quickbars_selection_toolbar: 'bold italic | quicklink h2 h3 blockquote',
-                quickbars_insert_toolbar: 'image table hr',
+                quickbars_insert_toolbar: isCompact ? false : 'image table hr',
                 style_formats: [
                     { title: 'Paragraph', format: 'p' },
                     { title: 'Heading 1', format: 'h1' },
@@ -237,17 +250,20 @@
                     if (!statusEl) {
                         statusEl = document.createElement('div');
                         statusEl.id = statusId;
-                        statusEl.className = 'qt-html-validate-ok mt-1';
+                        statusEl.className = 'qt-html-validate-ok';
                         ta.parentNode.appendChild(statusEl);
                     }
                     editor.on('NodeChange change CodeEditorBlur', function () {
                         var html = editor.getContent({ format: 'html' });
                         var errors = validateHtmlSource(html);
                         if (errors.length) {
-                            statusEl.className = 'qt-html-validate-err mt-1';
+                            statusEl.className = 'qt-html-validate-err';
                             statusEl.textContent = 'HTML check: ' + errors[0];
+                        } else if (isCompact) {
+                            statusEl.className = 'qt-html-validate-ok';
+                            statusEl.textContent = '';
                         } else {
-                            statusEl.className = 'qt-html-validate-ok mt-1';
+                            statusEl.className = 'qt-html-validate-ok';
                             statusEl.textContent = 'HTML check: OK';
                         }
                     });
@@ -256,18 +272,41 @@
         }
 
         function boot() {
-            initProjectDetailEditor();
+            var ta = document.getElementById('project_detail');
+            var details = ta ? ta.closest('details.optional-block') : null;
 
-            var form = document.getElementById('project_detail')?.closest('form');
+            function ensureEditor() {
+                initProjectDetailEditor();
+                if (typeof tinymce !== 'undefined') {
+                    var ed = tinymce.get('project_detail');
+                    if (ed) {
+                        setTimeout(function () { try { ed.fire('ResizeEditor'); } catch (e) {} }, 40);
+                    }
+                }
+            }
+
+            if (details && !details.open) {
+                details.addEventListener('toggle', function onToggle() {
+                    if (details.open) ensureEditor();
+                });
+            } else {
+                ensureEditor();
+            }
+
+            var form = ta ? ta.closest('form') : null;
             if (form && !form.__productRteSubmitBound) {
                 form.__productRteSubmitBound = true;
                 form.addEventListener('submit', function (e) {
+                    if (details && !details.open && !readInitial('project_detail')) {
+                        return;
+                    }
+                    ensureEditor();
                     syncEditor();
-                    var ta = document.getElementById('project_detail');
                     var errors = validateHtmlSource(ta ? (ta.value || '') : '');
                     var statusEl = document.getElementById('project_detail_html_status');
                     if (errors.length) {
                         e.preventDefault();
+                        if (details && !details.open) details.open = true;
                         if (statusEl) {
                             statusEl.className = 'qt-html-validate-err mt-1';
                             statusEl.textContent = 'HTML check: ' + errors[0];

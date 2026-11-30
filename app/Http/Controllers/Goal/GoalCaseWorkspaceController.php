@@ -86,6 +86,18 @@ class GoalCaseWorkspaceController extends Controller
             'application_ref.required' => 'Bank Login ID is required when adding a lender application.',
         ]);
 
+        $lenderName = trim((string) $data['lender_name']);
+        $duplicate = GoalBankApplication::query()
+            ->where('goal_loan_case_id', $case->id)
+            ->whereRaw('LOWER(lender_name) = ?', [mb_strtolower($lenderName)])
+            ->where('status', '!=', 'Rejected')
+            ->exists();
+        if ($duplicate) {
+            return $this->ajaxFail([
+                'lender_name' => 'This case already has a '.$lenderName.' application. Edit the existing Bank Login ID instead of adding a duplicate.',
+            ], 'lenders');
+        }
+
         $path = null;
         $name = null;
         if ($request->hasFile('evidence')) {
@@ -96,7 +108,7 @@ class GoalCaseWorkspaceController extends Controller
 
         $app = GoalBankApplication::create([
             'goal_loan_case_id' => $case->id,
-            'lender_name' => $data['lender_name'],
+            'lender_name' => $lenderName,
             'application_ref' => $data['application_ref'] ?? null,
             'login_date' => $data['login_date'] ?? now()->toDateString(),
             'status' => $data['status'] ?? 'Bank Login',

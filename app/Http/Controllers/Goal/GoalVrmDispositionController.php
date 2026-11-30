@@ -22,24 +22,16 @@ class GoalVrmDispositionController extends Controller
             'active' => 'nullable|in:1,0',
         ]);
 
-        $query = GoalVrmDisposition::query()->orderBy('sort_order')->orderBy('name');
-
-        if (!empty($filters['q'])) {
-            $q = trim($filters['q']);
-            $query->where(function ($inner) use ($q) {
-                $inner->where('name', 'like', '%'.$q.'%')
-                    ->orWhere('slug', 'like', '%'.$q.'%');
-            });
-        }
-
-        if (array_key_exists('active', $filters) && $filters['active'] !== null && $filters['active'] !== '') {
-            $query->where('is_active', $filters['active'] === '1');
-        }
-
-        $dispositions = $query->paginate(25)->withQueryString();
+        // Client-side DataTables handles search / status / paging.
+        $dispositions = GoalVrmDisposition::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->limit(500)
+            ->get();
         $kpis = [
             'total' => GoalVrmDisposition::query()->count(),
             'active' => GoalVrmDisposition::query()->where('is_active', true)->count(),
+            'inactive' => GoalVrmDisposition::query()->where('is_active', false)->count(),
             'creates_lead' => GoalVrmDisposition::query()->where('creates_lead', true)->where('is_active', true)->count(),
         ];
 

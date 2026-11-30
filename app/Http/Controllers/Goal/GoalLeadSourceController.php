@@ -18,21 +18,11 @@ class GoalLeadSourceController extends Controller
             'trashed' => 'nullable|in:1,0',
         ]);
 
-        $query = LeadSource::query()->orderBy('name');
-
-        if (($filters['trashed'] ?? '') === '1') {
-            $query->onlyTrashed();
-        }
-
-        if (! empty($filters['q'])) {
-            $q = trim($filters['q']);
-            $query->where(function ($inner) use ($q) {
-                $inner->where('name', 'like', '%'.$q.'%')
-                    ->orWhere('description', 'like', '%'.$q.'%');
-            });
-        }
-
-        $sources = $query->paginate(25)->withQueryString();
+        // Client-side DataTables handles search / status / paging.
+        $sources = LeadSource::withTrashed()
+            ->orderBy('name')
+            ->limit(500)
+            ->get();
         $kpis = [
             'total' => LeadSource::withTrashed()->count(),
             'active' => LeadSource::query()->count(),

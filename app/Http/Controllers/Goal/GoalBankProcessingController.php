@@ -170,15 +170,14 @@ class GoalBankProcessingController extends Controller
             ->get(['id', 'name']);
 
         $cases = GoalLoanCase::query()
+            ->with(['bankApplications:id,goal_loan_case_id,lender_name,application_ref,status'])
             ->when($scope !== [], fn ($q) => $q->whereIn('goal_org_unit_id', $scope))
             ->orderByDesc('updated_at')
             ->limit(200)
-            ->get(['id', 'case_no', 'customer_name', 'loan_amount']);
+            ->get(['id', 'case_no', 'customer_name', 'loan_amount', 'lender_name', 'product', 'bm_reco', 'application_ref']);
 
-        $assignees = User::query()
-            ->orderBy('name')
-            ->limit(200)
-            ->get(['id', 'name']);
+        // Bank-query owners are sales staff (JSM/SM/SSM) in scope — not every CRM user.
+        $assignees = $this->salesUsers($scope);
 
         $canEdit = auth()->user()->hasCrmPermission('edit_case_workspace_guard');
         $statuses = ['Bank Login', 'Bank Query', 'Processing', 'Sanctioned', 'Rejected', 'Disbursed'];
@@ -295,7 +294,7 @@ class GoalBankProcessingController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, [
-                'Case', 'Customer', 'Lender', 'Application Ref', 'Status',
+                'Case', 'Customer', 'Lender', 'Bank Login ID', 'Status',
                 'Login Date', 'Requested Amount', 'Branch', 'Owner',
             ]);
             foreach ($rows as $app) {
@@ -322,7 +321,7 @@ class GoalBankProcessingController extends Controller
         $data = $request->validate([
             'case_id' => 'required|integer|exists:goal_loan_cases,id',
             'lender_name' => 'required|string|max:150',
-            'application_ref' => 'nullable|string|max:100',
+            'application_ref' => 'required|string|max:100',
             'login_date' => 'nullable|date',
             'status' => 'nullable|in:Bank Login,Bank Query,Processing,Sanctioned,Rejected,Disbursed',
             'requested_amount' => 'nullable|numeric|min:0',
@@ -330,6 +329,8 @@ class GoalBankProcessingController extends Controller
             'notes' => 'nullable|string|max:1000',
             'evidence' => 'nullable|file|max:5120|mimes:pdf,jpg,jpeg,png,webp',
             'rejection_reason' => 'nullable|string|max:500',
+        ], [
+            'application_ref.required' => 'Bank Login ID is required when adding a lender application.',
         ]);
 
         $case = GoalLoanCase::query()->findOrFail((int) $data['case_id']);
@@ -346,6 +347,18 @@ class GoalBankProcessingController extends Controller
             return back()->withErrors(['rejection_reason' => 'Rejected applications must record a rejection reason.'])->withInput();
         }
 
+        $lenderName = trim((string) $data['lender_name']);
+        $duplicate = GoalBankApplication::query()
+            ->where('goal_loan_case_id', $case->id)
+            ->whereRaw('LOWER(lender_name) = ?', [mb_strtolower($lenderName)])
+            ->where('status', '!=', 'Rejected')
+            ->exists();
+        if ($duplicate) {
+            return back()->withErrors([
+                'lender_name' => 'This loan case already has a '.$lenderName.' application. Open the existing application instead of adding a duplicate.',
+            ])->withInput();
+        }
+
         $path = null;
         $name = null;
         if ($request->hasFile('evidence')) {
@@ -356,7 +369,7 @@ class GoalBankProcessingController extends Controller
 
         $app = GoalBankApplication::create([
             'goal_loan_case_id' => $case->id,
-            'lender_name' => $data['lender_name'],
+            'lender_name' => $lenderName,
             'application_ref' => $data['application_ref'] ?? null,
             'login_date' => $data['login_date'] ?? now()->toDateString(),
             'status' => $status,
@@ -368,17 +381,20 @@ class GoalBankProcessingController extends Controller
             'created_by' => auth()->id(),
         ]);
 
-        if (!$case->lender_name) {
+        if (! filled($case->lender_name)) {
             $case->lender_name = $app->lender_name;
-            $case->application_ref = $app->application_ref;
-            $case->save();
         }
+        if (! filled($case->application_ref) || (string) $case->lender_name === (string) $app->lender_name) {
+            $case->application_ref = $app->application_ref;
+        }
+        $case->save();
 
         GoalCaseAudit::record($case, 'application', 'Lender application added', auth()->user(), [
             'to' => $app->lender_name,
             'related_type' => GoalBankApplication::class,
             'related_id' => $app->id,
-            'body' => $app->application_ref,
+            'body' => 'Bank Login ID: '.$app->application_ref,
+            'meta' => ['application_ref' => $app->application_ref],
         ]);
 
         return redirect()
@@ -440,5 +456,23 @@ class GoalBankProcessingController extends Controller
         if ($scope !== [] && $case->goal_org_unit_id && !in_array((int) $case->goal_org_unit_id, array_map('intval', $scope), true)) {
             abort(403, 'Unauthorized action.');
         }
+    }
+
+    /** Sales assignees for bank-query ownership (JSM / SM / SSM). */
+    protected function salesUsers(array $scope)
+    {
+        return User::query()
+            ->where(function ($q) {
+                $q->whereIn('crm_role_type', [10, 11, 12])
+                    ->orWhereIn('job_role', ['jsm', 'sm', 'ssm']);
+            })
+            ->when($scope !== [], function ($q) use ($scope) {
+                $q->where(function ($inner) use ($scope) {
+                    $inner->whereIn('goal_org_unit_id', $scope)
+                        ->orWhereNull('goal_org_unit_id');
+                });
+            })
+            ->orderBy('name')
+            ->get(['id', 'name', 'job_role', 'crm_role_type', 'goal_org_unit_id']);
     }
 }

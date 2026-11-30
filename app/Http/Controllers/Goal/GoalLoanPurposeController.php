@@ -19,21 +19,12 @@ class GoalLoanPurposeController extends Controller
             'active' => 'nullable|in:1,0',
         ]);
 
-        $query = GoalLoanPurpose::query()->orderBy('sort_order')->orderBy('name');
-
-        if (! empty($filters['q'])) {
-            $q = trim($filters['q']);
-            $query->where(function ($inner) use ($q) {
-                $inner->where('name', 'like', '%'.$q.'%')
-                    ->orWhere('description', 'like', '%'.$q.'%');
-            });
-        }
-
-        if (array_key_exists('active', $filters) && $filters['active'] !== null && $filters['active'] !== '') {
-            $query->where('is_active', $filters['active'] === '1');
-        }
-
-        $purposes = $query->paginate(25)->withQueryString();
+        // Client-side DataTables handles search / status / paging.
+        $purposes = GoalLoanPurpose::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->limit(500)
+            ->get();
         $kpis = [
             'total' => GoalLoanPurpose::query()->count(),
             'active' => GoalLoanPurpose::query()->where('is_active', true)->count(),

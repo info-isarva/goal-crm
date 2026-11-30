@@ -24,12 +24,14 @@
         || $can('manage_permissions_guard') || $can('manage_company_guard')
         || $can('manage_crm_organization_guard') || $can('view_crm_organization_guard')
         || $can('manage_crm_user_guard') || $can('view_crm_user_guard') || $isSuper;
-    $canProducts = $can('manage_products_guard') || $isSuper;
+    $canProducts = $can('manage_products_guard') || $can('manage_crm_product_guard') || $isSuper;
+    $canTaxRates = $can('manage_crm_tax_guard') || $canProducts || $isSuper;
+    $canProductCategories = $can('manage_crm_product_category_guard') || $canProducts || $isSuper;
     $canDispositions = $can('manage_dispositions_guard') || $isSuper;
     $canSources = $can('manage_sources_guard') || $can('manage_crm_lead_source_guard') || $isSuper;
     $canPurposes = $can('manage_purposes_guard') || $isSuper;
     $canBanks = $can('manage_banks_guard') || $isSuper;
-    $canMasters = $canProducts || $canDispositions || $canSources || $canPurposes || $canBanks;
+    $canMasters = $canProducts || $canTaxRates || $canProductCategories || $canDispositions || $canSources || $canPurposes || $canBanks;
     $canAuditLogs = $isSuper || $can('view_audit_logs_guard') || $can('view_crm_activity_log_guard')
         || $can('manage_users_guard') || $can('manage_roles_guard');
     $canAnalytics = $isSuper || $can('goal_analytics_guard') || $can('mis_reports_guard')
@@ -264,6 +266,20 @@
     </a>
 </li>
 @endif
+@if($canProductCategories)
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('product_categories.*', 'product_category_types.*') ? 'active' : '' }}" href="{{ route('product_categories.index') }}">
+        <i class="bi bi-tags"></i> <span class="nav-label">Categories</span>
+    </a>
+</li>
+@endif
+@if($canTaxRates)
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('tax_rates.*') ? 'active' : '' }}" href="{{ route('tax_rates.index') }}">
+        <i class="bi bi-percent"></i> <span class="nav-label">Tax Rates</span>
+    </a>
+</li>
+@endif
 @if($canDispositions)
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.masters.dispositions.*') ? 'active' : '' }}" href="{{ route('goal.masters.dispositions.index') }}">
@@ -292,7 +308,28 @@
     </a>
 </li>
 @endif
-@elseif(!$isFullGoalNav && ($canDispositions || $canSources || $canPurposes || $canBanks))
+@elseif(!$isFullGoalNav && ($canDispositions || $canSources || $canPurposes || $canBanks || $canProducts || $canTaxRates || $canProductCategories))
+@if($canProducts)
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('products.*') ? 'active' : '' }}" href="{{ route('products.index') }}">
+        <i class="bi bi-box-seam"></i> <span class="nav-label">Products</span>
+    </a>
+</li>
+@endif
+@if($canProductCategories)
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('product_categories.*', 'product_category_types.*') ? 'active' : '' }}" href="{{ route('product_categories.index') }}">
+        <i class="bi bi-tags"></i> <span class="nav-label">Categories</span>
+    </a>
+</li>
+@endif
+@if($canTaxRates)
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('tax_rates.*') ? 'active' : '' }}" href="{{ route('tax_rates.index') }}">
+        <i class="bi bi-percent"></i> <span class="nav-label">Tax Rates</span>
+    </a>
+</li>
+@endif
 @if($canDispositions)
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.masters.dispositions.*') ? 'active' : '' }}" href="{{ route('goal.masters.dispositions.index') }}">

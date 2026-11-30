@@ -127,6 +127,14 @@ class GoalRolesPermissionsSeeder extends Seeder
             ['parent' => 'Goal PMS & Accounts', 'name' => 'Record Receipt', 'guard' => 'record_receipt_guard', 'desc' => 'Partial / full receipts'],
             // Masters
             ['parent' => 'Goal Masters', 'name' => 'Manage Products', 'guard' => 'manage_products_guard', 'desc' => 'Product master under Masters'],
+            ['parent' => 'Goal Masters', 'name' => 'Manage Product Categories', 'guard' => 'manage_crm_product_category_guard', 'desc' => 'Product category master under Masters'],
+            ['parent' => 'Goal Masters', 'name' => 'Create Product Categories', 'guard' => 'create_crm_product_category_guard', 'desc' => 'Create product categories'],
+            ['parent' => 'Goal Masters', 'name' => 'Edit Product Categories', 'guard' => 'edit_crm_product_category_guard', 'desc' => 'Edit product categories'],
+            ['parent' => 'Goal Masters', 'name' => 'Delete Product Categories', 'guard' => 'delete_crm_product_category_guard', 'desc' => 'Delete product categories'],
+            ['parent' => 'Goal Masters', 'name' => 'Manage Tax Rates', 'guard' => 'manage_crm_tax_guard', 'desc' => 'Tax rate master under Masters'],
+            ['parent' => 'Goal Masters', 'name' => 'Create Tax Rates', 'guard' => 'create_crm_tax_guard', 'desc' => 'Create tax rates'],
+            ['parent' => 'Goal Masters', 'name' => 'Edit Tax Rates', 'guard' => 'edit_crm_tax_guard', 'desc' => 'Edit tax rates'],
+            ['parent' => 'Goal Masters', 'name' => 'Delete Tax Rates', 'guard' => 'delete_crm_tax_guard', 'desc' => 'Delete tax rates'],
             ['parent' => 'Goal Masters', 'name' => 'Manage Dispositions', 'guard' => 'manage_dispositions_guard', 'desc' => 'VRM disposition master under Masters'],
             ['parent' => 'Goal Masters', 'name' => 'Manage Sources', 'guard' => 'manage_sources_guard', 'desc' => 'Lead source master under Masters'],
             ['parent' => 'Goal Masters', 'name' => 'Manage Purposes', 'guard' => 'manage_purposes_guard', 'desc' => 'Loan purpose master under Masters'],
@@ -199,7 +207,8 @@ class GoalRolesPermissionsSeeder extends Seeder
                 'view_targets_guard',
                 'branch_mis_guard', 'revenue_ledger_guard', 'manage_users_guard', 'manage_org_units_guard',
                 'manage_company_guard', 'view_audit_logs_guard',
-                'manage_products_guard', 'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
+                'manage_products_guard', 'manage_crm_product_category_guard', 'manage_crm_tax_guard',
+                'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
                 'approve_bm_reco_guard',
             ],
             7 => [ // Cluster Head — can create/open cases in cluster
@@ -209,7 +218,8 @@ class GoalRolesPermissionsSeeder extends Seeder
                 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
                 'view_targets_guard', 'manage_targets_guard',
                 'branch_mis_guard', 'revenue_ledger_guard', 'manage_users_guard', 'view_audit_logs_guard',
-                'manage_products_guard', 'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
+                'manage_products_guard', 'manage_crm_product_category_guard', 'manage_crm_tax_guard',
+                'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
                 'approve_bm_reco_guard',
             ],
             8 => [ // BM — can create/revise branch & team targets (approval by Cluster+)
@@ -220,7 +230,8 @@ class GoalRolesPermissionsSeeder extends Seeder
                 'customer_visits_guard', 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
                 'view_targets_guard', 'manage_targets_guard', 'branch_mis_guard', 'revenue_ledger_guard',
                 'manage_users_guard',
-                'manage_products_guard', 'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
+                'manage_products_guard', 'manage_crm_product_category_guard', 'manage_crm_tax_guard',
+                'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
             ],
             9 => [ // VRM — calling only; masters assigned separately if needed
                 'vrm_calling_guard', 'create_lead_guard', 'channel_lead_guard', 'view_leads_guard',
@@ -273,6 +284,16 @@ class GoalRolesPermissionsSeeder extends Seeder
             'manage_products_guard' => [
                 'manage_crm_product_guard', 'view_crm_product_guard', 'create_crm_product_guard',
                 'edit_crm_product_guard', 'delete_crm_product_guard',
+                // Product-related catalog masters (categories + tax)
+                'manage_crm_product_category_guard', 'create_crm_product_category_guard',
+                'edit_crm_product_category_guard', 'delete_crm_product_category_guard',
+                'manage_crm_tax_guard', 'create_crm_tax_guard', 'edit_crm_tax_guard', 'delete_crm_tax_guard',
+            ],
+            'manage_crm_product_category_guard' => [
+                'create_crm_product_category_guard', 'edit_crm_product_category_guard', 'delete_crm_product_category_guard',
+            ],
+            'manage_crm_tax_guard' => [
+                'create_crm_tax_guard', 'edit_crm_tax_guard', 'delete_crm_tax_guard',
             ],
             'manage_sources_guard' => [
                 'manage_crm_lead_source_guard', 'create_crm_lead_source_guard',

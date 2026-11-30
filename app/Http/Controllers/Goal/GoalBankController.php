@@ -19,22 +19,12 @@ class GoalBankController extends Controller
             'active' => 'nullable|in:1,0',
         ]);
 
-        $query = GoalBank::query()->orderBy('sort_order')->orderBy('name');
-
-        if (! empty($filters['q'])) {
-            $q = trim($filters['q']);
-            $query->where(function ($inner) use ($q) {
-                $inner->where('name', 'like', '%'.$q.'%')
-                    ->orWhere('code', 'like', '%'.$q.'%')
-                    ->orWhere('description', 'like', '%'.$q.'%');
-            });
-        }
-
-        if (array_key_exists('active', $filters) && $filters['active'] !== null && $filters['active'] !== '') {
-            $query->where('is_active', $filters['active'] === '1');
-        }
-
-        $banks = $query->paginate(25)->withQueryString();
+        // Client-side DataTables handles search / status / paging; master list stays small.
+        $banks = GoalBank::query()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->limit(500)
+            ->get();
         $kpis = [
             'total' => GoalBank::query()->count(),
             'active' => GoalBank::query()->where('is_active', true)->count(),

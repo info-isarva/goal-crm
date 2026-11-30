@@ -312,6 +312,15 @@ class User extends Authenticatable implements MustVerifyEmail
             'case_documents_guard' => ['edit_case_workspace_guard'],
             'bank_processing_guard' => ['edit_case_workspace_guard'],
             'sanction_disbursement_guard' => ['edit_case_workspace_guard', 'record_disbursement_guard'],
+            // Product catalog masters (Goal Masters / Settings Data & Catalog)
+            'manage_crm_product_category_guard' => ['manage_products_guard', 'manage_crm_product_guard'],
+            'create_crm_product_category_guard' => ['manage_crm_product_category_guard', 'manage_products_guard', 'manage_crm_product_guard'],
+            'edit_crm_product_category_guard' => ['manage_crm_product_category_guard', 'manage_products_guard', 'manage_crm_product_guard'],
+            'delete_crm_product_category_guard' => ['manage_crm_product_category_guard', 'manage_products_guard', 'manage_crm_product_guard'],
+            'manage_crm_tax_guard' => ['manage_products_guard', 'manage_crm_product_guard'],
+            'create_crm_tax_guard' => ['manage_crm_tax_guard', 'manage_products_guard', 'manage_crm_product_guard'],
+            'edit_crm_tax_guard' => ['manage_crm_tax_guard', 'manage_products_guard', 'manage_crm_product_guard'],
+            'delete_crm_tax_guard' => ['manage_crm_tax_guard', 'manage_products_guard', 'manage_crm_product_guard'],
             // Dashboard
             'goal_analytics_guard' => ['view_targets_guard', 'branch_mis_guard', 'revenue_ledger_guard'],
             'mis_reports_guard' => ['view_targets_guard', 'branch_mis_guard', 'revenue_ledger_guard'],
