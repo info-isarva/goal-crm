@@ -97,47 +97,92 @@
 {{-- Set / Edit Bank Login ID --}}
 @if($canEdit)
 <style>
-#cwBankLoginIdModal .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 20px 48px rgba(15,23,42,.18)}
-#cwBankLoginIdModal .modal-header{
+#cwBankLoginIdModal .modal-content,
+#cwStageQueryModal .modal-content,
+#cwSanctionUploadModal .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 20px 48px rgba(15,23,42,.18)}
+#cwBankLoginIdModal .modal-header,
+#cwStageQueryModal .modal-header,
+#cwSanctionUploadModal .modal-header{
     display:flex;align-items:center;gap:10px;padding:1rem 1.15rem;border-bottom:1px solid #eef2f7;background:#fff;
 }
-#cwBankLoginIdModal .modal-title{margin:0;font-size:1.05rem;font-weight:700;color:#0f172a}
-#cwBankLoginIdModal .modal-close{
+#cwBankLoginIdModal .modal-title,
+#cwStageQueryModal .modal-title,
+#cwSanctionUploadModal .modal-title{margin:0;font-size:1.05rem;font-weight:700;color:#0f172a}
+#cwBankLoginIdModal .modal-close,
+#cwStageQueryModal .modal-close,
+#cwSanctionUploadModal .modal-close{
     margin-left:auto;width:34px;height:34px;border:0;border-radius:10px;background:#f1f5f9;color:#64748b;
     display:inline-flex;align-items:center;justify-content:center;
 }
-#cwBankLoginIdModal .modal-close:hover{background:#e2e8f0;color:#0f172a}
-#cwBankLoginIdModal .modal-body{padding:1.1rem 1.15rem 1rem;background:#fff}
-#cwBankLoginIdModal .cw-login-lender{
+#cwBankLoginIdModal .modal-close:hover,
+#cwStageQueryModal .modal-close:hover,
+#cwSanctionUploadModal .modal-close:hover{background:#e2e8f0;color:#0f172a}
+#cwBankLoginIdModal .modal-body,
+#cwStageQueryModal .modal-body,
+#cwSanctionUploadModal .modal-body{padding:1.1rem 1.15rem 1rem;background:#fff}
+#cwBankLoginIdModal .cw-login-lender,
+#cwStageQueryModal .cw-login-lender,
+#cwSanctionUploadModal .cw-login-lender{
     display:inline-flex;align-items:center;gap:6px;margin-bottom:.75rem;padding:.35rem .65rem;border-radius:999px;
     background:#ecfeff;border:1px solid #a5f3fc;color:#0e7490;font-size:.78rem;font-weight:700;
 }
-#cwBankLoginIdModal .form-label{font-size:.82rem;font-weight:700;color:#334155;margin-bottom:.35rem}
-#cwBankLoginIdModal .form-control{
+#cwBankLoginIdModal .form-label,
+#cwStageQueryModal .form-label,
+#cwSanctionUploadModal .form-label{font-size:.82rem;font-weight:700;color:#334155;margin-bottom:.35rem}
+#cwBankLoginIdModal .form-control,
+#cwStageQueryModal .form-control,
+#cwSanctionUploadModal .form-control{
     height:44px;border-radius:10px;border:1px solid #dbe3f0;font-size:.9rem;font-weight:600;
 }
-#cwBankLoginIdModal .form-control:focus{
+#cwStageQueryModal textarea.form-control,
+#cwSanctionUploadModal textarea.form-control{height:auto;min-height:100px;font-weight:500;resize:vertical}
+#cwBankLoginIdModal .form-control:focus,
+#cwStageQueryModal .form-control:focus,
+#cwSanctionUploadModal .form-control:focus{
     border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,.18);
 }
-#cwBankLoginIdModal .form-text{margin-top:.4rem;font-size:.75rem;color:#64748b}
-#cwBankLoginIdModal .modal-footer{
+#cwBankLoginIdModal .form-text,
+#cwStageQueryModal .form-text,
+#cwSanctionUploadModal .form-text{margin-top:.4rem;font-size:.75rem;color:#64748b}
+#cwBankLoginIdModal .modal-footer,
+#cwStageQueryModal .modal-footer,
+#cwSanctionUploadModal .modal-footer{
     display:flex;justify-content:flex-end;align-items:center;gap:10px;
     padding:.9rem 1.15rem;border-top:1px solid #eef2f7;background:#f8fafc;
 }
 #cwBankLoginIdModal .btn-login-cancel,
-#cwBankLoginIdModal .btn-login-save{
+#cwBankLoginIdModal .btn-login-save,
+#cwStageQueryModal .btn-login-cancel,
+#cwStageQueryModal .btn-login-save,
+#cwSanctionUploadModal .btn-login-cancel,
+#cwSanctionUploadModal .btn-login-save{
     height:42px;padding:0 16px;border-radius:10px;font-size:.86rem;font-weight:700;
     display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;
 }
-#cwBankLoginIdModal .btn-login-cancel{
+#cwBankLoginIdModal .btn-login-cancel,
+#cwStageQueryModal .btn-login-cancel,
+#cwSanctionUploadModal .btn-login-cancel{
     border:1px solid #cbd5e1;background:#fff;color:#475569;
 }
-#cwBankLoginIdModal .btn-login-cancel:hover{background:#f1f5f9;border-color:#94a3b8;color:#0f172a}
-#cwBankLoginIdModal .btn-login-save{
+#cwBankLoginIdModal .btn-login-cancel:hover,
+#cwStageQueryModal .btn-login-cancel:hover,
+#cwSanctionUploadModal .btn-login-cancel:hover{background:#f1f5f9;border-color:#94a3b8;color:#0f172a}
+#cwBankLoginIdModal .btn-login-save,
+#cwStageQueryModal .btn-login-save,
+#cwSanctionUploadModal .btn-login-save{
     border:0;background:#0d9488;color:#fff;box-shadow:0 6px 14px rgba(13,148,136,.28);
 }
-#cwBankLoginIdModal .btn-login-save:hover{background:#0f766e;color:#fff}
-#cwBankLoginIdModal .btn-login-save i{font-size:1rem}
+#cwBankLoginIdModal .btn-login-save:hover,
+#cwStageQueryModal .btn-login-save:hover,
+#cwSanctionUploadModal .btn-login-save:hover{background:#0f766e;color:#fff}
+#cwBankLoginIdModal .btn-login-save i,
+#cwStageQueryModal .btn-login-save i,
+#cwSanctionUploadModal .btn-login-save i{font-size:1rem}
+#cwSanctionUploadModal .cw-existing-file{
+    display:none;margin-bottom:.75rem;padding:.45rem .65rem;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;
+    font-size:.78rem;font-weight:600;color:#475569;
+}
+#cwSanctionUploadModal .cw-existing-file.is-visible{display:block}
 </style>
 <div class="modal fade" id="cwBankLoginIdModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -161,7 +206,135 @@
         </form>
     </div>
 </div>
+
+{{-- Stage query note (Legal / Technical / Credit) — optional --}}
+<div class="modal fade" id="cwStageQueryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="" id="cwStageQueryForm" class="modal-content js-cw-ajax-save" data-no-loader data-ajax-reload="1">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="stage" id="cwStageQueryStage" value="">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cwStageQueryTitle">Add Query</h5>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="cw-login-lender" id="cwStageQueryLender"><i class="bi bi-bank2"></i> <span>—</span></div>
+                <label class="form-label" for="cwStageQueryNote">Query note <span class="text-muted fw-semibold">(optional)</span></label>
+                <textarea name="note" id="cwStageQueryNote" class="form-control" maxlength="2000" rows="5" placeholder="Enter query / note if needed"></textarea>
+                <div class="form-text">Optional. You can mark this stage Completed without adding a query.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-login-cancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn-login-save"><i class="bi bi-check2"></i> Save Query</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- Sanction stage file upload (file mandatory, note optional) --}}
+<div class="modal fade" id="cwSanctionUploadModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="" id="cwSanctionUploadForm" enctype="multipart/form-data" class="modal-content js-cw-ajax-save" data-no-loader data-ajax-reload="1">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Sanction Document</h5>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="cw-login-lender" id="cwSanctionUploadLender"><i class="bi bi-bank2"></i> <span>—</span></div>
+                <div class="cw-existing-file" id="cwSanctionExistingFile"></div>
+                <label class="form-label" for="cwSanctionUploadFile">Sanction file <span class="text-danger">*</span></label>
+                <input type="file" name="file" id="cwSanctionUploadFile" class="form-control" required accept=".pdf,.jpg,.jpeg,.png,.webp">
+                <div class="form-text mb-3">PDF or image, max 10 MB. Required before marking Sanction completed.</div>
+                <label class="form-label" for="cwSanctionUploadNote">Note <span class="text-muted fw-semibold">(optional)</span></label>
+                <textarea name="note" id="cwSanctionUploadNote" class="form-control" maxlength="2000" rows="3" placeholder="Optional note"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-login-cancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn-login-save"><i class="bi bi-upload"></i> Save File</button>
+            </div>
+        </form>
+    </div>
+</div>
 @endif
+
+{{-- Sanction file preview (large viewer popup) --}}
+<style>
+#cwSanctionPreviewModal .modal-dialog{
+    width:96vw !important;
+    max-width:96vw !important;
+    height:94vh !important;
+    margin:3vh auto !important;
+}
+#cwSanctionPreviewModal .modal-content{
+    border:0;border-radius:14px;overflow:hidden;
+    box-shadow:0 24px 56px rgba(15,23,42,.28);
+    height:94vh !important;
+    display:flex;flex-direction:column;
+}
+#cwSanctionPreviewModal .modal-header{
+    display:flex;align-items:center;gap:10px;padding:.85rem 1.1rem;
+    border-bottom:1px solid #eef2f7;background:#fff;flex:0 0 auto;
+}
+#cwSanctionPreviewModal .modal-title{
+    margin:0;font-size:1rem;font-weight:700;color:#0f172a;
+    min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+#cwSanctionPreviewModal .modal-close{
+    margin-left:auto;width:34px;height:34px;border:0;border-radius:10px;background:#f1f5f9;color:#64748b;
+    display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+#cwSanctionPreviewModal .modal-close:hover{background:#e2e8f0;color:#0f172a}
+#cwSanctionPreviewModal .modal-body{
+    padding:0;background:#111827;flex:1 1 auto;min-height:0;
+    display:flex;align-items:stretch;justify-content:center;overflow:hidden;
+}
+#cwSanctionPreviewModal .cw-preview-frame,
+#cwSanctionPreviewModal .cw-preview-img{
+    width:100%;height:100%;border:0;background:#fff;display:block;
+}
+#cwSanctionPreviewModal .cw-preview-img{object-fit:contain;padding:16px;background:#111827}
+#cwSanctionPreviewModal .cw-preview-empty{
+    margin:auto;color:#94a3b8;font-size:.9rem;font-weight:600;padding:2rem;text-align:center;
+}
+#cwSanctionPreviewModal .modal-footer{
+    display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:.8rem 1.1rem;border-top:1px solid #eef2f7;background:#f8fafc;flex:0 0 auto;
+}
+#cwSanctionPreviewModal .btn-preview-action{
+    height:40px;padding:0 14px;border-radius:10px;font-size:.84rem;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;white-space:nowrap;text-decoration:none;
+}
+#cwSanctionPreviewModal .btn-preview-close{border:1px solid #cbd5e1;background:#fff;color:#475569}
+#cwSanctionPreviewModal .btn-preview-close:hover{background:#f1f5f9;border-color:#94a3b8;color:#0f172a}
+#cwSanctionPreviewModal .btn-preview-print{border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8}
+#cwSanctionPreviewModal .btn-preview-print:hover{background:#dbeafe;color:#1e40af}
+#cwSanctionPreviewModal .btn-preview-download{border:0;background:#0d9488;color:#fff;box-shadow:0 6px 14px rgba(13,148,136,.28)}
+#cwSanctionPreviewModal .btn-preview-download:hover{background:#0f766e;color:#fff}
+@media (max-width:767.98px){
+    #cwSanctionPreviewModal .modal-dialog,
+    #cwSanctionPreviewModal .modal-content{width:100vw !important;max-width:100vw !important;height:100vh !important;margin:0 !important;border-radius:0}
+}
+</style>
+<div class="modal fade" id="cwSanctionPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cwSanctionPreviewTitle">Sanction file</h5>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body" id="cwSanctionPreviewBody">
+                <div class="cw-preview-empty">Loading preview…</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-preview-action btn-preview-close" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn-preview-action btn-preview-print" id="cwSanctionPreviewPrint"><i class="bi bi-printer"></i> Print</button>
+                <a href="#" class="btn-preview-action btn-preview-download" id="cwSanctionPreviewDownload" download><i class="bi bi-download"></i> Download</a>
+            </div>
+        </div>
+    </div>
+</div>
 
 {{-- Add Document (checklist item, no file) --}}
 <style>
@@ -630,6 +803,160 @@
             setTimeout(function () { if (input) input.focus(); }, 180);
         });
     }
+
+    var stageQueryModal = document.getElementById('cwStageQueryModal');
+    if (stageQueryModal) {
+        stageQueryModal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            var form = document.getElementById('cwStageQueryForm');
+            var note = document.getElementById('cwStageQueryNote');
+            var stageInput = document.getElementById('cwStageQueryStage');
+            var title = document.getElementById('cwStageQueryTitle');
+            var lenderEl = document.getElementById('cwStageQueryLender');
+            var action = btn.getAttribute('data-stage-note-action') || '';
+            var stage = btn.getAttribute('data-stage') || '';
+            var stageLabel = btn.getAttribute('data-stage-label') || 'Stage';
+            var lender = btn.getAttribute('data-lender-name') || 'Lender application';
+            var currentNote = btn.getAttribute('data-note') || '';
+            var readonly = btn.getAttribute('data-readonly') === '1';
+            var saveBtn = form ? form.querySelector('.btn-login-save') : null;
+            if (form) form.action = action;
+            if (stageInput) stageInput.value = stage;
+            if (note) {
+                note.value = currentNote;
+                note.readOnly = readonly;
+            }
+            if (title) {
+                if (readonly) title.textContent = 'View ' + stageLabel + ' Query';
+                else title.textContent = (currentNote ? 'Edit' : 'Add') + ' ' + stageLabel + ' Query';
+            }
+            if (saveBtn) saveBtn.style.display = readonly ? 'none' : '';
+            if (lenderEl) {
+                var nameSpan = lenderEl.querySelector('span');
+                if (nameSpan) nameSpan.textContent = lender;
+                else lenderEl.textContent = lender;
+            }
+            setTimeout(function () { if (note && !readonly) note.focus(); }, 180);
+        });
+    }
+
+    var sanctionUploadModal = document.getElementById('cwSanctionUploadModal');
+    if (sanctionUploadModal) {
+        sanctionUploadModal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            var form = document.getElementById('cwSanctionUploadForm');
+            var fileInput = document.getElementById('cwSanctionUploadFile');
+            var note = document.getElementById('cwSanctionUploadNote');
+            var lenderEl = document.getElementById('cwSanctionUploadLender');
+            var existing = document.getElementById('cwSanctionExistingFile');
+            var action = btn.getAttribute('data-sanction-upload-action') || '';
+            var lender = btn.getAttribute('data-lender-name') || 'Lender application';
+            var currentNote = btn.getAttribute('data-note') || '';
+            var fileName = btn.getAttribute('data-file-name') || '';
+            if (form) form.action = action;
+            if (fileInput) fileInput.value = '';
+            if (note) note.value = currentNote;
+            if (existing) {
+                if (fileName) {
+                    existing.textContent = 'Current file: ' + fileName;
+                    existing.classList.add('is-visible');
+                } else {
+                    existing.textContent = '';
+                    existing.classList.remove('is-visible');
+                }
+            }
+            if (lenderEl) {
+                var nameSpan = lenderEl.querySelector('span');
+                if (nameSpan) nameSpan.textContent = lender;
+                else lenderEl.textContent = lender;
+            }
+            setTimeout(function () { if (fileInput) fileInput.focus(); }, 180);
+        });
+    }
+
+    var sanctionPreviewModal = document.getElementById('cwSanctionPreviewModal');
+    if (sanctionPreviewModal) {
+        var previewBody = document.getElementById('cwSanctionPreviewBody');
+        var previewTitle = document.getElementById('cwSanctionPreviewTitle');
+        var previewDownload = document.getElementById('cwSanctionPreviewDownload');
+        var previewPrint = document.getElementById('cwSanctionPreviewPrint');
+        var previewFileUrl = '';
+
+        function isImageName(name) {
+            return /\.(png|jpe?g|webp|gif)$/i.test(name || '');
+        }
+
+        sanctionPreviewModal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            var fileUrl = btn.getAttribute('data-file-url') || '';
+            var downloadUrl = btn.getAttribute('data-download-url') || fileUrl;
+            var fileName = btn.getAttribute('data-file-name') || 'Sanction file';
+            previewFileUrl = fileUrl;
+            if (previewTitle) previewTitle.textContent = fileName;
+            if (previewDownload) previewDownload.href = downloadUrl;
+            if (!previewBody) return;
+
+            if (!fileUrl) {
+                previewBody.innerHTML = '<div class="cw-preview-empty">File not available.</div>';
+                return;
+            }
+
+            if (isImageName(fileName)) {
+                previewBody.innerHTML = '<img class="cw-preview-img" alt="' + fileName.replace(/"/g, '&quot;') + '" src="' + fileUrl + '">';
+            } else {
+                previewBody.innerHTML = '<iframe class="cw-preview-frame" title="' + fileName.replace(/"/g, '&quot;') + '" src="' + fileUrl + '#toolbar=1"></iframe>';
+            }
+        });
+
+        sanctionPreviewModal.addEventListener('hidden.bs.modal', function () {
+            previewFileUrl = '';
+            if (previewBody) previewBody.innerHTML = '<div class="cw-preview-empty">Loading preview…</div>';
+            if (previewDownload) previewDownload.href = '#';
+        });
+
+        if (previewPrint) {
+            previewPrint.addEventListener('click', function () {
+                var frame = previewBody ? previewBody.querySelector('iframe.cw-preview-frame') : null;
+                var img = previewBody ? previewBody.querySelector('img.cw-preview-img') : null;
+                try {
+                    if (frame && frame.contentWindow) {
+                        frame.contentWindow.focus();
+                        frame.contentWindow.print();
+                        return;
+                    }
+                } catch (err) {}
+                if (img && img.src) {
+                    var w = window.open('', '_blank');
+                    if (!w) return;
+                    w.document.write('<html><head><title>Print</title></head><body style="margin:0;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#fff" onload="window.print();window.close();"><img src="' + img.src + '" style="max-width:100%;height:auto"></body></html>');
+                    w.document.close();
+                    return;
+                }
+                if (previewFileUrl) {
+                    var pw = window.open(previewFileUrl, '_blank');
+                    if (pw) {
+                        setTimeout(function () {
+                            try { pw.print(); } catch (e2) {}
+                        }, 700);
+                    }
+                }
+            });
+        }
+    }
+
+    document.querySelectorAll('.js-cw-stage-complete').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            if (!this.checked) return;
+            var form = this.closest('form');
+            if (form) {
+                if (form.requestSubmit) form.requestSubmit();
+                else form.submit();
+            }
+        });
+    });
 })();
 </script>
 @endpush

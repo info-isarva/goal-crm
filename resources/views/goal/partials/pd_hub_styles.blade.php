@@ -142,8 +142,9 @@
 .pd-page .pd-stack-forms{display:flex;flex-direction:column;gap:6px;min-width:220px}
 .pd-page .pd-empty{
     padding:2rem 1rem;text-align:center;color:#94a3b8;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
 }
-.pd-page .pd-empty i{font-size:1.6rem;display:block;margin-bottom:.5rem;opacity:.5}
+.pd-page .pd-empty i{font-size:1.6rem;display:block;margin:0 auto .5rem;opacity:.5}
 .pd-page .pd-foot{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
     padding:.75rem 1.1rem;border-top:1px solid #eef2f7;font-size:.82rem;color:#64748b;
@@ -178,6 +179,10 @@
         display:block;margin:0 0 .65rem;padding:.7rem .75rem;
         border:1px solid #e8edf5;border-radius:12px;background:#f8fafc;
     }
+    .pd-page .pd-table tr.d-none,
+    .pd-page .pd-table tr[hidden]{
+        display:none !important;margin:0;padding:0;border:0;
+    }
     .pd-page .pd-table tr:last-child{margin-bottom:0}
     .pd-page .pd-table td{
         display:flex !important;align-items:flex-start;justify-content:space-between;gap:.55rem;
@@ -191,8 +196,16 @@
         color:#64748b;text-align:left;line-height:1.3;padding-top:1px;
     }
     .pd-page .pd-table td.pd-col-actions::before{display:none}
-    .pd-page .pd-table td.pd-col-empty{display:block !important;text-align:center;border:0 !important}
-    .pd-page .pd-table td.pd-col-empty::before{display:none}
+    .pd-page .pd-table td.pd-col-empty{
+        display:flex !important;flex-direction:column;align-items:center;justify-content:center;
+        text-align:center !important;border:0 !important;padding:.85rem .5rem !important;
+    }
+    .pd-page .pd-table td.pd-col-empty::before{display:none !important;content:none !important}
+    .pd-page .pd-table td.pd-col-empty .pd-empty{
+        width:100%;margin:0;padding:1.1rem .5rem;text-align:center;
+        display:flex;flex-direction:column;align-items:center;justify-content:center;
+    }
+    .pd-page .pd-table td.pd-col-empty .pd-empty i{margin-left:auto;margin-right:auto}
     .pd-page .pd-action-form{flex-direction:column;align-items:stretch}
     .pd-page .pd-action-form .form-control,
     .pd-page .pd-action-form .form-select{max-width:none;width:100%}

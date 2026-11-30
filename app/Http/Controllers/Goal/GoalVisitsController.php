@@ -257,6 +257,7 @@ class GoalVisitsController extends Controller
                 'month' => now()->format('Y-m'),
                 'day' => now()->format('Y-m-d'),
                 'day_counts' => (object) [],
+                'day_previews' => (object) [],
                 'items' => [],
             ]);
         }
@@ -297,36 +298,57 @@ class GoalVisitsController extends Controller
         $monthFrom = $month->copy()->startOfMonth();
         $monthTo = $month->copy()->endOfMonth();
         $dayCounts = [];
+        $dayPreviews = [];
         (clone $scoped)
+            ->with([
+                'loanCase:id,case_no,customer_name,mobile,goal_org_unit_id,status',
+                'assignee:id,name',
+            ])
             ->whereBetween('due_at', [$monthFrom, $monthTo])
-            ->get(['due_at'])
-            ->each(function (GoalCaseTask $task) use (&$dayCounts) {
+            ->orderBy('due_at')
+            ->limit(500)
+            ->get()
+            ->each(function (GoalCaseTask $task) use (&$dayCounts, &$dayPreviews) {
                 if (! $task->due_at) {
                     return;
                 }
                 $key = $task->due_at->format('Y-m-d');
                 $dayCounts[$key] = ($dayCounts[$key] ?? 0) + 1;
+                if (! isset($dayPreviews[$key])) {
+                    $dayPreviews[$key] = [];
+                }
+                if (count($dayPreviews[$key]) < 5) {
+                    $dayPreviews[$key][] = $this->headerFollowupItem($task);
+                }
             });
 
-        $items = (clone $scoped)
-            ->whereBetween('due_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
-            ->with([
-                'loanCase:id,case_no,customer_name,mobile,goal_org_unit_id,status',
-                'assignee:id,name',
-            ])
-            ->orderBy('due_at')
-            ->limit(20)
-            ->get()
-            ->map(fn (GoalCaseTask $task) => $this->headerFollowupItem($task))
+        $dayKey = $day->format('Y-m-d');
+        $items = collect($dayPreviews[$dayKey] ?? [])
             ->values();
+
+        // If selected day has more than tooltip preview limit, reload full day list.
+        if (($dayCounts[$dayKey] ?? 0) > count($items)) {
+            $items = (clone $scoped)
+                ->whereBetween('due_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()])
+                ->with([
+                    'loanCase:id,case_no,customer_name,mobile,goal_org_unit_id,status',
+                    'assignee:id,name',
+                ])
+                ->orderBy('due_at')
+                ->limit(20)
+                ->get()
+                ->map(fn (GoalCaseTask $task) => $this->headerFollowupItem($task))
+                ->values();
+        }
 
         return response()->json([
             'success' => true,
             'count' => $todayCount,
             'month' => $month->format('Y-m'),
-            'day' => $day->format('Y-m-d'),
+            'day' => $dayKey,
             'day_label' => $day->isToday() ? 'Today' : $day->format('d M Y'),
             'day_counts' => $dayCounts,
+            'day_previews' => $dayPreviews,
             'items' => $items,
         ]);
     }

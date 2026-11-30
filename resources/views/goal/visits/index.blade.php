@@ -247,6 +247,37 @@
     .pd-page.visits-page .vis-filters{grid-template-columns:1fr}
     .pd-page.visits-page .vis-sched-item{grid-template-columns:78px minmax(0,1fr) auto;gap:8px}
     .pd-page.visits-page .vis-sched-asg{grid-column:2;font-size:.7rem}
+    .pd-page.visits-page .vis-card-head{
+        flex-direction:column;align-items:stretch;gap:10px;padding:.75rem .85rem .65rem;
+    }
+    .pd-page.visits-page .vis-export{width:100%;justify-content:center}
+    .pd-page.visits-page .pd-table td{
+        align-items:center;
+    }
+    .pd-page.visits-page .pd-table td > *:not(.d-flex){
+        min-width:0;
+        max-width:62%;
+        overflow-wrap:anywhere;
+    }
+    .pd-page.visits-page .vis-when{
+        white-space:normal !important;
+        flex-wrap:wrap;
+        justify-content:flex-end;
+        line-height:1.35;
+        display:inline-flex;
+        gap:5px;
+    }
+    .pd-page.visits-page .vis-type{white-space:normal}
+    .pd-page.visits-page .pd-table td.pd-col-actions .d-flex{
+        flex-wrap:wrap;
+        max-width:none;
+    }
+    .pd-page.visits-page .vis-act-item{
+        grid-template-columns:18px minmax(0,1fr);gap:8px;
+    }
+    .pd-page.visits-page .vis-act-time{
+        grid-column:2;padding-top:0;white-space:normal;
+    }
 }
 </style>
 @endpush
@@ -483,28 +514,28 @@ SVG;
                             data-type="{{ $task->task_type }}"
                             data-href="{{ $caseUrl }}"
                             data-search="{{ e($searchHay) }}">
-                            <td class="vis-row-num">{{ $i + 1 }}</td>
-                            <td>
+                            <td class="vis-row-num" data-label="#">{{ $i + 1 }}</td>
+                            <td data-label="Case Reference">
                                 @if($task->loanCase)
                                     <a class="pd-case" href="{{ $caseUrl }}">{{ $task->loanCase->case_no }}</a>
                                 @else — @endif
                             </td>
-                            <td><span class="pd-cust">{{ $task->loanCase?->customer_name ?: '—' }}</span></td>
-                            <td>
+                            <td data-label="Customer"><span class="pd-cust">{{ $task->loanCase?->customer_name ?: '—' }}</span></td>
+                            <td data-label="Task Type">
                                 <span class="vis-type {{ $typeKey }}">
                                     <i class="bi {{ $typeIco($task->task_type) }}"></i>{{ $task->typeLabel() }}
                                 </span>
                             </td>
-                            <td>
+                            <td data-label="Scheduled">
                                 <span class="vis-when">
                                     <i class="bi bi-calendar3"></i>
                                     {{ optional($task->due_at)->format('d M Y, h:i A') ?: '—' }}
                                 </span>
                             </td>
-                            <td>{{ $task->assignee?->name ?: '—' }}</td>
-                            <td>{{ $task->loanCase?->orgUnit?->name ?: '—' }}</td>
-                            <td><span class="pd-pill {{ $statusClass($st) }}">{{ $st }}</span></td>
-                            <td>
+                            <td data-label="Assigned To">{{ $task->assignee?->name ?: '—' }}</td>
+                            <td data-label="Branch">{{ $task->loanCase?->orgUnit?->name ?: '—' }}</td>
+                            <td data-label="Status"><span class="pd-pill {{ $statusClass($st) }}">{{ $st }}</span></td>
+                            <td class="pd-col-actions" data-label="Actions">
                                 <div class="d-flex gap-1">
                                     @if($task->loanCase)
                                         <a href="{{ $caseUrl }}" class="vis-act" title="View case" aria-label="View case" data-bs-toggle="tooltip"><i class="bi bi-eye"></i></a>
@@ -536,11 +567,11 @@ SVG;
                             </td>
                         </tr>
                     @endforeach
-                        <tr id="visEmptyRow" class="{{ $tasks->isEmpty() ? '' : 'd-none' }}">
+                        <tr id="visEmptyRow" class="{{ $tasks->isEmpty() ? '' : 'd-none' }}" @if(!$tasks->isEmpty()) hidden @endif>
                             <td colspan="9" class="pd-col-empty">
                                 <div class="pd-empty">
                                     <i class="bi bi-geo-alt"></i>
-                                    No visit / follow-up tasks for this filter.
+                                    <span>No visit / follow-up tasks for this filter.</span>
                                 </div>
                             </td>
                         </tr>
@@ -612,25 +643,25 @@ SVG;
                             };
                         @endphp
                         <tr>
-                            <td>
+                            <td data-label="Task Type">
                                 <span class="vis-type {{ $typeKey }}">
                                     <i class="bi {{ $typeIco($task->task_type) }}"></i>{{ $task->typeLabel() }}
                                 </span>
                             </td>
-                            <td>{{ $task->loanCase?->customer_name ?: '—' }}</td>
-                            <td>
+                            <td data-label="Customer">{{ $task->loanCase?->customer_name ?: '—' }}</td>
+                            <td data-label="Case Reference">
                                 @if($task->loanCase)
                                     <a class="pd-case" href="{{ route('goal.cases.show', ['case' => $task->loanCase, 'tab' => 'visits']) }}">{{ $task->loanCase->case_no }}</a>
                                 @else — @endif
                             </td>
-                            <td>
+                            <td data-label="Scheduled">
                                 <span class="vis-when">
                                     <i class="bi bi-calendar3"></i>
                                     {{ optional($task->due_at)->format('d M Y, h:i A') ?: '—' }}
                                 </span>
                             </td>
-                            <td>{{ $task->assignee?->name ?: '—' }}</td>
-                            <td>
+                            <td data-label="Assigned To">{{ $task->assignee?->name ?: '—' }}</td>
+                            <td data-label="Escalation">
                                 @if($task->escalated_level)
                                     <span class="pd-pill {{ $escClass }}">{{ $task->escalationLabel() }}</span>
                                 @else
@@ -639,7 +670,7 @@ SVG;
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="text-center text-muted py-3">No overdue tasks.</td></tr>
+                        <tr><td colspan="6" class="pd-col-empty text-center text-muted py-3">No overdue tasks.</td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -800,7 +831,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             });
             var empty = document.getElementById('visEmptyRow');
-            if (empty) empty.classList.toggle('d-none', visible > 0);
+            if (empty) {
+                empty.classList.toggle('d-none', visible > 0);
+                if (visible > 0) empty.setAttribute('hidden', '');
+                else empty.removeAttribute('hidden');
+            }
             var label = document.getElementById('visShowingLabel');
             if (label) label.textContent = 'Showing ' + visible + ' task(s)';
 

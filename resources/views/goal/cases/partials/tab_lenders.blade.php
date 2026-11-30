@@ -97,163 +97,279 @@
 </div>
 @endif
 
-<div class="kpi-row">
-    <div class="kpi"><div class="n">{{ $lenderSummary['total'] }}</div><div class="l">Total</div></div>
-    <div class="kpi"><div class="n">{{ $lenderSummary['login'] }}</div><div class="l">Bank Login</div></div>
-    <div class="kpi"><div class="n">{{ $lenderSummary['processing'] }}</div><div class="l">Processing</div></div>
-    <div class="kpi"><div class="n">{{ $lenderSummary['query'] }}</div><div class="l">Query Pending</div></div>
-    <div class="kpi"><div class="n">{{ $lenderSummary['sanctioned'] }}</div><div class="l">Sanctioned</div></div>
-    <div class="kpi"><div class="n">{{ $lenderSummary['rejected'] }}</div><div class="l">Rejected</div></div>
-</div>
+@php
+    $lenderApps = $case->bankApplications;
+    $activeLenderApp = $linkedBankApp ?: $lenderApps->first();
+    $fmtStageTs = function ($value) {
+        if (! $value) {
+            return null;
+        }
+        try {
+            return \Illuminate\Support\Carbon::parse($value)->timezone(config('app.timezone'))->format('d M Y, h:i a');
+        } catch (\Throwable $e) {
+            return null;
+        }
+    };
+@endphp
 
-<div class="sec-card cw-table-card">
+<div class="sec-card cw-table-card cw-lender-apps-card">
     <div class="sec-head has-line">
-        <div class="sec-head-left">
-            <span class="sec-ico ico-blue"><i class="bi bi-bank"></i></span>
-            <div>
-                <h6>Lender Applications</h6>
-                <div class="sec-sub">Add Bank Login ID when the case is logged with the bank.</div>
+        <div class="cw-lender-apps-head w-100">
+            <div class="sec-head-left">
+                <span class="sec-ico ico-solid-green"><i class="bi bi-bank2"></i></span>
+                <div>
+                    <h6>Lender Applications</h6>
+                    <div class="sec-sub">Complete the lender workflow: Login → Legal → Technical → Credit → Sanction.</div>
+                </div>
             </div>
+            @if($lenderApps->isNotEmpty() && $activeLenderApp)
+                <div class="cw-lender-apps-tools">
+                    @if($lenderApps->count() > 1)
+                        <select class="cw-lender-bank-select" id="cwLenderAppSwitch" aria-label="Select lender">
+                            @foreach($lenderApps as $opt)
+                                <option value="lender-app-{{ $opt->id }}" @selected($activeLenderApp->id === $opt->id)>{{ $opt->lender_name }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        <span class="cw-lender-bank-chip"><i class="bi bi-bank2"></i> {{ $activeLenderApp->lender_name }}</span>
+                    @endif
+                    <span class="cw-lender-amt-chip">
+                        @if($activeLenderApp->requested_amount !== null)
+                            ₹ {{ number_format((float) $activeLenderApp->requested_amount, 0) }}
+                        @else
+                            —
+                        @endif
+                    </span>
+                </div>
+            @endif
         </div>
     </div>
     <div class="cw-table-wrap">
-        @if($case->bankApplications->isEmpty())
+        @if($lenderApps->isEmpty())
             <div class="cw-empty-inline">
                 <span>No lender applications yet.</span>
             </div>
         @else
-            <div class="table-responsive">
-                <table class="table mb-0 align-middle cw-lender-table">
-                    <colgroup>
-                        <col style="width:16%">
-                        <col style="width:14%">
-                        <col style="width:12%">
-                        <col style="width:12%">
-                        <col style="width:12%">
-                        <col style="width:12%">
-                        <col style="width:14%">
-                        <col style="width:8%">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>Lender</th>
-                            <th>Bank Login ID</th>
-                            <th>Login Date</th>
-                            <th>Status</th>
-                            <th class="text-end">Requested</th>
-                            <th>Follow-up</th>
-                            <th>Updated</th>
-                            <th class="text-end">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach($case->bankApplications as $ba)
-                            @php
-                                $baStatus = (string) ($ba->status ?? 'Bank Login');
-                                $baStatusClass = match ($baStatus) {
-                                    'Processing' => 'process',
-                                    'Bank Query' => 'query',
-                                    'Sanctioned' => 'ok',
-                                    'Disbursed' => 'done',
-                                    'Rejected' => 'bad',
-                                    default => 'login',
-                                };
-                                $statusOpts = ['Bank Login', 'Processing', 'Sanctioned', 'Rejected'];
-                                $canRaiseQuery = !in_array($baStatus, ['Rejected', 'Disbursed'], true);
-                                $canRecordSanction = !in_array($baStatus, ['Rejected', 'Disbursed'], true);
-                            @endphp
-                            <tr>
-                                <td data-label="Lender">
-                                    <div class="cw-lender-name">{{ $ba->lender_name }}</div>
-                                </td>
-                                <td data-label="Bank Login ID">
-                                    @if(filled($ba->application_ref))
-                                        <span class="cw-login-id">{{ $ba->application_ref }}</span>
-                                    @else
-                                        <span class="cw-login-id is-missing">Not added</span>
-                                    @endif
-                                </td>
-                                <td data-label="Login">{{ optional($ba->login_date)->format('d M Y') ?: '—' }}</td>
-                                <td data-label="Status"><span class="status-pill {{ $baStatusClass }}">{{ $baStatus }}</span></td>
-                                <td class="text-end cw-lender-amt" data-label="Requested">
-                                    {{ $ba->requested_amount !== null ? '₹ '.number_format((float) $ba->requested_amount, 0) : '—' }}
-                                </td>
-                                <td data-label="Follow-up">{{ optional($ba->follow_up_at)->format('d M Y') ?: '—' }}</td>
-                                <td data-label="Updated">{{ optional($ba->updated_at)->format('d M Y H:i') }}</td>
-                                <td class="text-end cw-col-actions" data-label="Actions">
-                                    @if($canEdit && $baStatus !== 'Disbursed')
-                                        <div class="dropdown cw-lender-actions">
-                                            <button type="button" class="btn-action" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Actions">
-                                                <i class="bi bi-three-dots-vertical"></i>
-                                            </button>
-                                            <ul class="dropdown-menu dropdown-menu-end cw-lender-menu">
-                                                <li>
-                                                    <button type="button" class="dropdown-item"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#cwBankLoginIdModal"
-                                                            data-login-id-action="{{ route('goal.bank-applications.login-id', $ba) }}"
-                                                            data-login-id="{{ $ba->application_ref }}"
-                                                            data-lender-name="{{ $ba->lender_name }}">
-                                                        <i class="bi bi-fingerprint me-2"></i>{{ filled($ba->application_ref) ? 'Edit Bank Login ID' : 'Add Bank Login ID' }}
-                                                    </button>
-                                                </li>
-                                                @if($canRaiseQuery)
-                                                    <li>
-                                                        <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#cwAddQueryModal" data-app-id="{{ $ba->id }}">
-                                                            <i class="bi bi-chat-dots me-2"></i>Raise Query
-                                                        </button>
-                                                    </li>
+            @foreach($lenderApps as $ba)
+                @php
+                    $stages = $ba->normalizedProcessStages();
+                    $stageKeys = \App\Models\GoalBankApplication::PROCESS_STAGES;
+                    $isActivePanel = $activeLenderApp && (int) $activeLenderApp->id === (int) $ba->id;
+                @endphp
+                <div class="cw-stage-app" id="lender-app-{{ $ba->id }}" @if(! $isActivePanel) hidden @endif>
+                    <div class="table-responsive">
+                        <table class="table mb-0 align-middle cw-lender-table cw-stage-table">
+                            <colgroup>
+                                <col style="width:16%">
+                                <col style="width:15%">
+                                <col style="width:24%">
+                                <col style="width:28%">
+                                <col style="width:17%">
+                            </colgroup>
+                            <thead>
+                                <tr>
+                                    <th>Stage</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                    <th>Details</th>
+                                    <th>Updated On</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($stageKeys as $stageKey)
+                                    @php
+                                        $stageRow = $stages[$stageKey];
+                                        $unlocked = $ba->isStageUnlocked($stageKey);
+                                        $completed = (bool) ($stageRow['completed'] ?? false);
+                                        $note = trim((string) ($stageRow['note'] ?? ''));
+                                        $filePath = trim((string) ($stageRow['file_path'] ?? ''));
+                                        $fileName = trim((string) ($stageRow['file_name'] ?? ''));
+                                        $isLogin = $stageKey === 'login';
+                                        $isSanction = $stageKey === 'sanction';
+                                        $hasLoginId = filled($ba->application_ref);
+                                        $hasSanctionFile = $filePath !== '';
+                                        $canAct = $canEdit && $unlocked && ! $completed;
+                                        $canComplete = $canAct && (
+                                            $isLogin ? $hasLoginId : ($isSanction ? $hasSanctionFile : true)
+                                        );
+                                        $rowClass = $completed ? 'is-done' : ($unlocked ? 'is-active' : 'is-locked');
+                                        $statusKey = $completed ? 'completed' : ($unlocked ? 'progress' : 'locked');
+                                        $updatedRaw = $stageRow['completed_at']
+                                            ?? ($isSanction ? ($stageRow['file_uploaded_at'] ?? null) : null)
+                                            ?? ($stageRow['noted_at'] ?? null)
+                                            ?? ($isLogin && $ba->login_date ? $ba->login_date : null);
+                                        $updatedDisp = $fmtStageTs($updatedRaw) ?: '—';
+                                    @endphp
+                                    <tr class="cw-stage-row {{ $rowClass }}">
+                                        <td data-label="Stage">
+                                            <div class="cw-stage-name">
+                                                @if($completed)
+                                                    <span class="cw-stage-dot is-done" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+                                                @elseif($unlocked)
+                                                    <span class="cw-stage-dot is-active" aria-hidden="true"></span>
+                                                @else
+                                                    <span class="cw-stage-dot is-locked" aria-hidden="true"></span>
                                                 @endif
-                                                @if($canRecordSanction)
-                                                    <li>
-                                                        <button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#cwAddSanctionModal" data-app-id="{{ $ba->id }}">
-                                                            <i class="bi bi-award me-2"></i>Record Sanction
+                                                <span>{{ $ba->stageLabel($stageKey) }}</span>
+                                            </div>
+                                        </td>
+                                        <td data-label="Status">
+                                            @if($statusKey === 'completed')
+                                                <span class="cw-stage-status is-completed"><i class="bi bi-check2"></i> Completed</span>
+                                            @elseif($statusKey === 'progress')
+                                                <span class="cw-stage-status is-progress"><i class="bi bi-clock"></i> In Progress</span>
+                                            @else
+                                                <span class="cw-stage-status is-locked"><i class="bi bi-lock"></i> Locked</span>
+                                            @endif
+                                        </td>
+                                        <td data-label="Action">
+                                            <div class="cw-stage-actions">
+                                                @if($isLogin)
+                                                    @if($canEdit)
+                                                        <button type="button"
+                                                                class="btn cw-stage-btn"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwBankLoginIdModal"
+                                                                data-login-id-action="{{ route('goal.bank-applications.login-id', $ba) }}"
+                                                                data-login-id="{{ $ba->application_ref }}"
+                                                                data-lender-name="{{ $ba->lender_name }}">
+                                                            <i class="bi bi-pencil"></i>
+                                                            {{ $hasLoginId ? 'Edit Login ID' : 'Add Login ID' }}
                                                         </button>
-                                                    </li>
-                                                @endif
-                                                <li><hr class="dropdown-divider"></li>
-                                                <li><h6 class="dropdown-header">Update status</h6></li>
-                                                @foreach($statusOpts as $st)
-                                                    @if($st === $baStatus)
-                                                        <li>
-                                                            <span class="dropdown-item disabled text-muted">
-                                                                <i class="bi bi-check2 me-2"></i>Mark {{ $st }} <span class="small">(current)</span>
-                                                            </span>
-                                                        </li>
                                                     @else
-                                                        <li>
-                                                            <form method="POST" action="{{ route('goal.bank-applications.status', $ba) }}" class="js-cw-ajax-save" data-no-loader data-ajax-reload="1">
-                                                                @csrf
-                                                                @method('PATCH')
-                                                                <input type="hidden" name="status" value="{{ $st }}">
-                                                                @if($st === 'Rejected')
-                                                                    <input type="hidden" name="rejection_reason" value="">
-                                                                    <button type="submit" class="dropdown-item text-danger"
-                                                                        onclick="var r=prompt('Rejection reason'); if(!r){event.preventDefault();return false;} this.form.rejection_reason.value=r;">
-                                                                        <i class="bi bi-x-circle me-2"></i>Mark {{ $st }}
-                                                                    </button>
-                                                                @else
-                                                                    <button type="submit" class="dropdown-item">
-                                                                        <i class="bi bi-arrow-right-circle me-2"></i>Mark {{ $st }}
-                                                                    </button>
-                                                                @endif
-                                                            </form>
-                                                        </li>
+                                                        <span class="cw-stage-dash">—</span>
                                                     @endif
-                                                @endforeach
-                                            </ul>
-                                        </div>
-                                    @elseif($canEdit)
-                                        <span class="small text-muted">Closed</span>
-                                    @else
-                                        —
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
+                                                @elseif($isSanction)
+                                                    @if($canEdit && $unlocked)
+                                                        <button type="button"
+                                                                class="btn cw-stage-btn"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwSanctionUploadModal"
+                                                                data-sanction-upload-action="{{ route('goal.bank-applications.sanction-stage-upload', $ba) }}"
+                                                                data-lender-name="{{ $ba->lender_name }}"
+                                                                data-note="{{ $note }}"
+                                                                data-file-name="{{ $fileName }}">
+                                                            <i class="bi bi-upload"></i>
+                                                            {{ $hasSanctionFile || $completed ? 'Upload / Replace File' : 'Upload File' }}
+                                                        </button>
+                                                    @elseif(! $unlocked)
+                                                        <span class="cw-stage-dash">—</span>
+                                                    @else
+                                                        <span class="cw-stage-dash">—</span>
+                                                    @endif
+                                                @else
+                                                    @if($canAct)
+                                                        <button type="button"
+                                                                class="btn cw-stage-btn"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwStageQueryModal"
+                                                                data-stage-note-action="{{ route('goal.bank-applications.process-stage-note', $ba) }}"
+                                                                data-stage="{{ $stageKey }}"
+                                                                data-stage-label="{{ $ba->stageLabel($stageKey) }}"
+                                                                data-lender-name="{{ $ba->lender_name }}"
+                                                                data-note="{{ $note }}">
+                                                            <i class="bi bi-file-text"></i>
+                                                            {{ filled($note) ? 'Edit Query' : 'Add Query' }}
+                                                        </button>
+                                                    @elseif(filled($note))
+                                                        <button type="button"
+                                                                class="btn cw-stage-btn"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwStageQueryModal"
+                                                                data-stage-note-action="{{ route('goal.bank-applications.process-stage-note', $ba) }}"
+                                                                data-stage="{{ $stageKey }}"
+                                                                data-stage-label="{{ $ba->stageLabel($stageKey) }}"
+                                                                data-lender-name="{{ $ba->lender_name }}"
+                                                                data-note="{{ $note }}"
+                                                                data-readonly="1">
+                                                            <i class="bi bi-file-text"></i>
+                                                            View Query
+                                                        </button>
+                                                    @else
+                                                        <span class="cw-stage-dash">—</span>
+                                                    @endif
+                                                @endif
+
+                                                @if($canComplete)
+                                                    <form method="POST"
+                                                          action="{{ route('goal.bank-applications.process-stage-complete', $ba) }}"
+                                                          class="js-cw-ajax-save cw-stage-complete-form"
+                                                          data-no-loader
+                                                          data-ajax-reload="1">
+                                                        @csrf
+                                                        <input type="hidden" name="stage" value="{{ $stageKey }}">
+                                                        <button type="submit" class="btn cw-stage-btn is-complete">
+                                                            <i class="bi bi-check2-circle"></i>
+                                                            Mark Complete
+                                                        </button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td data-label="Details">
+                                            @if($isLogin)
+                                                @if($hasLoginId)
+                                                    <span class="cw-login-id">{{ $ba->application_ref }}</span>
+                                                @else
+                                                    <span class="cw-login-id is-missing">Not added</span>
+                                                @endif
+                                            @elseif($isSanction)
+                                                @if($hasSanctionFile)
+                                                    <div class="cw-stage-details">
+                                                        <button type="button"
+                                                                class="cw-stage-file"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwSanctionPreviewModal"
+                                                                data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
+                                                                data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
+                                                                data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
+                                                            <i class="bi bi-file-earmark-pdf"></i>
+                                                            {{ $fileName !== '' ? $fileName : 'View file' }}
+                                                        </button>
+                                                        @if(filled($note))
+                                                            <span class="cw-stage-note" title="{{ $note }}">{{ \Illuminate\Support\Str::limit($note, 70) }}</span>
+                                                        @endif
+                                                    </div>
+                                                @else
+                                                    <span class="cw-stage-muted">File required</span>
+                                                @endif
+                                            @elseif(filled($note))
+                                                <span class="cw-stage-note" title="{{ $note }}">
+                                                    <span class="cw-stage-note-label">Query added:</span>
+                                                    {{ \Illuminate\Support\Str::limit($note, 80) }}
+                                                </span>
+                                            @else
+                                                <span class="cw-stage-optional">No query (optional)</span>
+                                            @endif
+                                        </td>
+                                        <td data-label="Updated On">
+                                            <span class="cw-stage-updated">{{ $updatedDisp }}</span>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endforeach
         @endif
     </div>
 </div>
+
+@if($lenderApps->count() > 1)
+@once
+@push('scripts')
+<script>
+(function () {
+    var sel = document.getElementById('cwLenderAppSwitch');
+    if (!sel) return;
+    sel.addEventListener('change', function () {
+        document.querySelectorAll('.cw-stage-app').forEach(function (el) {
+            el.hidden = el.id !== sel.value;
+        });
+    });
+})();
+</script>
+@endpush
+@endonce
+@endif

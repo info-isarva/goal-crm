@@ -43,7 +43,7 @@
 
     <!---Custom CSS (Tailwind via Vite above; app chrome extras below) --->
     <link href="{{ asset('css/app-theme.css') }}?v={{ @filemtime(public_path('css/app-theme.css')) }}" rel="stylesheet">
-    <link href="{{ asset('css/custom-style.css') }}" rel="stylesheet">
+    <link href="{{ asset('css/custom-style.css') }}?v={{ @filemtime(public_path('css/custom-style.css')) }}" rel="stylesheet">
     <link href="{{ asset('css/isarva-typography.css') }}?v={{ @filemtime(public_path('css/isarva-typography.css')) }}" rel="stylesheet">
     <link href="{{ asset('css/hub-page-skeleton.css') }}?v={{ @filemtime(public_path('css/hub-page-skeleton.css')) }}" rel="stylesheet">
     <!-- Select2 CSS -->
@@ -873,7 +873,7 @@
                     if (!itemsEl && !mobileItemsEl) return;
 
                     var monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-                    var state = { month: '', day: '', dayCounts: {}, loading: false };
+                    var state = { month: '', day: '', dayCounts: {}, dayPreviews: {}, loading: false };
 
                     function pad2(n) { return String(n).padStart(2, '0'); }
                     function todayKey() {
@@ -910,6 +910,28 @@
                         });
                     }
 
+                    function dayTooltipHtml(key, count) {
+                        var previews = state.dayPreviews[key] || [];
+                        if (!count || !previews.length) return '';
+                        var rows = '';
+                        previews.forEach(function (item) {
+                            rows += '<div class="hf-tip-row">'
+                                + '<div class="hf-tip-name">' + escapeHtml(item.customer) + '</div>'
+                                + '<div class="hf-tip-meta">' + escapeHtml(item.type_label) + ' · ' + escapeHtml(item.due_at || '') + '</div>'
+                                + '<div class="hf-tip-meta">' + escapeHtml(item.case_no)
+                                + (item.assignee && item.assignee !== '—' ? ' · ' + escapeHtml(item.assignee) : '')
+                                + '</div>'
+                                + '</div>';
+                        });
+                        var more = count > previews.length
+                            ? '<div class="hf-tip-more">+' + (count - previews.length) + ' more</div>'
+                            : '';
+                        return '<span class="hf-tip" role="tooltip">'
+                            + '<span class="hf-tip-title">' + count + ' visit' + (count === 1 ? '' : 's') + ' / follow-up' + (count === 1 ? '' : 's') + '</span>'
+                            + rows + more
+                            + '</span>';
+                    }
+
                     function renderCalendar() {
                         if (!state.month) return;
                         var parts = state.month.split('-');
@@ -930,12 +952,20 @@
                         for (var day = 1; day <= daysInMonth; day++) {
                             var key = y + '-' + pad2(m + 1) + '-' + pad2(day);
                             var count = state.dayCounts[key] || 0;
+                            var col = (pad + day - 1) % 7;
+                            var weekRow = Math.floor((pad + day - 1) / 7);
+                            var tipPos = '';
+                            if (col <= 1) tipPos += ' tip-right';
+                            else if (col >= 5) tipPos += ' tip-left';
+                            if (weekRow <= 1) tipPos += ' tip-below';
                             var cls = 'hf-day'
                                 + (count ? ' has' : '')
                                 + (key === today ? ' today' : '')
-                                + (state.day === key ? ' active' : '');
+                                + (state.day === key ? ' active' : '')
+                                + (count ? tipPos : '');
                             html += '<button type="button" class="' + cls + '" data-hf-day="' + key + '"><span>' + day + '</span>'
-                                + (count ? '<span class="dot" title="' + count + ' task(s)"></span>' : '')
+                                + (count ? '<span class="dot"></span>' : '')
+                                + dayTooltipHtml(key, count)
                                 + '</button>';
                         }
                         if (gridEl) gridEl.innerHTML = html;
@@ -998,6 +1028,7 @@
                                 state.month = j.month || month;
                                 state.day = j.day || day;
                                 state.dayCounts = j.day_counts || {};
+                                state.dayPreviews = j.day_previews || {};
                                 setCount(parseInt(j.count || 0, 10));
                                 renderCalendar();
                                 renderItems(j.items || [], j.day_label || 'Schedule');

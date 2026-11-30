@@ -174,6 +174,12 @@ class GoalCaseWorkspaceController extends Controller
         if (! filled($application->status)) {
             $application->status = 'Bank Login';
         }
+
+        $stages = $application->normalizedProcessStages();
+        $stages['login']['note'] = $loginId;
+        $stages['login']['noted_at'] = now()->toDateTimeString();
+        $stages['login']['noted_by'] = auth()->id();
+        $application->process_stages = $stages;
         $application->save();
 
         if (! filled($case->application_ref) || (string) $case->lender_name === (string) $application->lender_name) {
@@ -194,6 +200,192 @@ class GoalCaseWorkspaceController extends Controller
         ]);
 
         return $this->ajaxOk('Bank Login ID saved.', 'lenders');
+    }
+
+    public function saveProcessStageNote(Request $request, GoalBankApplication $application)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+        $case = $application->loanCase;
+        $this->assertCaseInScope($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
+            return $redirect;
+        }
+
+        $data = $request->validate([
+            'stage' => 'required|in:legal,technical,credit',
+            'note' => 'nullable|string|max:2000',
+        ]);
+
+        $stage = $data['stage'];
+        if (! $application->isStageUnlocked($stage)) {
+            return $this->ajaxFail(['stage' => 'Complete the previous stage first.'], 'lenders');
+        }
+        if ($application->isStageCompleted($stage)) {
+            return $this->ajaxFail(['stage' => 'This stage is already completed.'], 'lenders');
+        }
+
+        $note = trim((string) ($data['note'] ?? ''));
+        $stages = $application->normalizedProcessStages();
+        $stages[$stage]['note'] = $note;
+        $stages[$stage]['noted_at'] = $note !== '' ? now()->toDateTimeString() : null;
+        $stages[$stage]['noted_by'] = $note !== '' ? auth()->id() : null;
+        $application->process_stages = $stages;
+
+        if ($application->status === 'Bank Login') {
+            $application->status = 'Processing';
+        }
+        $application->save();
+
+        GoalCaseAudit::record($case, 'application', $application->stageLabel($stage).' query note saved', auth()->user(), [
+            'related_type' => GoalBankApplication::class,
+            'related_id' => $application->id,
+            'body' => $note !== '' ? Str::limit($note, 200) : null,
+            'meta' => ['stage' => $stage],
+        ]);
+
+        return $this->ajaxOk($application->stageLabel($stage).' query saved.', 'lenders');
+    }
+
+    public function saveSanctionStageUpload(Request $request, GoalBankApplication $application)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+        $case = $application->loanCase;
+        $this->assertCaseInScope($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
+            return $redirect;
+        }
+
+        if (! $application->isStageUnlocked('sanction')) {
+            return $this->ajaxFail(['stage' => 'Complete the previous stage first.'], 'lenders');
+        }
+        if ($application->isStageCompleted('sanction')) {
+            return $this->ajaxFail(['stage' => 'Sanction is already completed.'], 'lenders');
+        }
+
+        $data = $request->validate([
+            'file' => 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,webp',
+            'note' => 'nullable|string|max:2000',
+        ], [
+            'file.required' => 'Sanction file is required.',
+        ]);
+
+        $stages = $application->normalizedProcessStages();
+        $prevPath = (string) ($stages['sanction']['file_path'] ?? '');
+        $file = $request->file('file');
+        $path = $file->store('goal/bank-applications/'.$case->id.'/sanction', 'public');
+
+        if ($prevPath !== '' && $prevPath !== $path && Storage::disk('public')->exists($prevPath)) {
+            Storage::disk('public')->delete($prevPath);
+        }
+
+        $note = trim((string) ($data['note'] ?? ''));
+        $stages['sanction']['file_path'] = $path;
+        $stages['sanction']['file_name'] = $file->getClientOriginalName();
+        $stages['sanction']['file_uploaded_at'] = now()->toDateTimeString();
+        $stages['sanction']['file_uploaded_by'] = auth()->id();
+        $stages['sanction']['note'] = $note;
+        $stages['sanction']['noted_at'] = $note !== '' ? now()->toDateTimeString() : null;
+        $stages['sanction']['noted_by'] = $note !== '' ? auth()->id() : null;
+        $application->process_stages = $stages;
+        $application->save();
+
+        GoalCaseAudit::record($case, 'application', 'Sanction file uploaded', auth()->user(), [
+            'related_type' => GoalBankApplication::class,
+            'related_id' => $application->id,
+            'body' => $file->getClientOriginalName(),
+            'meta' => [
+                'stage' => 'sanction',
+                'file_path' => $path,
+                'note' => $note !== '' ? Str::limit($note, 200) : null,
+            ],
+        ]);
+
+        return $this->ajaxOk('Sanction file saved.', 'lenders');
+    }
+
+    public function downloadSanctionStageFile(Request $request, GoalBankApplication $application)
+    {
+        $this->requireGoalPermission('view_loan_cases_guard');
+        $case = $application->loanCase;
+        $this->assertCaseInScope($case);
+
+        $stages = $application->normalizedProcessStages();
+        $path = (string) ($stages['sanction']['file_path'] ?? '');
+        $name = (string) ($stages['sanction']['file_name'] ?? 'sanction.pdf');
+        if ($path === '' || ! Storage::disk('public')->exists($path)) {
+            abort(404, 'Sanction file not found.');
+        }
+
+        $mime = Storage::disk('public')->mimeType($path) ?: 'application/octet-stream';
+        $safeName = str_replace(['"', "\r", "\n"], '', $name);
+        $asDownload = $request->boolean('download');
+
+        return Storage::disk('public')->response($path, $safeName, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => ($asDownload ? 'attachment' : 'inline').'; filename="'.$safeName.'"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    public function completeProcessStage(Request $request, GoalBankApplication $application)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+        $case = $application->loanCase;
+        $this->assertCaseInScope($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
+            return $redirect;
+        }
+
+        $data = $request->validate([
+            'stage' => 'required|in:login,legal,technical,credit,sanction',
+        ]);
+
+        $stage = $data['stage'];
+        if (! $application->isStageUnlocked($stage)) {
+            return $this->ajaxFail(['stage' => 'Complete the previous stage first.'], 'lenders');
+        }
+        if ($application->isStageCompleted($stage)) {
+            return $this->ajaxOk('Stage already completed.', 'lenders');
+        }
+
+        $stages = $application->normalizedProcessStages();
+        if ($stage === 'login') {
+            if (! filled($application->application_ref)) {
+                return $this->ajaxFail(['stage' => 'Add Bank Login ID before marking Login complete.'], 'lenders');
+            }
+        }
+        if ($stage === 'sanction' && ! filled($stages['sanction']['file_path'] ?? null)) {
+            return $this->ajaxFail(['stage' => 'Upload the sanction file before marking completed.'], 'lenders');
+        }
+
+        $stages[$stage]['completed'] = true;
+        $stages[$stage]['completed_at'] = now()->toDateTimeString();
+        $stages[$stage]['completed_by'] = auth()->id();
+        $application->process_stages = $stages;
+
+        if ($stage === 'login' && ! filled($application->status)) {
+            $application->status = 'Bank Login';
+        }
+        if (in_array($stage, ['legal', 'technical', 'credit'], true) && in_array($application->status, ['Bank Login', 'Bank Query'], true)) {
+            $application->status = 'Processing';
+        }
+        if ($stage === 'sanction') {
+            $application->status = 'Sanctioned';
+            if (in_array($case->status, ['Processing', 'Bank Query', 'Bank Login'], true)) {
+                $case->status = 'Sanctioned';
+                $case->save();
+            }
+        }
+        $application->save();
+
+        GoalCaseAudit::record($case, 'application', $application->stageLabel($stage).' marked completed', auth()->user(), [
+            'related_type' => GoalBankApplication::class,
+            'related_id' => $application->id,
+            'meta' => ['stage' => $stage, 'process_stages' => $stages],
+        ]);
+
+        return $this->ajaxOk($application->stageLabel($stage).' completed.', 'lenders');
     }
 
     public function updateApplicationStatus(Request $request, GoalBankApplication $application)

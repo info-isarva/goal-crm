@@ -290,6 +290,80 @@
 }
 .cw-page .cw-lender-menu .dropdown-item i{opacity:.75}
 .cw-page .cw-lender-menu .dropdown-item.text-danger{color:#dc2626}
+.cw-page .cw-lender-apps-head{
+    display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.cw-page .cw-lender-apps-tools{
+    display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto;
+}
+.cw-page .cw-lender-bank-chip{
+    display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 12px;border-radius:10px;
+    border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-size:.82rem;font-weight:700;
+}
+.cw-page .cw-lender-bank-chip i{color:#0f766e}
+.cw-page .cw-lender-bank-select{
+    height:36px;padding:0 32px 0 12px;border-radius:10px;border:1px solid #e2e8f0;background:#fff #fff;
+    color:#0f172a;font-size:.82rem;font-weight:700;appearance:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2364748b' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 5.5l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 10px center;
+}
+.cw-page .cw-lender-amt-chip{
+    display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:10px;
+    color:#0f172a;font-size:.92rem;font-weight:800;font-variant-numeric:tabular-nums;
+}
+.cw-page .cw-stage-table{table-layout:fixed;width:100%}
+.cw-page .cw-stage-table tbody td{white-space:normal !important;background:#fff !important}
+.cw-page .cw-stage-table thead th{
+    color:#64748b !important;font-size:.72rem !important;font-weight:700 !important;
+    text-transform:none !important;letter-spacing:0 !important;
+}
+.cw-page .cw-stage-row.is-locked td{opacity:.62}
+.cw-page .cw-stage-row.is-active td,
+.cw-page .cw-stage-row.is-done td{opacity:1}
+.cw-page .cw-stage-name{
+    display:inline-flex;align-items:center;gap:10px;font-weight:700;color:#0f172a;font-size:.9rem;
+}
+.cw-page .cw-stage-dot{
+    width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.cw-page .cw-stage-dot.is-done{background:#16a34a;color:#fff}
+.cw-page .cw-stage-dot.is-done i{font-size:.65rem;line-height:1}
+.cw-page .cw-stage-dot.is-active{border:2px solid #15803d;background:#fff}
+.cw-page .cw-stage-dot.is-locked{border:2px solid #cbd5e1;background:#f8fafc}
+.cw-page .cw-stage-status{
+    display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border-radius:999px;
+    font-size:.72rem;font-weight:700;white-space:nowrap;
+}
+.cw-page .cw-stage-status.is-completed{background:#dcfce7;color:#15803d}
+.cw-page .cw-stage-status.is-progress{background:#ffedd5;color:#c2410c}
+.cw-page .cw-stage-status.is-locked{background:#f1f5f9;color:#64748b}
+.cw-page .cw-stage-status i{font-size:.72rem}
+.cw-page .cw-stage-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cw-page .cw-stage-btn{
+    height:34px;padding:0 12px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;
+    font-size:.8rem;font-weight:600;display:inline-flex;align-items:center;gap:7px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
+.cw-page .cw-stage-btn:hover{border-color:#94a3b8;background:#f8fafc;color:#0f172a}
+.cw-page .cw-stage-btn i{font-size:.88rem;color:#64748b}
+.cw-page .cw-stage-btn.is-complete{
+    border-color:#86efac;background:#f0fdf4;color:#166534;
+}
+.cw-page .cw-stage-btn.is-complete:hover{background:#dcfce7;border-color:#4ade80}
+.cw-page .cw-stage-btn.is-complete i{color:#16a34a}
+.cw-page .cw-stage-dash{color:#94a3b8;font-weight:600}
+.cw-page .cw-stage-muted{font-size:.8rem;color:#94a3b8;font-weight:500}
+.cw-page .cw-stage-optional{font-size:.82rem;color:#2563eb;font-style:italic;font-weight:500}
+.cw-page .cw-stage-note{font-size:.84rem;color:#334155;font-weight:500;line-height:1.35;display:inline-block;max-width:100%}
+.cw-page .cw-stage-note-label{color:#64748b;font-weight:600}
+.cw-page .cw-stage-details{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.cw-page .cw-stage-file{
+    display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:.28rem .7rem;border-radius:999px;
+    background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:.78rem;font-weight:700;
+    cursor:pointer;appearance:none;
+}
+.cw-page .cw-stage-file:hover{background:#dbeafe;color:#1e40af}
+.cw-page .cw-stage-updated{font-size:.82rem;color:#475569;font-weight:500;white-space:nowrap}
+.cw-page .cw-stage-complete-form{margin:0;display:inline-flex}
 .cw-page .cw-table-card .cw-table-note{
     padding:.55rem .15rem 0;margin-top:.35rem;font-size:.75rem;color:#94A3B8;font-style:italic;border-top:0;
 }
@@ -2164,34 +2238,10 @@
     </div>
     @endif
 
-    {{-- ===================== BANKING (Lenders · Queries · Sanction · Disbursement) ===================== --}}
-    @php $bankSection = $activeSection ?? 'lenders'; @endphp
+    {{-- ===================== BANKING (Lender Applications) ===================== --}}
     <div class="cw-pane {{ $activeTab === 'banking' ? 'active' : '' }}" data-pane="banking">
-        <div class="cw-subnav cw-subnav--quad" role="tablist" aria-label="Banking sections">
-            <button type="button" class="cw-subnav-btn {{ $bankSection === 'lenders' ? 'active' : '' }}" data-cw-section="lenders" data-cw-parent="banking">
-                <i class="bi bi-layers"></i> Applications
-            </button>
-            <button type="button" class="cw-subnav-btn {{ $bankSection === 'queries' ? 'active' : '' }}" data-cw-section="queries" data-cw-parent="banking">
-                <i class="bi bi-chat-dots"></i> Queries
-            </button>
-            <button type="button" class="cw-subnav-btn {{ $bankSection === 'sanction' ? 'active' : '' }}" data-cw-section="sanction" data-cw-parent="banking">
-                <i class="bi bi-award"></i> Sanction
-            </button>
-            <button type="button" class="cw-subnav-btn {{ $bankSection === 'disbursement' ? 'active' : '' }}" data-cw-section="disbursement" data-cw-parent="banking">
-                <i class="bi bi-credit-card"></i> Disbursement
-            </button>
-        </div>
-        <div class="cw-section {{ $bankSection === 'lenders' ? 'is-active' : '' }}" data-section="lenders">
+        <div class="cw-section is-active" data-section="lenders">
             @include('goal.cases.partials.tab_lenders')
-        </div>
-        <div class="cw-section {{ $bankSection === 'queries' ? 'is-active' : '' }}" data-section="queries">
-            @include('goal.cases.partials.tab_queries')
-        </div>
-        <div class="cw-section {{ $bankSection === 'sanction' ? 'is-active' : '' }}" data-section="sanction">
-            @include('goal.cases.partials.tab_sanction')
-        </div>
-        <div class="cw-section {{ $bankSection === 'disbursement' ? 'is-active' : '' }}" data-section="disbursement">
-            @include('goal.cases.partials.tab_disbursement')
         </div>
     </div>
 
@@ -2314,6 +2364,19 @@
 
     function activateSection(pane, section) {
         if (!pane || !section) return;
+        // Banking has no subnav — keep all sections visible and scroll to the target.
+        if (pane.getAttribute('data-pane') === 'banking') {
+            pane.querySelectorAll('.cw-section').forEach(function (sec) {
+                sec.classList.add('is-active');
+            });
+            var bankTarget = pane.querySelector('.cw-section[data-section="' + section + '"]');
+            if (bankTarget && typeof bankTarget.scrollIntoView === 'function') {
+                setTimeout(function () {
+                    bankTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 40);
+            }
+            return;
+        }
         pane.querySelectorAll('.cw-subnav-btn').forEach(function (btn) {
             btn.classList.toggle('active', btn.getAttribute('data-cw-section') === section);
         });

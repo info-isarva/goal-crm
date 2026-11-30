@@ -21,6 +21,17 @@
     font-size:.78rem;font-weight:650;text-decoration:none;display:inline-flex;align-items:center;gap:5px;
 }
 .lc-page .lc-hero-link:hover{background:#f8fafc;color:#0f172a}
+.lc-page .lc-hero-export .lc-hero-link{
+    cursor:pointer;
+}
+.lc-page .lc-export-menu{
+    min-width:180px;border:1px solid #e8edf5;border-radius:12px;padding:6px;
+    box-shadow:0 12px 28px rgba(15,23,42,.12);
+}
+.lc-page .lc-export-menu .dropdown-item{
+    display:flex;align-items:center;gap:8px;border-radius:8px;font-size:.84rem;font-weight:600;padding:8px 10px;
+}
+.lc-page .lc-export-menu .dropdown-item i{font-size:1rem}
 .lc-page a.stat-tile{text-decoration:none;color:inherit;transition:box-shadow .15s,transform .15s}
 .lc-page a.stat-tile:hover{border-color:var(--tile-soft);box-shadow:0 4px 14px var(--tile-ring);transform:translateY(-1px)}
 .lc-page a.stat-tile.is-active{outline:2px solid var(--theme-primary);outline-offset:1px}
@@ -495,7 +506,28 @@
                         <a class="lc-hero-link" href="{{ route('goal.bank-processing.index') }}"><i class="bi bi-bank"></i> Bank Processing</a>
                         <a class="lc-hero-link" href="{{ route('goal.allocation.index') }}"><i class="bi bi-people"></i> Allocation</a>
                         <a class="lc-hero-link" href="{{ route('goal.sanction-disbursement.index') }}"><i class="bi bi-award"></i> Sanction</a>
-                        <a class="lc-hero-link" href="{{ route('goal.cases.export', request()->query()) }}"><i class="bi bi-download"></i> Export</a>
+                        <div class="dropdown lc-hero-export">
+                            <button type="button" class="lc-hero-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="bi bi-download"></i> Export
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end lc-export-menu">
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('goal.cases.export', array_merge(request()->query(), ['format' => 'pdf'])) }}">
+                                        <i class="bi bi-file-earmark-pdf text-danger"></i> Export to PDF
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('goal.cases.export', array_merge(request()->query(), ['format' => 'excel'])) }}">
+                                        <i class="bi bi-file-earmark-excel text-success"></i> Export to Excel
+                                    </a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" href="{{ route('goal.cases.export', array_merge(request()->query(), ['format' => 'csv'])) }}">
+                                        <i class="bi bi-filetype-csv text-primary"></i> Export to CSV
+                                    </a>
+                                </li>
+                            </ul>
+                        </div>
                     </div>
                 @endunless
             </div>

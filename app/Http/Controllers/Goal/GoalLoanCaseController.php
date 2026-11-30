@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Goal;
 
+use App\Exports\GoalLoanCasesExport;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Goal\Concerns\AuthorizesGoal;
+use App\Library\MpdfDocument;
 use App\Models\GoalCaseTask;
 use App\Models\GoalLoanCase;
 use App\Models\GoalLoanLead;
@@ -21,6 +23,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Maatwebsite\Excel\Excel as ExcelWriter;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GoalLoanCaseController extends Controller
@@ -376,11 +381,12 @@ class GoalLoanCaseController extends Controller
         ));
     }
 
-    public function export(Request $request): StreamedResponse
+    public function export(Request $request): StreamedResponse|BinaryFileResponse|\Illuminate\Http\Response
     {
         $this->requireGoalPermission('view_loan_cases_guard');
 
         $request->validate([
+            'format' => 'nullable|in:pdf,excel,csv',
             'q' => 'nullable|string|max:150',
             'tab' => 'nullable|string|max:40',
             'branch' => 'nullable|integer',
@@ -390,6 +396,7 @@ class GoalLoanCaseController extends Controller
             'date_to' => 'nullable|date',
         ]);
 
+        $format = $request->input('format', 'csv');
         $scope = $this->scopedOrgIds();
         $tab = $request->input('tab', 'all');
 
@@ -441,31 +448,51 @@ class GoalLoanCaseController extends Controller
             $baseQuery->whereDate('updated_at', '<=', $request->input('date_to'));
         }
 
-        $rows = $baseQuery->latest('updated_at')->limit(5000)->get();
-        $filename = 'loan-cases-'.now()->format('Ymd-His').'.csv';
+        $cases = $baseQuery->latest('updated_at')->limit(5000)->get();
+        $headings = [
+            'Case No', 'Customer', 'Mobile', 'Product', 'Status',
+            'Loan Amount', 'Branch', 'Owner', 'Updated At',
+        ];
+        $rows = [];
+        foreach ($cases as $case) {
+            $rows[] = [
+                $case->case_no,
+                $case->customer_name,
+                $case->mobile,
+                $case->product,
+                $case->status,
+                $case->loan_amount,
+                $case->orgUnit?->name,
+                $case->owner?->name,
+                optional($case->updated_at)->format('Y-m-d H:i'),
+            ];
+        }
 
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, [
-                'Case No', 'Customer', 'Mobile', 'Product', 'Status',
-                'Loan Amount', 'Branch', 'Owner', 'Updated At',
-            ]);
-            foreach ($rows as $case) {
-                fputcsv($out, [
-                    $case->case_no,
-                    $case->customer_name,
-                    $case->mobile,
-                    $case->product,
-                    $case->status,
-                    $case->loan_amount,
-                    $case->orgUnit?->name,
-                    $case->owner?->name,
-                    optional($case->updated_at)->format('Y-m-d H:i'),
-                ]);
-            }
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $stamp = now()->format('Ymd-His');
+
+        if ($format === 'pdf') {
+            return MpdfDocument::fromView(
+                'goal.cases.exports.cases-pdf',
+                compact('headings', 'rows'),
+                'loan-cases-'.$stamp.'.pdf',
+                true,
+                'A4-L'
+            );
+        }
+
+        if ($format === 'excel') {
+            return Excel::download(
+                new GoalLoanCasesExport($rows, $headings),
+                'loan-cases-'.$stamp.'.xlsx',
+                ExcelWriter::XLSX
+            );
+        }
+
+        return Excel::download(
+            new GoalLoanCasesExport($rows, $headings),
+            'loan-cases-'.$stamp.'.csv',
+            ExcelWriter::CSV
+        );
     }
 
     /**
@@ -1177,15 +1204,6 @@ class GoalLoanCaseController extends Controller
             'missing' => $summary['missing'],
         ];
 
-        $lenderSummary = [
-            'total' => $case->bankApplications->count(),
-            'login' => $case->bankApplications->where('status', 'Bank Login')->count(),
-            'processing' => $case->bankApplications->where('status', 'Processing')->count(),
-            'query' => $case->bankApplications->where('status', 'Bank Query')->count(),
-            'sanctioned' => $case->bankApplications->where('status', 'Sanctioned')->count(),
-            'rejected' => $case->bankApplications->where('status', 'Rejected')->count(),
-        ];
-
         $products = Product::query()
             ->where('product_status', 1)
             ->orderBy('product_name')
@@ -1218,7 +1236,6 @@ class GoalLoanCaseController extends Controller
             'pendingDisbTotal',
             'sanctionCap',
             'docSummary',
-            'lenderSummary',
             'products',
             'documentsFeatureEnabled'
         ));

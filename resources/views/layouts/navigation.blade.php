@@ -253,23 +253,25 @@ document.addEventListener('DOMContentLoaded', function () {
     var fyBtn = document.getElementById('mobileFyDropdownBtn');
     var fyMenu = document.getElementById('mobileFyDropdown');
     if (fyBtn && fyMenu) {
+        function closeFyMenu() {
+            fyMenu.setAttribute('hidden', '');
+            fyBtn.setAttribute('aria-expanded', 'false');
+        }
+        function openFyMenu() {
+            fyMenu.removeAttribute('hidden');
+            fyBtn.setAttribute('aria-expanded', 'true');
+        }
         fyBtn.addEventListener('click', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            var open = fyMenu.hasAttribute('hidden');
-            if (open) {
-                fyMenu.removeAttribute('hidden');
-                fyBtn.setAttribute('aria-expanded', 'true');
-            } else {
-                fyMenu.setAttribute('hidden', '');
-                fyBtn.setAttribute('aria-expanded', 'false');
-            }
+            if (fyMenu.hasAttribute('hidden')) openFyMenu();
+            else closeFyMenu();
         });
         document.addEventListener('click', function (e) {
-            if (!e.target.closest('#mobile-fy-selector-container')) {
-                fyMenu.setAttribute('hidden', '');
-                fyBtn.setAttribute('aria-expanded', 'false');
-            }
+            if (!e.target.closest('#mobile-fy-selector-container')) closeFyMenu();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeFyMenu();
         });
     }
 

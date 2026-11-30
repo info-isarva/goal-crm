@@ -181,9 +181,9 @@
 }
 
 @media (max-width: 991.98px) {
-    /* Clear fixed mobile topbar (~60px) + safe area */
+    /* Clear fixed mobile topbar (~56px) + safe area */
     #toast-container {
-        --toast-top-offset: calc(60px + env(safe-area-inset-top, 0px) + 10px);
+        --toast-top-offset: calc(56px + env(safe-area-inset-top, 0px) + 10px);
         width: auto;
         max-width: none;
         left: 12px;
