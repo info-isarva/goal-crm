@@ -116,10 +116,12 @@ class GoalVisitsController extends Controller
         $this->assertCaseInScope($case);
         if (GoalWorkflow::isWorkspaceLocked($case->status)
             && ! auth()->user()?->hasCrmPermission('manage_permissions_guard')) {
-            return back()->withErrors(['goal_loan_case_id' => GoalWorkflow::workspaceLockMessage($case->status)]);
+            return $this->visitsValidationFail($request, [
+                'goal_loan_case_id' => [GoalWorkflow::workspaceLockMessage($case->status)],
+            ]);
         }
         if ($err = $this->assertAssigneeInCaseBranch($case, (int) $data['assigned_to'])) {
-            return back()->withErrors(['assigned_to' => $err])->withInput();
+            return $this->visitsValidationFail($request, ['assigned_to' => [$err]]);
         }
 
         $dueAt = Carbon::parse($data['scheduled_date'].' '.$data['scheduled_time']);
@@ -157,7 +159,7 @@ class GoalVisitsController extends Controller
         $case = $task->loanCase;
         $this->assertCaseInScope($case);
         if ($task->isCompleted()) {
-            return back()->withErrors(['task' => 'Completed tasks cannot be edited.']);
+            return $this->visitsValidationFail($request, ['task' => ['Completed tasks cannot be edited.']]);
         }
         $this->normalizeScheduledTime($request);
 
@@ -170,7 +172,7 @@ class GoalVisitsController extends Controller
             'location' => 'nullable|string|max:255',
         ]);
         if ($err = $this->assertAssigneeInCaseBranch($case, (int) $data['assigned_to'])) {
-            return back()->withErrors(['assigned_to' => $err])->withInput();
+            return $this->visitsValidationFail($request, ['assigned_to' => [$err]]);
         }
 
         $fromAssignee = $task->assigned_to;
@@ -210,7 +212,7 @@ class GoalVisitsController extends Controller
         $this->assertCaseInScope($case);
 
         if ($task->isCompleted()) {
-            return back()->with('success', 'Task already completed.');
+            return $this->visitsRedirect($request, $task->due_at ?: now(), 'Task already completed.');
         }
 
         $data = $request->validate([
@@ -237,12 +239,7 @@ class GoalVisitsController extends Controller
             'body' => $data['notes'] ?? null,
         ]);
 
-        $returnTo = (string) $request->input('return_to', '');
-        if ($returnTo !== '' && str_starts_with($returnTo, url('/goal/cases/'))) {
-            return redirect()->to($returnTo)->with('success', 'Task marked complete.');
-        }
-
-        return back()->with('success', 'Task marked complete.');
+        return $this->visitsRedirect($request, $task->due_at ?: now(), 'Task marked complete.');
     }
 
     public function export(Request $request): StreamedResponse|BinaryFileResponse|\Illuminate\Http\Response
@@ -306,21 +303,39 @@ class GoalVisitsController extends Controller
     protected function visitsRedirect(Request $request, Carbon $dueAt, string $message)
     {
         $returnTo = (string) $request->input('return_to', '');
-        if ($returnTo !== '' && str_starts_with($returnTo, url('/goal/cases/'))) {
-            return redirect()->to($returnTo)->with('success', $message);
+        if ($returnTo === '' || ! str_starts_with($returnTo, url('/goal/cases/'))) {
+            $referer = (string) $request->headers->get('referer', '');
+            if ($referer !== '' && str_contains($referer, '/goal/cases/')) {
+                $returnTo = $referer;
+            } else {
+                $returnTo = route('goal.visits.index', [
+                    'cal' => $dueAt->format('Y-m'),
+                    'day' => $dueAt->format('Y-m-d'),
+                ]);
+            }
         }
 
-        $referer = (string) $request->headers->get('referer', '');
-        if ($referer !== '' && str_contains($referer, '/goal/cases/')) {
-            return redirect()->to($referer)->with('success', $message);
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'ok' => true,
+                'message' => $message,
+                'redirect' => $returnTo,
+            ]);
         }
 
-        return redirect()
-            ->route('goal.visits.index', [
-                'cal' => $dueAt->format('Y-m'),
-                'day' => $dueAt->format('Y-m-d'),
-            ])
-            ->with('success', $message);
+        return redirect()->to($returnTo)->with('success', $message);
+    }
+
+    protected function visitsValidationFail(Request $request, array $errors)
+    {
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json([
+                'message' => 'The given data was invalid.',
+                'errors' => $errors,
+            ], 422);
+        }
+
+        return back()->withErrors($errors)->withInput();
     }
 
     /**

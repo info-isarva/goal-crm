@@ -204,7 +204,7 @@
     }
 
     .cw-reco-bank-approved-grid {
-        @apply mt-2 grid grid-cols-1 gap-x-3 gap-y-1.5 border-t border-emerald-100 pt-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6;
+        @apply mt-2 grid grid-cols-2 gap-x-2.5 gap-y-2.5 border-t border-emerald-100 pt-2 sm:gap-x-3 sm:gap-y-1.5 lg:grid-cols-3 xl:grid-cols-6;
     }
 
     .cw-reco-bank-kv {
@@ -213,6 +213,11 @@
 
     .cw-reco-bank-kv > div {
         @apply min-w-0 flex flex-col gap-0.5;
+    }
+
+    /* Last row (Recommended / Approved) can use full width of its cell; timestamp wraps cleanly */
+    .cw-reco-bank-kv .v .cw-reco-bank-meta {
+        @apply mt-0.5 block text-[0.65rem] leading-snug sm:mt-0 sm:ml-1 sm:inline sm:text-[0.7rem];
     }
 
     .cw-reco-bank-kv-ico {
@@ -244,15 +249,15 @@
     }
 
     .cw-reco-bank-kv .k {
-        @apply text-[0.62rem] font-bold uppercase tracking-wide text-emerald-800/60;
+        @apply text-[0.58rem] font-bold uppercase tracking-wide text-emerald-800/60 sm:text-[0.62rem];
     }
 
     .cw-reco-bank-kv .v {
-        @apply text-[0.8rem] font-semibold text-slate-900 break-words leading-snug;
+        @apply text-[0.75rem] font-semibold text-slate-900 break-words leading-snug sm:text-[0.8rem];
     }
 
     .cw-reco-bank-meta {
-        @apply ml-1 inline text-[0.7rem] font-medium text-slate-500;
+        @apply text-[0.7rem] font-medium text-slate-500;
     }
 
     .cw-reco-bank-code {

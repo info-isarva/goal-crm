@@ -390,6 +390,16 @@
 .cw-page .cw-subnav-btn.active{
     background:var(--theme-primary,#0f766e);border-color:transparent;color:#fff;
 }
+/* Banking: 4 tabs → neat 2×2 on small screens (avoid 3+1 wrap) */
+@media (max-width:767.98px){
+    .cw-page .cw-subnav.cw-subnav--quad{
+        display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:.6rem;
+    }
+    .cw-page .cw-subnav.cw-subnav--quad .cw-subnav-btn{
+        width:100%;height:38px;justify-content:center;padding:0 8px;
+        font-size:.76rem;border-radius:10px;white-space:nowrap;
+    }
+}
 .cw-page .cw-section{display:none}
 .cw-page .cw-section.is-active{display:block}
 
@@ -2157,7 +2167,7 @@
     {{-- ===================== BANKING (Lenders · Queries · Sanction · Disbursement) ===================== --}}
     @php $bankSection = $activeSection ?? 'lenders'; @endphp
     <div class="cw-pane {{ $activeTab === 'banking' ? 'active' : '' }}" data-pane="banking">
-        <div class="cw-subnav" role="tablist" aria-label="Banking sections">
+        <div class="cw-subnav cw-subnav--quad" role="tablist" aria-label="Banking sections">
             <button type="button" class="cw-subnav-btn {{ $bankSection === 'lenders' ? 'active' : '' }}" data-cw-section="lenders" data-cw-parent="banking">
                 <i class="bi bi-layers"></i> Applications
             </button>

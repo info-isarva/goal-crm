@@ -1,19 +1,27 @@
-/* Global toast notifications (toastr-style) */
+/* Global toast notifications (toastr-style)
+ * z-index above mobile-topbar (11000) and visit/status drawers (~12050)
+ * so validation errors stay visible on mobile. */
 #toast-container {
+    --toast-top-offset: 18px;
     position: fixed;
-    z-index: 10990;
+    z-index: 13000;
     pointer-events: none;
     width: 360px;
     max-width: calc(100vw - 24px);
+    max-height: min(70vh, calc(100dvh - var(--toast-top-offset) - 16px));
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
 }
 
 #toast-container.toast-top-right {
-    top: 18px;
+    top: var(--toast-top-offset);
     right: 18px;
 }
 
 #toast-container.toast-top-center {
-    top: 18px;
+    top: var(--toast-top-offset);
     left: 50%;
     transform: translateX(-50%);
 }
@@ -21,6 +29,7 @@
 #toast-container.toast-bottom-right {
     bottom: 18px;
     right: 18px;
+    max-height: min(70vh, calc(100dvh - 34px));
 }
 
 .toast-item {
@@ -171,11 +180,50 @@
     background: #3b82f6;
 }
 
-@media (max-width: 576px) {
+@media (max-width: 991.98px) {
+    /* Clear fixed mobile topbar (~60px) + safe area */
+    #toast-container {
+        --toast-top-offset: calc(60px + env(safe-area-inset-top, 0px) + 10px);
+        width: auto;
+        max-width: none;
+        left: 12px;
+        right: 12px;
+    }
+
     #toast-container.toast-top-right,
+    #toast-container.toast-top-center {
+        top: var(--toast-top-offset);
+        left: 12px;
+        right: 12px;
+        transform: none;
+    }
+
     #toast-container.toast-bottom-right {
         left: 12px;
         right: 12px;
-        width: auto;
+        bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+        max-height: min(55vh, calc(100dvh - 80px));
+    }
+
+    .toast-item {
+        margin-bottom: 8px;
+        padding: 12px 36px 12px 12px;
+        border-radius: 12px;
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+
+    .toast-item .toast-ico {
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        font-size: 0.95rem;
+    }
+
+    .toast-item .toast-title {
+        font-size: 0.8rem;
+    }
+
+    .toast-item .toast-msg {
+        font-size: 0.82rem;
     }
 }
