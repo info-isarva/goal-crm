@@ -1450,58 +1450,6 @@
                 </div>
             </div>
         </div>
-        <div class="cw-actions">
-            @if($canEdit)
-                <button type="button" class="btn-ghost" data-cw-tab-jump="customer"><i class="bi bi-pencil"></i> Edit Case</button>
-            @endif
-            @if($canReassign)
-                <button type="button" class="btn-ghost" data-bs-toggle="modal" data-bs-target="#cwReassignModal"><i class="bi bi-person"></i> Reassign</button>
-            @endif
-            @if(!empty($canAdvanceStatus) && $next !== [])
-                <button type="button" class="btn-ghost" data-bs-toggle="modal" data-bs-target="#cwAdvanceStatusModal"><i class="bi bi-arrow-right-circle"></i> Advance Status</button>
-            @endif
-            @if($canEdit)
-                <button type="button" class="btn-primary-cw" data-bs-toggle="modal" data-bs-target="#cwAddLenderModal"><i class="bi bi-plus-lg"></i> Add Lender Application</button>
-            @endif
-            <div class="dropdown">
-                <button class="btn-ghost dropdown-toggle" type="button" data-bs-toggle="dropdown">Actions</button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    @if($case->lead)
-                        <li><a class="dropdown-item" href="{{ route('goal.leads.show', $case->lead) }}"><i class="bi bi-link-45deg me-1"></i> View Lead</a></li>
-                    @endif
-                    <li><a class="dropdown-item" href="#" data-cw-tab-jump="activity" data-cw-filter="assignment"><i class="bi bi-clock-history me-1"></i> Assignment History</a></li>
-                    <li><a class="dropdown-item" href="#" data-cw-tab-jump="activity"><i class="bi bi-journal-text me-1"></i> Audit History</a></li>
-                    {{-- data-cw-tab-jump legacy keys resolve to Follow-ups / Banking in JS --}}
-                    @if(!empty($canAdvanceStatus) && $next !== [])
-                        <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#cwAdvanceStatusModal"><i class="bi bi-arrow-right-circle me-1"></i> Advance Status</button></li>
-                    @endif
-                    @if($canPms && $case->status === 'Disbursed')
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <form method="POST" action="{{ route('goal.cases.pms-transfer', $case) }}" class="js-cw-ajax-save" data-no-loader data-ajax-reload="1"
-                                data-confirm-title="Transfer to PMS?"
-                                data-confirm-text="Transfer this eligible case to PMS?">
-                                @csrf
-                                <button type="submit" class="dropdown-item"><i class="bi bi-box-arrow-right me-1"></i> Transfer to PMS</button>
-                            </form>
-                        </li>
-                    @endif
-                    @if(!empty($canAdvanceStatus) && in_array('Closed', $next, true))
-                        <li><hr class="dropdown-divider"></li>
-                        <li>
-                            <form method="POST" action="{{ route('goal.cases.transition', $case) }}" class="js-cw-ajax-save" data-no-loader data-ajax-reload="1"
-                                data-confirm-title="Close this case?"
-                                data-confirm-text="This will close the case.">
-                                @csrf
-                                <input type="hidden" name="to_status" value="Closed">
-                                <input type="hidden" name="rejection_reason" value="Closed via Actions">
-                                <button type="submit" class="dropdown-item text-danger"><i class="bi bi-x-circle me-1"></i> Close Case</button>
-                            </form>
-                        </li>
-                    @endif
-                </ul>
-            </div>
-        </div>
     </div>
 
     {{-- Case summary + progress (single card) --}}
