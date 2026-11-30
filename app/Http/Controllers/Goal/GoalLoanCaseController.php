@@ -179,7 +179,22 @@ class GoalLoanCaseController extends Controller
         }
 
         if ($request->filled('status')) {
-            $baseQuery->where('status', $request->input('status'));
+            $status = (string) $request->input('status');
+            // List UI can show Draft + approved BM reco as "Ready for Login".
+            if ($status === 'Ready for Login') {
+                $baseQuery->where(function ($q) {
+                    $q->where('status', 'Ready for Login')
+                        ->orWhere(function ($inner) {
+                            $inner->where('status', 'Draft')
+                                ->where(function ($reco) {
+                                    $reco->where('bm_reco->approval_status', 'Approved')
+                                        ->orWhere('bm_reco->status', 'Approved');
+                                });
+                        });
+                });
+            } else {
+                $baseQuery->where('status', $status);
+            }
         }
 
         if ($request->filled('branch')) {
@@ -1459,7 +1474,19 @@ class GoalLoanCaseController extends Controller
                 $bt = $incomingLoans['bt_source'];
                 if (is_array($bt) && (isset($bt[0]) || $bt === [])) {
                     $incomingLoans['bt_source'] = array_values(array_filter(
-                        $bt,
+                        array_map(function ($row) {
+                            if (! is_array($row)) {
+                                return null;
+                            }
+                            foreach (['loan_amt', 'emi', 'roi'] as $moneyKey) {
+                                if (array_key_exists($moneyKey, $row) && $row[$moneyKey] !== null && $row[$moneyKey] !== '') {
+                                    $parsed = $this->parseAmount($row[$moneyKey]);
+                                    $row[$moneyKey] = $parsed !== null ? $parsed : $row[$moneyKey];
+                                }
+                            }
+
+                            return $row;
+                        }, $bt),
                         static fn ($row) => is_array($row)
                     ));
                 }

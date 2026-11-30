@@ -171,6 +171,19 @@
         (root || document).querySelectorAll('input.js-decimal').forEach(bind);
     }
 
+    /** Strip Indian commas so server receives a plain number (e.g. 5000000.00). */
+    function stripFormDecimals(form) {
+        if (!form || !form.querySelectorAll) return;
+        form.querySelectorAll('input.js-decimal').forEach(function (el) {
+            var maxDecimalsAttr = el.getAttribute('data-decimals');
+            var maxDecimals = maxDecimalsAttr !== null && maxDecimalsAttr !== ''
+                ? parseInt(maxDecimalsAttr, 10)
+                : null;
+            var raw = sanitizeRaw(el.value, Number.isFinite(maxDecimals) ? maxDecimals : null);
+            el.value = raw === '.' ? '' : raw;
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         init(document);
     });
@@ -179,9 +192,18 @@
         init(e.target || document);
     });
 
+    // Capture phase so values are cleaned before other submit handlers / native POST.
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || form.tagName !== 'FORM') return;
+        if (!form.querySelector('input.js-decimal')) return;
+        stripFormDecimals(form);
+    }, true);
+
     window.DecimalInput = {
         init: init,
         sanitize: sanitizeRaw,
-        formatIndian: formatIndian
+        formatIndian: formatIndian,
+        stripFormDecimals: stripFormDecimals
     };
 })();

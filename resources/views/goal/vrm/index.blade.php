@@ -2528,6 +2528,7 @@
                                     <i class="bi bi-calendar3"></i>
                                     <input type="text" name="callback_at" id="callback_at"
                                            class="form-control js-datetimepicker {{ $errors->has('callback_at') ? 'is-invalid' : '' }}"
+                                           data-min-date="today"
                                            placeholder="dd-mm-yyyy --:--" value="{{ old('callback_at') }}"
                                            autocomplete="off"
                                            data-required-message="Follow-up date and time are required for Callback.">

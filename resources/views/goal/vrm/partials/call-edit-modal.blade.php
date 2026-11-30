@@ -66,7 +66,7 @@
                                 <div class="input-icon">
                                     <i class="bi bi-calendar3"></i>
                                     <input type="text" name="callback_at" id="edit_callback_at"
-                                           class="form-control js-datetimepicker"
+                                           class="form-control js-datetimepicker" data-min-date="today"
                                            placeholder="dd-mm-yyyy --:--" autocomplete="off">
                                 </div>
                             </div>

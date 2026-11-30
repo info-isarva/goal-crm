@@ -1380,17 +1380,8 @@
                         @endphp
                         <div class="ld-input-ico">
                             <i class="bi bi-building"></i>
-                            @if($branchChangeLocked)
-                                <input type="hidden" name="goal_org_unit_id" value="{{ $editBranchId }}">
-                                <input type="text" class="form-control" value="{{ $editBranchName }}" readonly disabled>
-                            @else
-                                <select name="goal_org_unit_id" class="form-select js-select2" data-placeholder="Select branch">
-                                    <option value="">Select branch</option>
-                                    @foreach($branches as $b)
-                                        <option value="{{ $b->id }}" @selected((int) $editBranchId === (int) $b->id)>{{ $b->name }}</option>
-                                    @endforeach
-                                </select>
-                            @endif
+                            <input type="hidden" name="goal_org_unit_id" value="{{ $editBranchId }}">
+                            <input type="text" class="form-control" value="{{ $editBranchName }}" readonly disabled>
                         </div>
                     </div>
                     <div class="col-md-6">

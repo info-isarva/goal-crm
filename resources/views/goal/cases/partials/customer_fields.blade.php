@@ -54,7 +54,7 @@
                 <span class="cw-ico cw-ico-blue"><i class="bi bi-grid-1x2"></i></span>
                 <div>
                     <h6 class="cw-card-title">Customer Details</h6>
-                    <div class="mt-1 text-xs text-slate-500">Applicant · Co-Applicant · Property · References</div>
+                    <div class="mt-1 text-xs text-slate-500">Applicant · Co-Applicant · Collateral · References</div>
                 </div>
             </div>
             @if($case->lead)
@@ -438,43 +438,99 @@
         </div>
     </div>
 
-    {{-- Property | References --}}
+    {{-- Collateral | References --}}
+    @php
+        $collateralTypeOpts = [
+            '' => 'Select type of collateral',
+            'Residential Property' => 'Residential Property',
+            'Commercial Property' => 'Commercial Property',
+            'Plot / Land' => 'Plot / Land',
+            'Mixed Use' => 'Mixed Use',
+            'Other' => 'Other',
+        ];
+        $khataOpts = [
+            '' => 'Select type of khata',
+            'BBMP A Khatha' => 'BBMP A Khatha',
+            'BBMP B Khatha' => 'BBMP B Khatha',
+            'Gramathana' => 'Gramathana',
+            'DC Conversion' => 'DC Conversion',
+            'Other' => 'Other',
+        ];
+        $stageOpts = [
+            '' => 'Select construction stage',
+            'Not Started' => 'Not Started',
+            'Foundation' => 'Foundation',
+            'Under Construction' => 'Under Construction',
+            'Completed' => 'Completed',
+            'Done (Ready to Occupy)' => 'Done (Ready to Occupy)',
+        ];
+        $colType = $col['type'] ?? '';
+        $colKhata = $col['khata'] ?? '';
+        $colStage = $col['stage'] ?? '';
+        if ($colType !== '' && ! array_key_exists($colType, $collateralTypeOpts)) {
+            $collateralTypeOpts[$colType] = $colType;
+        }
+        if ($colKhata !== '' && ! array_key_exists($colKhata, $khataOpts)) {
+            $khataOpts[$colKhata] = $colKhata;
+        }
+        if ($colStage !== '' && ! array_key_exists($colStage, $stageOpts)) {
+            $stageOpts[$colStage] = $colStage;
+        }
+    @endphp
     <div class="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
-        <div class="cw-card-tw mb-0 h-full">
+        <div class="cw-card-tw mb-0 h-full" id="cwCollateral">
             <div class="cw-card-head border-b border-slate-100">
-                <span class="cw-ico cw-ico-blue"><i class="bi bi-building"></i></span>
-                <h6 class="cw-card-title">Property</h6>
+                <span class="cw-ico cw-ico-green"><i class="bi bi-shield-check"></i></span>
+                <h6 class="cw-card-title">Collateral</h6>
             </div>
             <div class="space-y-3 px-4 py-3.5">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label class="cw-label">Type of Collateral</label>
+                        <select class="cw-select" name="collateral[type]" {{ $dis }}>
+                            @foreach($collateralTypeOpts as $val => $lab)
+                                <option value="{{ $val }}" @selected($colType === $val)>{{ $lab }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="cw-label">Type of Khata</label>
+                        <select class="cw-select" name="collateral[khata]" {{ $dis }}>
+                            @foreach($khataOpts as $val => $lab)
+                                <option value="{{ $val }}" @selected($colKhata === $val)>{{ $lab }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
                 <div>
-                    <label class="cw-label">Property Address and Pin Code</label>
-                    <div class="grid grid-cols-12 gap-2.5">
-                        <div class="col-span-12 sm:col-span-8">
-                            <div class="cw-input-group">
-                                <span class="cw-input-group-ico"><i class="bi bi-geo-alt"></i></span>
-                                <input class="cw-input" name="customer_details[property][address]" value="{{ $prop['address'] ?? '' }}" placeholder="Enter property address" {{ $ro }}>
-                            </div>
-                        </div>
-                        <div class="col-span-12 sm:col-span-4">
-                            <input class="cw-input" name="customer_details[property][pincode]" value="{{ $prop['pincode'] ?? '' }}" placeholder="Pincode" maxlength="6" {{ $ro }}>
-                        </div>
+                    <label class="cw-label">Property Address</label>
+                    <div class="cw-input-group">
+                        <span class="cw-input-group-ico"><i class="bi bi-geo-alt"></i></span>
+                        <input class="cw-input" name="collateral[address]"
+                               value="{{ $col['address'] ?? ($prop['address'] ?? '') }}"
+                               placeholder="Enter property address" {{ $ro }}>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="cw-label">Property Market Value</label>
-                        <div class="cw-input-group">
-                            <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                            <input class="cw-input js-decimal" data-decimals="2" name="customer_details[property][market_value]" value="{{ $prop['market_value'] ?? '' }}" placeholder="Enter amount" {{ $ro }}>
-                        </div>
+                        <label class="cw-label">LA/BU Area</label>
+                        <input class="cw-input" name="collateral[area]" value="{{ $col['area'] ?? '' }}"
+                               placeholder="Enter LA/BU area" {{ $ro }}>
                     </div>
                     <div>
-                        <label class="cw-label">Property SR Value</label>
-                        <div class="cw-input-group">
-                            <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                            <input class="cw-input js-decimal" data-decimals="2" name="customer_details[property][sr_value]" value="{{ $prop['sr_value'] ?? '' }}" placeholder="Enter amount" {{ $ro }}>
-                        </div>
+                        <label class="cw-label">Construction Stage</label>
+                        <select class="cw-select" name="collateral[stage]" {{ $dis }}>
+                            @foreach($stageOpts as $val => $lab)
+                                <option value="{{ $val }}" @selected($colStage === $val)>{{ $lab }}</option>
+                            @endforeach
+                        </select>
                     </div>
+                </div>
+                <div>
+                    <label class="cw-label">Notes</label>
+                    <textarea class="cw-textarea" name="collateral[notes]" rows="2"
+                              maxlength="2000" placeholder="Enter collateral notes"
+                              {{ $ro }}>{{ $col['notes'] ?? '' }}</textarea>
                 </div>
             </div>
         </div>
@@ -611,4 +667,3 @@
 
     <input type="hidden" name="customer_name" id="cw_customer_name" value="{{ old('customer_name', $case->customer_name) }}">
     <input type="hidden" name="mobile" id="cw_mobile" value="{{ old('mobile', $case->mobile) }}">
-        </div>

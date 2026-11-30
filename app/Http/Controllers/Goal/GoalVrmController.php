@@ -518,16 +518,26 @@ class GoalVrmController extends Controller
             $allowedDispositions[] = $log->disposition;
         }
 
+        $request->merge([
+            'callback_at' => $this->normalizeDateTimeInput($request->input('callback_at')),
+        ]);
+
         $data = $request->validate([
             'customer_name' => 'required|string|max:150',
             'mobile' => PhoneNumber::mobileRules(true),
             'disposition' => ['required', Rule::in($allowedDispositions)],
-            'callback_at' => 'nullable|date',
+            'callback_at' => [
+                'nullable',
+                'date',
+                'after_or_equal:'.now()->startOfDay()->toDateTimeString(),
+            ],
             'notes' => 'nullable|string',
             'product' => 'nullable|string|max:100',
             'loan_amount' => 'nullable|numeric|min:0',
             'goal_org_unit_id' => ['nullable', Rule::in($this->allowedBranchIds())],
-        ], PhoneNumber::messages('mobile'));
+        ], array_merge(PhoneNumber::messages('mobile'), [
+            'callback_at.after_or_equal' => 'Follow-up must be today or a future date/time.',
+        ]));
 
         $data['goal_org_unit_id'] = $this->resolveBranchId($data['goal_org_unit_id'] ?? null);
 

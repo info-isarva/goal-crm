@@ -1075,7 +1075,7 @@ body.ll-status-open{overflow:hidden}
                         <div class="col-md-6">
                             <label class="form-label" for="create_follow_up_at">Follow-up <span class="req" id="create_follow_req" style="display:none;">*</span></label>
                             <input type="text" name="follow_up_at" id="create_follow_up_at"
-                                   class="form-control js-datetimepicker"
+                                   class="form-control js-datetimepicker" data-min-date="today"
                                    value="{{ old('follow_up_at') }}" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
                             <div class="form-text text-muted" style="font-size:.72rem;">Required when disposition maps to Future / Callback.</div>
                             @error('follow_up_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
@@ -1164,23 +1164,12 @@ body.ll-status-open{overflow:hidden}
                             </div>
                         </div>
                         <div class="field">
-                            <label class="form-label" for="ll_edit_branch">Branch</label>
-                            @if($branchChangeLocked)
-                                <input type="hidden" name="goal_org_unit_id" id="ll_edit_branch" value="">
-                                <div class="input-icon">
-                                    <i class="bi bi-building"></i>
-                                    <input type="text" id="ll_edit_branch_label" class="form-control" value="" readonly disabled>
-                                </div>
-                            @else
-                                <select name="goal_org_unit_id" id="ll_edit_branch"
-                                        class="form-select js-select2"
-                                        data-placeholder="Select branch" data-allow-clear="true">
-                                    <option value="">Select branch</option>
-                                    @foreach($branches as $b)
-                                        <option value="{{ $b->id }}">{{ $b->name }}</option>
-                                    @endforeach
-                                </select>
-                            @endif
+                            <label class="form-label" for="ll_edit_branch_label">Branch</label>
+                            <input type="hidden" name="goal_org_unit_id" id="ll_edit_branch" value="">
+                            <div class="input-icon">
+                                <i class="bi bi-building"></i>
+                                <input type="text" id="ll_edit_branch_label" class="form-control" value="" readonly disabled>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1729,13 +1718,6 @@ body.ll-status-open{overflow:hidden}
 
             const branchId = editBtn.getAttribute('data-branch-id') || '';
             const branchName = editBtn.getAttribute('data-branch-name') || '';
-            const branchEl = document.getElementById('ll_edit_branch');
-            if (branchEl && branchEl.tagName === 'SELECT' && branchId) {
-                const hasOpt = Array.from(branchEl.options).some(function (o) { return String(o.value) === String(branchId); });
-                if (!hasOpt) {
-                    branchEl.add(new Option(branchName || ('Unit #' + branchId), branchId, true, true));
-                }
-            }
             setVal('ll_edit_branch', branchId);
             const branchLabel = document.getElementById('ll_edit_branch_label');
             if (branchLabel) {
@@ -1752,9 +1734,6 @@ body.ll-status-open{overflow:hidden}
             const onShown = function () {
                 modal.removeEventListener('shown.bs.modal', onShown);
                 initSelectInModal(productEl, modal, editBtn.getAttribute('data-product'));
-                if (branchEl && branchEl.tagName === 'SELECT') {
-                    initSelectInModal(branchEl, modal, branchId);
-                }
             };
             modal.addEventListener('shown.bs.modal', onShown);
             bootstrap.Modal.getOrCreateInstance(modal).show();

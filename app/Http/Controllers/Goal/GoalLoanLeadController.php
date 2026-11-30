@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Goal\GoalDashboardService;
 use App\Services\Goal\GoalWorkflow;
+use App\Helpers\MoneyFormatter;
 use App\Support\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -59,6 +60,9 @@ class GoalLoanLeadController extends Controller
         // Campaign uploads create contact rows in goal_loan_leads for VRM dialing.
         // Keep those in Campaigns / VRM Calling until they enter the loan pipeline.
         $this->excludeCampaignDialingContacts($baseQuery);
+
+        // Once converted to a loan case, the lead leaves this register (work continues on Cases).
+        $baseQuery->whereDoesntHave('loanCase');
 
         // VRM: only leads they created (not the whole branch).
         if ($this->isBranchLockedToOwn()) {
@@ -122,6 +126,7 @@ class GoalLoanLeadController extends Controller
             ->when($scope !== [], fn ($q) => $q->whereIn('goal_org_unit_id', $scope))
             ->when($this->isBranchLockedToOwn(), fn ($q) => $q->where('created_by', auth()->id()))
             ->when($this->isSalesAssigneeRole(), fn ($q) => $q->where('assigned_to', auth()->id()))
+            ->whereDoesntHave('loanCase')
             ->whereNotNull('status')
             ->distinct()
             ->orderBy('status')
@@ -220,6 +225,7 @@ class GoalLoanLeadController extends Controller
 
         $request->merge([
             'follow_up_at' => $this->normalizeDateTimeInput($request->input('follow_up_at')),
+            'loan_amount' => $this->normalizeLoanAmountInput($request->input('loan_amount')),
         ]);
 
         $dispositionNames = GoalVrmDisposition::activeNames();
@@ -412,6 +418,7 @@ class GoalLoanLeadController extends Controller
 
         $request->merge([
             'follow_up_at' => $this->normalizeDateTimeInput($request->input('follow_up_at')),
+            'loan_amount' => $this->normalizeLoanAmountInput($request->input('loan_amount')),
         ]);
 
         $data = $request->validate([
@@ -439,22 +446,16 @@ class GoalLoanLeadController extends Controller
                 $data['source'] = LeadSource::resolveCanonicalName($data['source']) ?: $data['source'];
             }
 
-            // VRM cannot change branch/source/disposition. BM / sales cannot change branch.
+            // Branch is always locked on edit (all roles). Source/disposition locked for VRM.
+            $data['goal_org_unit_id'] = $lead->goal_org_unit_id
+                ?: $this->resolveLockedBranchId(null);
             if ($this->isBranchLockedToOwn()) {
-                $data['goal_org_unit_id'] = $lead->goal_org_unit_id
-                    ?: $this->resolveLockedBranchId(null);
                 $data['source'] = $lead->source;
                 $data['disposition'] = $lead->disposition;
             } else {
                 $data['disposition'] = $lead->disposition;
                 if (empty($data['source'])) {
                     $data['source'] = $lead->source;
-                }
-                if (! $this->canChangeLeadBranch()) {
-                    $data['goal_org_unit_id'] = $lead->goal_org_unit_id
-                        ?: $this->resolveLockedBranchId(null);
-                } else {
-                    $data['goal_org_unit_id'] = $this->resolveLockedBranchId($data['goal_org_unit_id'] ?? null);
                 }
             }
             if (empty($data['lead_type'])) {
@@ -1560,5 +1561,20 @@ class GoalLoanLeadController extends Controller
         } catch (\Throwable) {
             return $raw;
         }
+    }
+
+    /** Accept Indian-formatted amounts like 50,00,000.00 as plain numeric for validation. */
+    protected function normalizeLoanAmountInput(mixed $value): mixed
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_int($value) || is_float($value)) {
+            return $value;
+        }
+
+        $parsed = MoneyFormatter::parseAmount($value);
+
+        return $parsed;
     }
 }

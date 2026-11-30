@@ -196,7 +196,8 @@
                         </div>
                         <div class="col-md-3">
                             <label class="form-label" for="follow_up_at">Follow-up (Future)</label>
-                            <input id="follow_up_at" type="datetime-local" name="follow_up_at" class="form-control" value="{{ old('follow_up_at') }}">
+                            <input id="follow_up_at" type="datetime-local" name="follow_up_at" class="form-control"
+                                   min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ old('follow_up_at') }}">
                             @error('follow_up_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                     </div>

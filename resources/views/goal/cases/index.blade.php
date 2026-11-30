@@ -730,16 +730,16 @@
             <input type="hidden" name="date_from" id="date_from" value="{{ request('date_from') }}">
             <input type="hidden" name="date_to" id="date_to" value="{{ request('date_to') }}">
             <div>
-                <label for="q">Search</label>
+                <label for="lc_q">Search</label>
                 <div class="lc-search">
                     <i class="bi bi-search"></i>
-                    <input type="text" name="q" id="q" class="form-control"
+                    <input type="text" name="q" id="lc_q" class="form-control"
                            placeholder="Search by Case No. / Customer..." value="{{ request('q') }}">
                 </div>
             </div>
             <div>
-                <label for="branch">Branch</label>
-                <select name="branch" id="branch" class="form-select" data-search="false">
+                <label for="lc_branch">Branch</label>
+                <select name="branch" id="lc_branch" class="form-select js-select2" data-search="false" data-placeholder="All Branches">
                     <option value="">All Branches</option>
                     @foreach($branches as $b)
                         <option value="{{ $b->id }}" @selected((string) request('branch') === (string) $b->id)>{{ $b->name }}</option>
@@ -747,8 +747,8 @@
                 </select>
             </div>
             <div>
-                <label for="status">Case Status</label>
-                <select name="status" id="status" class="form-select" data-search="false">
+                <label for="lc_status">Case Status</label>
+                <select name="status" id="lc_status" class="form-select js-select2" data-search="false" data-placeholder="All Status">
                     <option value="">All Status</option>
                     @foreach($statuses as $st)
                         <option value="{{ $st }}" @selected(request('status') === $st)>{{ $statusLabel($st) }}</option>
@@ -756,8 +756,8 @@
                 </select>
             </div>
             <div>
-                <label for="product">Product</label>
-                <select name="product" id="product" class="form-select" data-search="false">
+                <label for="lc_product">Product</label>
+                <select name="product" id="lc_product" class="form-select js-select2" data-search="false" data-placeholder="All Products">
                     <option value="">All Products</option>
                     @foreach($products as $p)
                         <option value="{{ $p->product_name }}" @selected(request('product') === $p->product_name)>{{ $p->product_name }}</option>
@@ -772,6 +772,7 @@
                 </div>
             </div>
             <div class="filter-actions">
+                <button type="submit" class="btn-reset" id="lcFilterApply" title="Apply filters"><i class="bi bi-funnel"></i> Apply</button>
                 <a href="{{ route('goal.cases.index', array_filter(['tab' => $tab, 'module' => $module ?: null])) }}" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
                 @if($canCreate)
                     <a href="{{ route('goal.cases.create') }}" class="btn-create-sm"><i class="bi bi-plus-lg"></i> Create Case</a>
@@ -1006,20 +1007,55 @@
 
 @push('scripts')
 <script>
-(function () {
+(function ($) {
     var form = document.getElementById('lcFilterForm');
-    if (!form) return;
+    if (!form || !$) return;
+    var $form = $(form);
+    var submitting = false;
 
-    form.querySelectorAll('select').forEach(function (el) {
-        el.addEventListener('change', function () { form.submit(); });
+    function pruneEmptyFields() {
+        $form.find('input[name="date_from"], input[name="date_to"], input[name="q"]').each(function () {
+            var empty = !String(this.value || '').trim();
+            this.disabled = empty;
+        });
+        $form.find('select[name="branch"], select[name="status"], select[name="product"]').each(function () {
+            this.disabled = !String(this.value || '').trim();
+        });
+    }
+
+    function restoreFields() {
+        $form.find('input, select').prop('disabled', false);
+    }
+
+    function submitFilters() {
+        if (submitting) return;
+        submitting = true;
+        pruneEmptyFields();
+        // Native submit — works even if a control is named "submit"
+        HTMLFormElement.prototype.submit.call(form);
+        window.setTimeout(function () {
+            submitting = false;
+            restoreFields();
+        }, 800);
+    }
+
+    $form.on('change', 'select', function () {
+        submitFilters();
+    });
+    $form.on('select2:select select2:clear', 'select', function () {
+        submitFilters();
     });
 
-    var q = document.getElementById('q');
+    $form.on('submit', function () {
+        pruneEmptyFields();
+    });
+
+    var q = document.getElementById('lc_q');
     if (q) {
         q.addEventListener('keydown', function (e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                form.submit();
+                submitFilters();
             }
         });
     }
@@ -1040,24 +1076,27 @@
             defaultDate: defaultDates.length ? defaultDates : null,
             onClose: function (selectedDates) {
                 if (!fromEl || !toEl) return;
-                if (selectedDates.length === 0) {
-                    fromEl.value = '';
-                    toEl.value = '';
-                    form.submit();
-                    return;
-                }
+                var prevFrom = fromEl.value || '';
+                var prevTo = toEl.value || '';
+                var nextFrom = '';
+                var nextTo = '';
+
                 if (selectedDates.length === 1) {
-                    fromEl.value = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
-                    toEl.value = fromEl.value;
-                    form.submit();
-                    return;
+                    nextFrom = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+                    nextTo = nextFrom;
+                } else if (selectedDates.length >= 2) {
+                    nextFrom = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+                    nextTo = flatpickr.formatDate(selectedDates[1], 'Y-m-d');
                 }
-                fromEl.value = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
-                toEl.value = flatpickr.formatDate(selectedDates[1], 'Y-m-d');
-                form.submit();
+
+                if (nextFrom === prevFrom && nextTo === prevTo) return;
+
+                fromEl.value = nextFrom;
+                toEl.value = nextTo;
+                submitFilters();
             }
         });
     }
-})();
+})(window.jQuery);
 </script>
 @endpush

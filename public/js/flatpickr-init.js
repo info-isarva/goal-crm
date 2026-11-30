@@ -165,10 +165,26 @@
     }
 
     function shouldSkip(el) {
-        if (!el || el._flatpickr) return true;
+        if (!el) return true;
         if (el.classList.contains('flatpickr-alt')) return true;
         if (el.getAttribute('data-fp-omit') === '1') return true;
+        // Already initialized — still refresh min/max from data attributes.
+        if (el._flatpickr) {
+            syncBounds(el);
+            return true;
+        }
         return false;
+    }
+
+    function syncBounds(el) {
+        var fp = el && el._flatpickr;
+        if (!fp) return;
+        var minDate = resolveMinDate(el);
+        var maxDate = resolveMaxDate(el);
+        try {
+            if (minDate !== undefined) fp.set('minDate', minDate);
+            if (maxDate !== undefined) fp.set('maxDate', maxDate);
+        } catch (e) { /* ignore */ }
     }
 
     function initOne(el) {

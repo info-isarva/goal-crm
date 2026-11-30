@@ -990,6 +990,8 @@
 .cw-page .hint{font-size:.78rem;color:var(--cw-muted);margin-top:6px}
 .cw-page .hint.err{color:#b91c1c}
 .cw-page .cw-extra-section{margin-top:1rem}
+.cw-page #cwCustomerLayout > .cw-existing-hl.cw-extra-section{margin-top:.75rem}
+.cw-page #cwCustomerLayout > .cw-card-tw:last-of-type{margin-bottom:0}
 .cw-page .table-sm td,.cw-page .table-sm th{font-size:.82rem;vertical-align:middle}
 @media (max-width:1199.98px){
     .cw-page .overview-grid{grid-template-columns:1fr}
@@ -2014,9 +2016,11 @@
             @csrf
             <input type="hidden" name="cw_tab" value="customer" data-cw-fixed-tab="1">
             @include('goal.cases.partials.customer_fields')
+            @include('goal.cases.partials.existing_hl_bt')
+            </div>{{-- /#cwCustomerLayout --}}
             @if($canEdit)
             <div class="cw-footer">
-                <div class="hint mb-0">Saves customer details for this case.</div>
+                <div class="hint mb-0">Saves customer, collateral, and existing HL (BT) for this case.</div>
                 <div class="d-flex align-items-center gap-2">
                     <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'overview']) }}" class="btn btn-outline-secondary" style="height:42px;border-radius:10px;display:inline-flex;align-items:center;">Cancel</a>
                     <button type="submit" class="btn-save"><i class="bi bi-check2"></i> Save Case</button>
@@ -3116,6 +3120,9 @@
                 var row = wrap.firstElementChild;
                 if (!row) return;
                 list.appendChild(row);
+                if (window.DecimalInput && typeof window.DecimalInput.init === 'function') {
+                    window.DecimalInput.init(row);
+                }
             });
         }
 

@@ -1036,13 +1036,20 @@
                 defaultDate: defaultDates.length ? defaultDates : null,
                 onClose: function (selectedDates) {
                     if (!fromEl || !toEl) return;
-                    if (selectedDates.length === 0) { fromEl.value = ''; toEl.value = ''; form.submit(); return; }
+                    var prevFrom = fromEl.value || '';
+                    var prevTo = toEl.value || '';
+                    var nextFrom = '';
+                    var nextTo = '';
                     if (selectedDates.length === 1) {
-                        fromEl.value = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
-                        toEl.value = fromEl.value; form.submit(); return;
+                        nextFrom = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+                        nextTo = nextFrom;
+                    } else if (selectedDates.length >= 2) {
+                        nextFrom = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
+                        nextTo = flatpickr.formatDate(selectedDates[1], 'Y-m-d');
                     }
-                    fromEl.value = flatpickr.formatDate(selectedDates[0], 'Y-m-d');
-                    toEl.value = flatpickr.formatDate(selectedDates[1], 'Y-m-d');
+                    if (nextFrom === prevFrom && nextTo === prevTo) return;
+                    fromEl.value = nextFrom;
+                    toEl.value = nextTo;
                     form.submit();
                 }
             });
