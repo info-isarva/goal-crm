@@ -984,6 +984,13 @@
     const entryUrlTpl = @json(route('goal.revenue-ledger.entry', ['entry' => '__ID__']));
     const exportPreviewUrl = @json(route('goal.revenue-ledger.export.preview'));
     const exportDownloadUrl = @json(route('goal.revenue-ledger.export'));
+    @php
+        $revUser = auth()->user();
+        $revIsPms = (int) ($revUser->crm_role_type ?? -1) === 13
+            || strtolower((string) ($revUser->job_role ?? '')) === 'pms';
+    @endphp
+    // PMS stays on the ledger — case workspace deep-links are for loan-processing roles.
+    const allowCaseLinks = @json(! $revIsPms);
     const fromEl = document.getElementById('revDateFrom');
     const toEl = document.getElementById('revDateTo');
     const rangeEl = document.getElementById('revDateRange');
@@ -1304,9 +1311,12 @@
             '</div>';
 
         let foot = '';
-        if (c.url) foot += '<a class="rev-foot-btn" href="' + c.url + '"><i class="bi bi-eye"></i> View Case</a>';
-        if (c.url) foot += '<a class="rev-foot-btn" href="' + c.url + '#tab-disbursement"><i class="bi bi-file-earmark-text"></i> View Disbursement</a>';
-        if (c.url) foot += '<a class="rev-foot-btn" href="' + c.url + '#tab-audit"><i class="bi bi-list-ul"></i> View Audit</a>';
+        if (allowCaseLinks && c.url) {
+            const caseUrl = String(c.url);
+            const join = caseUrl.indexOf('?') >= 0 ? '&' : '?';
+            foot += '<a class="rev-foot-btn" href="' + caseUrl + join + 'tab=overview"><i class="bi bi-eye"></i> View Case</a>';
+            foot += '<a class="rev-foot-btn" href="' + caseUrl + join + 'tab=banking"><i class="bi bi-file-earmark-text"></i> View Disbursement</a>';
+        }
         rdFooter.innerHTML = foot;
         rdFooter.hidden = !foot;
     }

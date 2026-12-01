@@ -91,25 +91,26 @@
     background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:.8rem;margin-bottom:1rem
 }
 
-/* KV grid — dense 2/3-col info rows */
+/* KV grid — dense 2/3-col info rows; icon vertically centered to label+value */
 .pms-show .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0}
 .pms-show .kv-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
-.pms-show .kv-item{min-width:0}
+.pms-show .kv-item{display:flex;align-items:center;gap:8px;min-width:0}
+.pms-show .kv-ico{
+    width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:.72rem;flex:0 0 auto
+}
+.pms-show .kv-ico.ico-teal{background:#d1fae5;color:#059669}
+.pms-show .kv-ico.ico-blue{background:#dbeafe;color:#1d4ed8}
+.pms-show .kv-ico.ico-amber{background:#ffedd5;color:#c2410c}
+.pms-show .kv-ico.ico-violet{background:#ede9fe;color:#7c3aed}
+.pms-show .kv-ico.ico-sky{background:#e0f2fe;color:#0369a1}
+.pms-show .kv-ico.ico-rose{background:#ffe4e6;color:#e11d48}
+.pms-show .kv-ico.ico-slate{background:#e2e8f0;color:#475569}
+.pms-show .kv-text{min-width:0;flex:1 1 auto}
 .pms-show .kv-label{
-    display:flex;align-items:center;gap:5px;font-size:.62rem;font-weight:700;text-transform:uppercase;
+    display:block;font-size:.62rem;font-weight:700;text-transform:uppercase;
     letter-spacing:.03em;color:var(--muted);margin:0 0 2px;line-height:1.2
 }
-.pms-show .kv-label i{
-    width:16px;height:16px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;
-    font-size:.62rem;flex:0 0 auto;opacity:1
-}
-.pms-show .kv-label i.ico-teal{background:#d1fae5;color:#059669}
-.pms-show .kv-label i.ico-blue{background:#dbeafe;color:#1d4ed8}
-.pms-show .kv-label i.ico-amber{background:#ffedd5;color:#c2410c}
-.pms-show .kv-label i.ico-violet{background:#ede9fe;color:#7c3aed}
-.pms-show .kv-label i.ico-sky{background:#e0f2fe;color:#0369a1}
-.pms-show .kv-label i.ico-rose{background:#ffe4e6;color:#e11d48}
-.pms-show .kv-label i.ico-slate{background:#e2e8f0;color:#475569}
 .pms-show .kv-value{margin:0;font-size:.78rem;font-weight:750;color:var(--text);line-height:1.25;word-break:break-word}
 .pms-show .kv-value.muted{color:#94a3b8;font-weight:600}
 .pms-show .kv-value.amt{color:#0f172a;font-weight:800}
@@ -355,7 +356,6 @@
         <a href="#verify"><i class="bi bi-shield-check"></i> Verification</a>
         <a href="#followups"><i class="bi bi-calendar2-check"></i> Follow-ups</a>
         <a href="#activity"><i class="bi bi-clock-history"></i> Activity</a>
-        <a href="#reassign"><i class="bi bi-arrow-left-right"></i> Reassign</a>
     </nav>
 
     <div class="pms-grid">
@@ -374,20 +374,32 @@
                 <div class="sec-body">
                     <dl class="kv-grid">
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-fill"></i> Customer Name</dt>
-                            <dd class="kv-value">{{ $case?->customer_name ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-person-fill ico-blue" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Customer Name</dt>
+                                <dd class="kv-value">{{ $case?->customer_name ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-phone"></i> Mobile</dt>
-                            <dd class="kv-value {{ $case?->mobile ? '' : 'muted' }}">{{ $case?->mobile ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-phone ico-teal" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Mobile</dt>
+                                <dd class="kv-value {{ $case?->mobile ? '' : 'muted' }}">{{ $case?->mobile ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-envelope"></i> Email</dt>
-                            <dd class="kv-value {{ $email ? '' : 'muted' }}">{{ $email ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-envelope ico-amber" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Email</dt>
+                                <dd class="kv-value {{ $email ? '' : 'muted' }}">{{ $email ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-geo-alt"></i> Address</dt>
-                            <dd class="kv-value {{ $address ? '' : 'muted' }}">{{ $address ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-geo-alt ico-rose" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Address</dt>
+                                <dd class="kv-value {{ $address ? '' : 'muted' }}">{{ $address ?: '—' }}</dd>
+                            </div>
                         </div>
                     </dl>
                 </div>
@@ -407,36 +419,60 @@
                 <div class="sec-body">
                     <dl class="kv-grid cols-3">
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-hash ico-slate"></i> Case Reference</dt>
-                            <dd class="kv-value">{{ $case?->case_no ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-hash ico-slate" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Case Reference</dt>
+                                <dd class="kv-value">{{ $case?->case_no ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-tag ico-teal"></i> Product</dt>
-                            <dd class="kv-value">{{ $case?->product ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-tag ico-teal" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Product</dt>
+                                <dd class="kv-value">{{ $case?->product ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-currency-rupee ico-violet"></i> Loan Amount</dt>
-                            <dd class="kv-value amt">{{ $case?->loan_amount ? $inr($case->loan_amount) : '—' }}</dd>
+                            <i class="kv-ico bi bi-currency-rupee ico-violet" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Loan Amount</dt>
+                                <dd class="kv-value amt">{{ $case?->loan_amount ? $inr($case->loan_amount) : '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-building ico-blue"></i> Branch</dt>
-                            <dd class="kv-value">{{ $case?->orgUnit?->name ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-building ico-blue" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Branch</dt>
+                                <dd class="kv-value">{{ $case?->orgUnit?->name ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-bank ico-sky"></i> Bank / Lender</dt>
-                            <dd class="kv-value">{{ $case?->lender_name ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-bank ico-sky" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Bank / Lender</dt>
+                                <dd class="kv-value">{{ $case?->lender_name ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-workspace ico-amber"></i> Sales Owner</dt>
-                            <dd class="kv-value">{{ $case?->owner?->name ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-person-workspace ico-amber" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Sales Owner</dt>
+                                <dd class="kv-value">{{ $case?->owner?->name ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-file-earmark-text ico-slate"></i> Application Ref</dt>
-                            <dd class="kv-value">{{ $case?->application_ref ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-file-earmark-text ico-slate" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Application Ref</dt>
+                                <dd class="kv-value">{{ $case?->application_ref ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-badge ico-rose"></i> Assigned PMS</dt>
-                            <dd class="kv-value">{{ $item->assignee?->name ?: 'Unassigned' }}</dd>
+                            <i class="kv-ico bi bi-person-badge ico-rose" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Assigned PMS</dt>
+                                <dd class="kv-value">{{ $item->assignee?->name ?: 'Unassigned' }}</dd>
+                            </div>
                         </div>
                     </dl>
                 </div>
@@ -456,34 +492,52 @@
                 <div class="sec-body">
                     <dl class="kv-grid cols-3">
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-calendar-event ico-amber"></i> Disbursement Date</dt>
-                            <dd class="kv-value">{{ optional($disb?->disbursed_on)->format('d M Y') ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-calendar-event ico-amber" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Disbursement Date</dt>
+                                <dd class="kv-value">{{ optional($disb?->disbursed_on)->format('d M Y') ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-currency-rupee ico-violet"></i> Disbursed Amount</dt>
-                            <dd class="kv-value amt">{{ $disb ? $inr($disb->amount) : '—' }}</dd>
+                            <i class="kv-ico bi bi-currency-rupee ico-violet" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Disbursed Amount</dt>
+                                <dd class="kv-value amt">{{ $disb ? $inr($disb->amount) : '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-upc ico-slate"></i> Bank Reference</dt>
-                            <dd class="kv-value">{{ $disb?->bank_reference ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-upc ico-slate" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Bank Reference</dt>
+                                <dd class="kv-value">{{ $disb?->bank_reference ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-flag ico-teal"></i> Disbursement Status</dt>
-                            <dd class="kv-value">
-                                @if($disb?->status)
-                                    <span class="pd-pill {{ $fmtPill($disb->status) }}">{{ $disb->status }}</span>
-                                @else
-                                    —
-                                @endif
-                            </dd>
+                            <i class="kv-ico bi bi-flag ico-teal" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Disbursement Status</dt>
+                                <dd class="kv-value">
+                                    @if($disb?->status)
+                                        <span class="pd-pill {{ $fmtPill($disb->status) }}">{{ $disb->status }}</span>
+                                    @else
+                                        —
+                                    @endif
+                                </dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-check2-circle ico-blue"></i> Verified At</dt>
-                            <dd class="kv-value">{{ optional($disb?->verified_at)->format('d M Y, h:i A') ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-check2-circle ico-blue" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Verified At</dt>
+                                <dd class="kv-value">{{ optional($disb?->verified_at)->format('d M Y, h:i A') ?: '—' }}</dd>
+                            </div>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-check ico-sky"></i> Verified By</dt>
-                            <dd class="kv-value">{{ $disb?->verifier?->name ?: '—' }}</dd>
+                            <i class="kv-ico bi bi-person-check ico-sky" aria-hidden="true"></i>
+                            <div class="kv-text">
+                                <dt class="kv-label">Verified By</dt>
+                                <dd class="kv-value">{{ $disb?->verifier?->name ?: '—' }}</dd>
+                            </div>
                         </div>
                     </dl>
                 </div>
@@ -889,60 +943,6 @@
                 </div>
             </section>
 
-            {{-- Reassign --}}
-            <section class="sec-card" id="reassign">
-                <div class="sec-head">
-                    <div class="sec-head-left">
-                        <span class="sec-ico ico-rose"><i class="bi bi-arrow-left-right"></i></span>
-                        <div>
-                            <h5>Reassign</h5>
-                            <p>Transfer ownership to another PMS user</p>
-                        </div>
-                    </div>
-                </div>
-                <div class="sec-body">
-                    <form method="POST" action="{{ route('goal.pms.reassign', $item) }}" id="pmsReassignForm" novalidate>
-                        @csrf
-                        <div class="mb-3">
-                            <label class="form-label" for="assigned_to">PMS User <span class="req">*</span></label>
-                            <select name="assigned_to" id="assigned_to" class="form-select @error('assigned_to') is-invalid @enderror" required>
-                                @forelse($pmsUsers as $u)
-                                    <option value="{{ $u->id }}" @selected((int) old('assigned_to', $item->assigned_to) === (int) $u->id)>{{ $u->name }}</option>
-                                @empty
-                                    <option value="">No PMS users available</option>
-                                @endforelse
-                            </select>
-                            @error('assigned_to')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label" for="reassignment_reason">Reason</label>
-                            <input type="text" name="reassignment_reason" id="reassignment_reason" maxlength="500"
-                                   class="form-control @error('reassignment_reason') is-invalid @enderror"
-                                   value="{{ old('reassignment_reason') }}" placeholder="Optional — why reassigning">
-                            @error('reassignment_reason')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>
-                        <button type="submit" class="pd-btn w-100" @disabled($pmsUsers->isEmpty())>
-                            <i class="bi bi-arrow-left-right me-1"></i> Reassign Case
-                        </button>
-                    </form>
-
-                    @if($item->assignmentHistory->count())
-                        <hr class="my-3">
-                        <h6 class="fw-bold mb-3" style="font-size:.85rem">Assignment History</h6>
-                        <ul class="pms-tl">
-                            @foreach($item->assignmentHistory as $h)
-                                <li class="done">
-                                    <div class="t">{{ $h->previousUser?->name ?: '—' }} → {{ $h->newUser?->name ?: '—' }}</div>
-                                    <div class="d">{{ $h->assigner?->name }} · {{ $h->assigned_at?->format('d M Y, h:i A') }}</div>
-                                    @if($h->reassignment_reason ?? $h->reason ?? null)
-                                        <div class="m">{{ $h->reassignment_reason ?? $h->reason }}</div>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
-                </div>
-            </section>
         </aside>
     </div>
 </div>

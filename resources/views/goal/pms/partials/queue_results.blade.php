@@ -232,7 +232,6 @@
                                         <ul class="dropdown-menu dropdown-menu-end">
                                             <li><a class="dropdown-item" href="{{ route('goal.pms.show', $item) }}#activity">Activity history</a></li>
                                             <li><a class="dropdown-item" href="{{ route('goal.pms.show', $item) }}#followups">Follow-ups</a></li>
-                                            <li><a class="dropdown-item" href="{{ route('goal.pms.show', $item) }}#reassign">Reassign</a></li>
                                             @if($case)
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li><a class="dropdown-item" href="{{ route('goal.cases.show', $case) }}">Open loan case</a></li>

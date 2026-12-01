@@ -12,6 +12,7 @@ use App\Models\GoalLoanCase;
 use App\Models\GoalOrgUnit;
 use App\Models\GoalRevenueEntry;
 use App\Services\FinancialYearService;
+use App\Services\Goal\GoalCommercialRates;
 use App\Services\Goal\GoalRevenueLedgerService;
 use App\Services\Goal\GoalRevenueReportService;
 use App\Services\Goal\Pd01Service;
@@ -187,7 +188,8 @@ class GoalMisController extends Controller
 
         $payload = $ledger->build($user, $request, $scopeIds);
         $canAdjust = $user?->hasCrmPermission('manage_targets_guard') ?? false;
-        $revenueRatePct = round(((float) config('goal.revenue_rate', 0.0035)) * 100, 4);
+        // Use company Settings → Commercial Rates (not legacy config default).
+        $revenueRatePct = GoalCommercialRates::payinPct();
 
         return view('goal.mis.revenue', array_merge($payload, [
             'canAdjust' => $canAdjust,

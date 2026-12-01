@@ -2,7 +2,9 @@
 @php
     $u = auth()->user();
     $can = fn (string $g) => $u->hasCrmPermission($g);
-    $isSuper = (int) ($u->crm_role_type ?? -1) === 0;
+    $roleType = (int) ($u->crm_role_type ?? -1);
+    $isSuper = $roleType === 0;
+    $isPmsRole = $roleType === 13 || strtolower((string) ($u->job_role ?? '')) === 'pms';
     $isGoalTenant = \App\Services\Goal\GoalDashboardService::userUsesGoalDashboard($u);
     /** @var string $goalNavMode 'full' = 7 SOW groups; 'modules' = Goal ops only (classic CRM shell) */
     $goalNavMode = $goalNavMode ?? ($isGoalTenant ? 'full' : 'modules');
@@ -11,11 +13,12 @@
     $canLeadMgmt = $can('vrm_calling_guard') || $can('view_leads_guard') || $can('create_lead_guard')
         || $can('channel_lead_guard') || $can('bm_allocation_guard')
         || $can('import_contacts_guard') || $can('split_contacts_guard');
-    $canLoanProc = $can('view_loan_cases_guard');
+    // PMS works from Post-Disbursement only — hide Loan Cases / Documents nav (case deep-links still allowed).
+    $canLoanProc = $can('view_loan_cases_guard') && ! $isPmsRole;
     // Case-ops sub-modules — dedicated guards, with edit_case_workspace as legacy fallback
     $canCaseOps = $can('edit_case_workspace_guard');
     $canVisitsHub = $can('customer_visits_guard') || $canCaseOps;
-    $canDocsHub = $can('case_documents_guard') || $canCaseOps || $can('bm_allocation_guard') || $can('pms_verification_guard');
+    $canDocsHub = $can('case_documents_guard') || $canCaseOps || $can('bm_allocation_guard');
     $canBankHub = $can('bank_processing_guard') || $canCaseOps;
     $canSanctionHub = $can('sanction_disbursement_guard') || $canCaseOps || $can('record_disbursement_guard');
     $canPostDisb = $can('pms_verification_guard') || $can('accounts_queue_guard') || $can('payout_processing_guard');
