@@ -269,7 +269,7 @@
     </div>
 
     <aside class="pms-side">
-        <div class="pms-panel">
+        <div class="pms-panel pms-panel-snap">
             <div class="pms-panel-h">
                 <h3 class="pms-panel-title"><span class="pms-hico"><i class="bi bi-file-earmark-text"></i></span> Selected Case Snapshot</h3>
             </div>
@@ -323,6 +323,7 @@
             </div>
         </div>
 
+        <div class="pms-side-stack">
         <div class="pms-panel">
             <div class="pms-panel-h">
                 <h3 class="pms-panel-title"><span class="pms-hico"><i class="bi bi-list-check"></i></span> Portfolio Follow-ups</h3>
@@ -429,5 +430,6 @@
                 </ul>
             </div>
         </div>
+        </div>{{-- /.pms-side-stack --}}
     </aside>
 </div>

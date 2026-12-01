@@ -1368,6 +1368,20 @@ class GoalCaseWorkspaceController extends Controller
             ], 'recommendation');
         }
 
+        // Allow submit to carry the currently selected bank (UI may not have been "Saved" yet).
+        $postedBankId = trim((string) $request->input('bm_reco.bank_id', $request->input('bank_id', '')));
+        $postedBankName = trim((string) $request->input('bm_reco.suggested_bank', $request->input('suggested_bank', '')));
+        $postedBankCode = trim((string) $request->input('bm_reco.bank_code', $request->input('bank_code', '')));
+        if ($postedBankId !== '') {
+            $br['bank_id'] = $postedBankId;
+        }
+        if ($postedBankName !== '') {
+            $br['suggested_bank'] = $postedBankName;
+        }
+        if ($postedBankCode !== '') {
+            $br['bank_code'] = $postedBankCode;
+        }
+
         if (! filled($br['suggested_bank'] ?? null) && ! filled($br['bank_id'] ?? null)) {
             return $this->ajaxFail([
                 'bm_reco' => 'Select a Suggested Bank before submitting for approval.',

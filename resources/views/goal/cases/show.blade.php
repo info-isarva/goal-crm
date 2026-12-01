@@ -3112,7 +3112,7 @@
         function applyBank(data) {
             var name = (data && (data.name || data.text)) ? String(data.name || data.text) : '';
             var code = (data && data.code) ? String(data.code) : '';
-            var id = (data && data.id != null) ? String(data.id) : '';
+            var id = (data && data.id != null && data.id !== '') ? String(data.id) : '';
             if (name && name.indexOf(' (') !== -1 && !data.name) {
                 name = name.replace(/\s*\([^)]*\)\s*$/, '');
             }
@@ -3127,6 +3127,49 @@
             $name.val('');
             $nameDisplay.val('');
             $code.val('');
+        }
+
+        function syncBankFromSelect() {
+            var data = null;
+            try {
+                data = $sel.select2('data');
+                data = (data && data[0]) ? data[0] : null;
+            } catch (e) {
+                data = null;
+            }
+            if (data && (data.id != null && String(data.id) !== '')) {
+                applyBank(data);
+                return;
+            }
+            var selected = $sel.find('option:selected');
+            if (selected.length && selected.val()) {
+                applyBank({
+                    id: selected.val(),
+                    name: selected.data('name') || selected.text(),
+                    code: selected.data('code') || '',
+                    text: selected.text()
+                });
+            }
+        }
+
+        function ensureSubmitCarriesBank() {
+            syncBankFromSelect();
+            var submitForm = document.getElementById('cwBmRecoSubmitForm');
+            if (!submitForm) return;
+            [
+                ['bm_reco[bank_id]', $id.val() || ''],
+                ['bm_reco[suggested_bank]', $name.val() || ''],
+                ['bm_reco[bank_code]', $code.val() || '']
+            ].forEach(function (pair) {
+                var input = submitForm.querySelector('input[name="' + pair[0] + '"]');
+                if (!input) {
+                    input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = pair[0];
+                    submitForm.appendChild(input);
+                }
+                input.value = pair[1];
+            });
         }
 
         if ($sel.data('select2')) {
@@ -3154,16 +3197,17 @@
             applyBank(e.params && e.params.data ? e.params.data : null);
         });
         $sel.on('select2:clear', clearBank);
+        $sel.on('change', syncBankFromSelect);
 
-        var selected = $sel.find('option:selected');
-        if (selected.length && selected.val()) {
-            applyBank({
-                id: selected.val(),
-                name: selected.data('name') || selected.text(),
-                code: selected.data('code') || '',
-                text: selected.text()
-            });
+        syncBankFromSelect();
+
+        var submitForm = document.getElementById('cwBmRecoSubmitForm');
+        if (submitForm) {
+            submitForm.addEventListener('submit', ensureSubmitCarriesBank);
         }
+        document.querySelectorAll('button[form="cwBmRecoSubmitForm"]').forEach(function (btn) {
+            btn.addEventListener('click', ensureSubmitCarriesBank);
+        });
     })();
 
     (function initBtSourceRows() {
