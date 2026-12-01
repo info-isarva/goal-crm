@@ -3,6 +3,7 @@
     $section = $f['section'] ?? 'overview';
     $targetTab = $f['target_tab'] ?? 'employee';
     $isPmsAnalytics = ($dash['view_mode'] ?? '') === 'pms' || ($dash['role_key'] ?? '') === 'pms';
+    $isAccountsAnalytics = ($dash['view_mode'] ?? '') === 'accounts' || ($dash['role_key'] ?? '') === 'accounts';
     $show = function (array $for) use ($section) {
         return $section === 'overview' || in_array($section, $for, true);
     };
@@ -12,29 +13,29 @@
     ];
     $showFunnel = $isPmsAnalytics
         ? $show(['verification'])
-        : $show(['leads', 'processing']);
+        : ($isAccountsAnalytics ? true : $show(['leads', 'processing']));
     $showTrend = $isPmsAnalytics
         ? $show(['verification'])
-        : $show(['leads', 'disbursement', 'revenue']);
+        : ($isAccountsAnalytics ? true : $show(['leads', 'disbursement', 'revenue']));
     $showBranch = $isPmsAnalytics
         ? $show(['verification'])
-        : $show(['disbursement', 'performance']);
-    $showTargets = ! $isPmsAnalytics && $show(['performance']);
+        : ($isAccountsAnalytics ? true : $show(['disbursement', 'performance']));
+    $showTargets = ! $isPmsAnalytics && ! $isAccountsAnalytics && $show(['performance']);
     $showStatus = $isPmsAnalytics
         ? $show(['verification'])
-        : $show(['processing']);
+        : ($isAccountsAnalytics ? true : $show(['processing']));
     $showAlerts = $isPmsAnalytics
         ? $show(['verification'])
-        : $show(['processing', 'revenue']);
-    $showAging = $isPmsAnalytics && $show(['verification']);
-    $showSla = $isPmsAnalytics && $show(['verification']);
+        : ($isAccountsAnalytics ? true : $show(['processing', 'revenue']));
+    $showAging = ($isPmsAnalytics && $show(['verification'])) || $isAccountsAnalytics;
+    $showSla = ($isPmsAnalytics && $show(['verification'])) || $isAccountsAnalytics;
     $stages = $dash['funnel']['stages'] ?? [];
     $branchLabels = $dash['branches']['labels'] ?? [];
     $branchIds = $dash['branches']['ids'] ?? [];
     $branchClusters = $dash['branches']['cluster_ids'] ?? [];
     $branchPending = $dash['branches']['pending'] ?? ($dash['branches']['disbursement_lac'] ?? []);
     $branchVerified = $dash['branches']['verified'] ?? ($dash['branches']['revenue_lac'] ?? []);
-    $branchDisb = $isPmsAnalytics ? $branchPending : ($dash['branches']['disbursement_lac'] ?? []);
+    $branchDisb = ($isPmsAnalytics || $isAccountsAnalytics) ? $branchPending : ($dash['branches']['disbursement_lac'] ?? []);
     $branchMax = max(1, (float) (count($branchDisb) ? max($branchDisb) : 1));
     $activeBranch = (string) ($dash['branches']['active_branch'] ?? '');
     $drillBase = $dash['branches']['drill_base'] ?? route('goal.analytics');
@@ -43,14 +44,15 @@
     $queueAging = $dash['queue_aging'] ?? null;
     $slaAnalytics = $dash['sla_analytics'] ?? null;
     $isPmsTrend = ($gaTrend['mode'] ?? '') === 'pms_verification';
+    $isAccountsTrend = ($gaTrend['mode'] ?? '') === 'accounts_finance';
 @endphp
 
 @if(!empty($dash['load_error']))
     <div class="alert alert-warning">{{ $dash['load_error'] }}</div>
 @endif
 
-@if($isPmsAnalytics || $show(['leads','processing','disbursement','revenue','performance']))
-    <div class="pd-kpi-row {{ $isPmsAnalytics ? 'is-pms' : '' }}">
+@if($isPmsAnalytics || $isAccountsAnalytics || $show(['leads','processing','disbursement','revenue','performance']))
+    <div class="pd-kpi-row {{ $isPmsAnalytics ? 'is-pms' : ($isAccountsAnalytics ? 'is-accounts' : '') }}">
         @forelse(($dash['kpis'] ?? []) as $kpi)
             @php
                 $d = $kpi['delta'] ?? null;
@@ -96,11 +98,11 @@
                 <div class="panel-h-left">
                     <span class="panel-ico"><i class="bi bi-funnel-fill"></i></span>
                     <div>
-                        <h5>{{ $isPmsAnalytics ? 'Verification Funnel' : 'Loan Funnel' }}</h5>
-                        <div class="sub">{{ $isPmsAnalytics ? 'Queue entry through verification outcomes.' : 'Lead to disbursement conversion and stage-wise performance.' }}</div>
+                        <h5>{{ $isPmsAnalytics ? 'Verification Funnel' : ($isAccountsAnalytics ? 'Accounts Funnel' : 'Loan Funnel') }}</h5>
+                        <div class="sub">{{ $isPmsAnalytics ? 'Queue entry through verification outcomes.' : ($isAccountsAnalytics ? 'Accounts queue through payout completion.' : 'Lead to disbursement conversion and stage-wise performance.') }}</div>
                     </div>
                 </div>
-                <span class="conv-badge">{{ $isPmsAnalytics ? 'Verified Rate' : 'Overall Conversion' }}: {{ number_format($dash['funnel']['overall_conversion'] ?? 0, 1) }}%</span>
+                <span class="conv-badge">{{ $isPmsAnalytics ? 'Verified Rate' : ($isAccountsAnalytics ? 'Cleared Rate' : 'Overall Conversion') }}: {{ number_format($dash['funnel']['overall_conversion'] ?? 0, 1) }}%</span>
             </div>
             <div class="panel-b">
                 @if(count($stages))
@@ -135,14 +137,17 @@
                 <div class="panel-h-left">
                     <span class="panel-ico"><i class="bi bi-graph-up"></i></span>
                     <div>
-                        <h5>{{ $isPmsAnalytics ? 'Verification Trend' : 'Disbursement &amp; Revenue Trend' }}</h5>
-                        <div class="sub">{{ $isPmsAnalytics ? 'Monthly inflow vs verified completions.' : 'Monthly trend of disbursement and revenue.' }}</div>
+                        <h5>{{ $isPmsAnalytics ? 'Verification Trend' : ($isAccountsAnalytics ? 'Revenue &amp; Receipts Trend' : 'Disbursement &amp; Revenue Trend') }}</h5>
+                        <div class="sub">{{ $isPmsAnalytics ? 'Monthly inflow vs verified completions.' : ($isAccountsAnalytics ? 'Monthly revenue vs payout receipts.' : 'Monthly trend of disbursement and revenue.') }}</div>
                     </div>
                 </div>
                 <div class="chart-legend">
                     @if($isPmsAnalytics)
                         <span><i style="background:#16a34a"></i> Verified</span>
                         <span><i style="background:#2563eb"></i> Queue Inflow</span>
+                    @elseif($isAccountsAnalytics)
+                        <span><i style="background:#0d9488"></i> Receipts (₹ Lac)</span>
+                        <span><i style="background:#2563eb"></i> Revenue (₹ Lac)</span>
                     @else
                         <span><i style="background:#0d9488"></i> Disbursement (₹ Cr)</span>
                         <span><i style="background:#2563eb"></i> Revenue (₹ Lac)</span>
@@ -163,8 +168,8 @@
                 <div class="panel-h-left">
                     <span class="panel-ico"><i class="bi bi-geo-alt-fill"></i></span>
                     <div>
-                        <h5>{{ $isPmsAnalytics ? 'Branch Workload' : 'Branch Performance' }}</h5>
-                        <div class="sub">{{ $isPmsAnalytics ? 'Top branches by pending PMS items.' : 'Top branches by disbursement amount.' }}</div>
+                        <h5>{{ ($isPmsAnalytics || $isAccountsAnalytics) ? 'Branch Workload' : 'Branch Performance' }}</h5>
+                        <div class="sub">{{ $isPmsAnalytics ? 'Top branches by pending PMS items.' : ($isAccountsAnalytics ? 'Top branches by accounts backlog.' : 'Top branches by disbursement amount.') }}</div>
                     </div>
                 </div>
             </div>
@@ -189,9 +194,9 @@
                                 <span class="nm">{{ $name }}</span>
                                 <span class="branch-bar"><span class="{{ $pct <= 0 ? 'is-empty' : '' }}" style="width:{{ $pct }}%"></span></span>
                                 <span class="amt">
-                                    @if($isPmsAnalytics)
+                                    @if($isPmsAnalytics || $isAccountsAnalytics)
                                         {{ number_format($val) }} pending
-                                        <small class="d-block text-muted" style="font-size:.65rem;font-weight:600">{{ number_format($verifiedCnt) }} verified</small>
+                                        <small class="d-block text-muted" style="font-size:.65rem;font-weight:600">{{ number_format($verifiedCnt) }} {{ $isAccountsAnalytics ? 'eligible' : 'verified' }}</small>
                                     @else
                                         ₹ {{ number_format($val, 1) }}L
                                     @endif
@@ -200,7 +205,7 @@
                         @endforeach
                     </div>
                 @else
-                    <div class="empty-soft">{{ $isPmsAnalytics ? 'No branch PMS workload data.' : 'No branch disbursement data.' }}</div>
+                    <div class="empty-soft">{{ $isPmsAnalytics ? 'No branch PMS workload data.' : ($isAccountsAnalytics ? 'No branch accounts workload data.' : 'No branch disbursement data.') }}</div>
                 @endif
             </div>
         </div>
@@ -276,14 +281,14 @@
     @endif
 
     @if($showStatus)
-    <div class="col-xl-{{ $isPmsAnalytics ? '8' : '4' }} col-lg-6">
+    <div class="col-xl-{{ ($isPmsAnalytics || $isAccountsAnalytics) ? '8' : '4' }} col-lg-6">
         <div class="panel">
             <div class="panel-h">
                 <div class="panel-h-left">
                     <span class="panel-ico"><i class="bi bi-pie-chart-fill"></i></span>
                     <div>
-                        <h5>{{ $isPmsAnalytics ? 'Verification Status' : 'Case Status Distribution' }}</h5>
-                        <div class="sub">{{ $isPmsAnalytics ? 'PMS queue mix for the selected period.' : 'Current status of loan cases.' }}</div>
+                        <h5>{{ $isPmsAnalytics ? 'Verification Status' : ($isAccountsAnalytics ? 'Payout Status' : 'Case Status Distribution') }}</h5>
+                        <div class="sub">{{ $isPmsAnalytics ? 'PMS queue mix for the selected period.' : ($isAccountsAnalytics ? 'Accounts / payout queue mix.' : 'Current status of loan cases.') }}</div>
                     </div>
                 </div>
             </div>
@@ -294,7 +299,7 @@
                         <canvas id="gaStatusChart"></canvas>
                         <div class="donut-center">
                             <div class="num">{{ number_format($cs['total'] ?? 0) }}</div>
-                            <div class="txt">{{ $isPmsAnalytics ? 'Items' : 'Cases' }}</div>
+                            <div class="txt">{{ ($isPmsAnalytics || $isAccountsAnalytics) ? 'Items' : 'Cases' }}</div>
                         </div>
                     </div>
                     <div class="legend-list">
@@ -307,7 +312,7 @@
                                 <span class="val">{{ number_format($item['percent'], 1) }}% <span class="cnt">({{ number_format($item['count']) }})</span></span>
                             </a>
                         @empty
-                            <div class="empty-soft">{{ $isPmsAnalytics ? 'No verification status data.' : 'No case status data.' }}</div>
+                            <div class="empty-soft">{{ $isPmsAnalytics ? 'No verification status data.' : ($isAccountsAnalytics ? 'No payout status data.' : 'No case status data.') }}</div>
                         @endforelse
                     </div>
                 </div>
@@ -323,11 +328,11 @@
                 <div class="panel-h-left">
                     <span class="panel-ico"><i class="bi bi-bell-fill"></i></span>
                     <div>
-                        <h5>{{ $isPmsAnalytics ? 'Verification Alerts' : 'Operational Alerts' }}</h5>
-                        <div class="sub">{{ $isPmsAnalytics ? 'PMS items that need follow-up.' : 'Key actions that need immediate attention.' }}</div>
+                        <h5>{{ $isPmsAnalytics ? 'Verification Alerts' : ($isAccountsAnalytics ? 'Accounts Alerts' : 'Operational Alerts') }}</h5>
+                        <div class="sub">{{ $isPmsAnalytics ? 'PMS items that need follow-up.' : ($isAccountsAnalytics ? 'Report and payout items that need follow-up.' : 'Key actions that need immediate attention.') }}</div>
                     </div>
                 </div>
-                <a class="view-all" href="{{ $isPmsAnalytics ? route('goal.pms.index') : route('goal.allocation.index') }}">View All →</a>
+                <a class="view-all" href="{{ $isPmsAnalytics ? route('goal.pms.index') : ($isAccountsAnalytics ? route('goal.accounts.index') : route('goal.allocation.index')) }}">View All →</a>
             </div>
             <div class="panel-b">
                 <div class="alert-list">
@@ -339,7 +344,7 @@
                             <span class="prio {{ $al['tone'] ?? 'warning' }}">{{ $al['priority'] ?? '' }}</span>
                         </a>
                     @empty
-                        <div class="empty-soft">{{ $isPmsAnalytics ? 'No verification alerts.' : 'No operational alerts.' }}</div>
+                        <div class="empty-soft">{{ $isPmsAnalytics ? 'No verification alerts.' : ($isAccountsAnalytics ? 'No accounts alerts.' : 'No operational alerts.') }}</div>
                     @endforelse
                 </div>
             </div>
@@ -354,18 +359,18 @@
                 <div class="panel-h-left">
                     <span class="panel-ico"><i class="bi bi-speedometer2"></i></span>
                     <div>
-                        <h5>Verification SLA</h5>
-                        <div class="sub">Completion rate and average turnaround.</div>
+                        <h5>{{ $slaAnalytics['title'] ?? ($isAccountsAnalytics ? 'Accounts Throughput' : 'Verification SLA') }}</h5>
+                        <div class="sub">{{ $slaAnalytics['subtitle'] ?? ($isAccountsAnalytics ? 'Cleared vs backlog in queue.' : 'Completion rate and average turnaround.') }}</div>
                     </div>
                 </div>
-                <a class="view-all" href="{{ $slaAnalytics['href'] ?? route('goal.pms.index') }}">Open Queue →</a>
+                <a class="view-all" href="{{ $slaAnalytics['href'] ?? ($isAccountsAnalytics ? route('goal.accounts.index') : route('goal.pms.index')) }}">Open Queue →</a>
             </div>
             <div class="panel-b">
                 <div class="ga-sla-analytics">
                     <div class="ga-sla-analytics-top">
-                        <div class="pct">{{ (int) ($slaAnalytics['percent'] ?? 0) }}%<span>verified rate</span></div>
+                        <div class="pct">{{ (int) ($slaAnalytics['percent'] ?? 0) }}%<span>{{ $isAccountsAnalytics ? 'cleared rate' : 'verified rate' }}</span></div>
                         <div class="meta">
-                            <div><strong>{{ number_format((int) ($slaAnalytics['verified'] ?? 0)) }}</strong> verified</div>
+                            <div><strong>{{ number_format((int) ($slaAnalytics['verified'] ?? 0)) }}</strong> {{ $isAccountsAnalytics ? 'cleared' : 'verified' }}</div>
                             <div><strong>{{ number_format((int) ($slaAnalytics['pending'] ?? 0)) }}</strong> pending</div>
                         </div>
                     </div>
@@ -373,15 +378,15 @@
                     <div class="ga-sla-metrics">
                         <div class="m">
                             <strong>{{ $slaAnalytics['avg_days'] !== null ? number_format((float) $slaAnalytics['avg_days'], 1) : '—' }}</strong>
-                            <span>Avg days to verify</span>
+                            <span>{{ $isAccountsAnalytics ? 'Avg days in queue' : 'Avg days to verify' }}</span>
                         </div>
                         <div class="m">
                             <strong>{{ number_format((int) ($slaAnalytics['completed'] ?? 0)) }}</strong>
-                            <span>Completed in period</span>
+                            <span>{{ $isAccountsAnalytics ? 'Paid in period' : 'Completed in period' }}</span>
                         </div>
                         <div class="m">
                             <strong>{{ number_format((int) ($slaAnalytics['followups_due'] ?? 0)) }}</strong>
-                            <span>Follow-ups due</span>
+                            <span>{{ $isAccountsAnalytics ? 'Reports due' : 'Follow-ups due' }}</span>
                         </div>
                     </div>
                 </div>
@@ -398,10 +403,10 @@
                     <span class="panel-ico"><i class="bi bi-hourglass-split"></i></span>
                     <div>
                         <h5>Queue Aging</h5>
-                        <div class="sub">Pending items by age in queue.</div>
+                        <div class="sub">{{ $isAccountsAnalytics ? 'On-hold / report-pending items by age.' : 'Pending items by age in queue.' }}</div>
                     </div>
                 </div>
-                <a class="view-all" href="{{ $queueAging['href'] ?? route('goal.pms.index', ['tab' => 'pending']) }}">Pending →</a>
+                <a class="view-all" href="{{ $queueAging['href'] ?? ($isAccountsAnalytics ? route('goal.accounts.index', ['tab' => 'on_hold']) : route('goal.pms.index', ['tab' => 'pending'])) }}">Pending →</a>
             </div>
             <div class="panel-b">
                 @if(($queueAging['total'] ?? 0) > 0)
@@ -427,4 +432,12 @@
 </div>
 @endif
 
-<div id="gaChartData" hidden>@json(['trend' => $gaTrend, 'case_status' => $gaCaseStatus, 'is_pms' => $isPmsAnalytics || $isPmsTrend])</div>
+@php
+    $gaChartPayload = [
+        'trend' => $gaTrend,
+        'case_status' => $gaCaseStatus,
+        'is_pms' => $isPmsAnalytics || $isPmsTrend,
+        'is_accounts' => $isAccountsAnalytics || $isAccountsTrend,
+    ];
+@endphp
+<div id="gaChartData" hidden>@json($gaChartPayload)</div>

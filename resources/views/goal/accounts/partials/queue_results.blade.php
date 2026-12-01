@@ -323,7 +323,7 @@
                     <div class="acc-snap-row"><span class="acc-snap-k">Lender</span><span class="acc-snap-v">{{ $sc?->lender_name ?: '—' }}</span></div>
                     <div class="acc-snap-row"><span class="acc-snap-k">Disbursement Date</span><span class="acc-snap-v">{{ optional($sd?->disbursed_on)->format('d M Y') ?: '—' }}</span></div>
                     <div class="acc-snap-row"><span class="acc-snap-k">Disbursed Amount</span><span class="acc-snap-v">{{ $sd ? $inr($sd->amount) : '—' }}</span></div>
-                    @if($sc)
+                    @if($sc && auth()->user()?->hasCrmPermission('edit_case_workspace_guard'))
                         <div class="acc-snap-foot">
                             <p class="acc-snap-foot-label">Linked Loan Case</p>
                             <a href="{{ route('goal.cases.show', $sc) }}" class="acc-view-case"><i class="bi bi-box-arrow-up-right"></i> View Loan Case</a>

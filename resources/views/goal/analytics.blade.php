@@ -14,21 +14,23 @@
         'green' => 't-green', 'purple' => 't-purple', 'red' => 't-red',
     ];
     $isPmsAnalytics = ($dash['view_mode'] ?? '') === 'pms' || ($dash['role_key'] ?? '') === 'pms';
-    $isAccountsAnalytics = ($dash['role_key'] ?? '') === 'accounts';
+    $isAccountsAnalytics = ($dash['view_mode'] ?? '') === 'accounts' || ($dash['role_key'] ?? '') === 'accounts';
     $hideScheduleReports = $isPmsAnalytics || $isAccountsAnalytics;
     $sections = $isPmsAnalytics
         ? [
             'overview' => ['Overview', 'bi-grid-1x2-fill'],
             'verification' => ['Verification', 'bi-shield-check'],
         ]
-        : [
-            'overview' => ['Overview', 'bi-grid-1x2-fill'],
-            'leads' => ['Lead Analytics', 'bi-people-fill'],
-            'processing' => ['Processing', 'bi-layers-fill'],
-            'disbursement' => ['Disbursement', 'bi-coin'],
-            'revenue' => ['Revenue & Payout', 'bi-currency-rupee'],
-            'performance' => ['Performance', 'bi-trophy-fill'],
-        ];
+        : ($isAccountsAnalytics
+            ? []
+            : [
+                'overview' => ['Overview', 'bi-grid-1x2-fill'],
+                'leads' => ['Lead Analytics', 'bi-people-fill'],
+                'processing' => ['Processing', 'bi-layers-fill'],
+                'disbursement' => ['Disbursement', 'bi-coin'],
+                'revenue' => ['Revenue & Payout', 'bi-currency-rupee'],
+                'performance' => ['Performance', 'bi-trophy-fill'],
+            ]);
     $dateFromLabel = !empty($f['date_from']) ? \Carbon\Carbon::parse($f['date_from'])->format('d M Y') : '';
     $dateToLabel = !empty($f['date_to']) ? \Carbon\Carbon::parse($f['date_to'])->format('d M Y') : '';
     $dateRangeLabel = trim($dateFromLabel.($dateFromLabel && $dateToLabel ? ' - ' : '').$dateToLabel);
@@ -156,6 +158,7 @@
     align-items:stretch
 }
 .ga-hub .pd-kpi-row.is-pms{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ga-hub .pd-kpi-row.is-accounts{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 
 .ga-hub a.ga-kpi{text-decoration:none;color:inherit;display:block;min-width:0;height:100%;transition:transform .15s ease,box-shadow .15s ease}
 .ga-hub a.ga-kpi:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(15,23,42,.1)}
@@ -171,6 +174,23 @@
         #fff;
     box-shadow:0 4px 14px rgba(15,23,42,.05)
 }
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi{
+    min-height:86px;padding:9px 10px 8px;border-radius:12px
+}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-ico{
+    width:24px;height:24px;border-radius:7px;font-size:.78rem
+}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-main{margin-top:5px}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-value{font-size:1.05rem;letter-spacing:-.02em}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-label{
+    margin-top:2px;font-size:.68rem;line-height:1.2;-webkit-line-clamp:2
+}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-delta{
+    padding-top:5px;font-size:.62rem;gap:3px
+}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-delta i{font-size:.62rem}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-delta .vs{display:none}
+.ga-hub .pd-kpi-row.is-accounts .ga-kpi-wave{width:48%;height:58%;opacity:.9}
 .ga-hub .ga-kpi.t-blue{--kpi-bg:#e8f1ff;--kpi-border:#dbe7f8;--kpi-icon-bg:#dbeafe;--kpi-icon:#2563eb;--kpi-wave-a:#bfdbfe;--kpi-wave-b:#93c5fd;--kpi-wave-c:#60a5fa}
 .ga-hub .ga-kpi.t-teal{--kpi-bg:#e7f8f4;--kpi-border:#d5f0ea;--kpi-icon-bg:#ccfbf1;--kpi-icon:#0d9488;--kpi-wave-a:#99f6e4;--kpi-wave-b:#5eead4;--kpi-wave-c:#2dd4bf}
 .ga-hub .ga-kpi.t-amber{--kpi-bg:#fff1e6;--kpi-border:#ffe0c7;--kpi-icon-bg:#ffedd5;--kpi-icon:#ea580c;--kpi-wave-a:#fed7aa;--kpi-wave-b:#fdba74;--kpi-wave-c:#fb923c}
@@ -613,9 +633,11 @@
     .ga-hub .ga-filter-actions{grid-column:1/-1;justify-content:flex-end}
     .ga-hub .pd-kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}
     .ga-hub .pd-kpi-row.is-pms{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .ga-hub .pd-kpi-row.is-accounts{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
 }
 @media (max-width:1199.98px){
     .ga-hub .pd-kpi-row.is-pms{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .ga-hub .pd-kpi-row.is-accounts{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 }
 @media (max-width:1200px){
     .ga-hub .ga-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -643,6 +665,7 @@
     .ga-hub .donut-wrap{width:128px;height:128px}
     .ga-hub .chart-box{height:200px}
     .ga-hub .pd-kpi-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .ga-hub .pd-kpi-row.is-accounts{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     .ga-hub .ga-filter-actions{
         grid-column:1/-1;width:100%;height:auto;display:grid;grid-template-columns:1.35fr 1fr;gap:10px;
         align-items:stretch;white-space:normal
@@ -733,7 +756,9 @@
                 <h1 class="pd-title">Analytics Dashboard</h1>
                 <p class="pd-sub">{{ $isPmsAnalytics
                     ? 'Verification queue, SLA progress and PMS workload for your scope.'
-                    : 'Real-time insights on leads, processing, disbursement, revenue and team performance.' }}</p>
+                    : ($isAccountsAnalytics
+                        ? 'Accounts queue, payout eligibility, revenue and outstanding for your scope.'
+                        : 'Real-time insights on leads, processing, disbursement, revenue and team performance.') }}</p>
             </div>
         </div>
         <div class="ga-hero-actions">
@@ -790,6 +815,7 @@
         </div>
     </div>
 
+    @if(count($sections) > 1)
     <div class="sec-tabs">
         @foreach($sections as $key => [$label, $icon])
             <a class="sec-tab {{ $section === $key ? 'active' : '' }}"
@@ -798,6 +824,7 @@
             </a>
         @endforeach
     </div>
+    @endif
 
     <form method="get" action="{{ route('goal.analytics') }}" class="ga-filters" id="gaFiltersForm">
         <input type="hidden" name="section" value="{{ $section }}">
@@ -847,7 +874,7 @@
                 @endforeach
             </select>
         </div>
-        @unless($isPmsAnalytics)
+        @unless($isPmsAnalytics || $isAccountsAnalytics)
         <div>
             <label>Product</label>
             <select name="product" class="form-select">
@@ -956,11 +983,16 @@
         const trend = data.trend || {};
         const caseStatus = data.case_status || {};
         const isPmsTrend = data.is_pms || trend.mode === 'pms_verification';
+        const isAccountsTrend = data.is_accounts || trend.mode === 'accounts_finance';
         const teal = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#0d9488';
         const blue = '#2563eb';
         const green = '#16a34a';
-        const primarySeries = isPmsTrend ? (trend.verified || trend.disbursement_cr || []) : (trend.disbursement_cr || []);
-        const secondarySeries = isPmsTrend ? (trend.inflow || trend.revenue_lac || []) : (trend.revenue_lac || []);
+        const primarySeries = isPmsTrend
+            ? (trend.verified || trend.disbursement_cr || [])
+            : (isAccountsTrend ? (trend.received_lac || trend.disbursement_cr || []) : (trend.disbursement_cr || []));
+        const secondarySeries = isPmsTrend
+            ? (trend.inflow || trend.revenue_lac || [])
+            : (trend.revenue_lac || []);
         const maxPrimary = Math.max(0, ...primarySeries.map(Number));
         const maxSecondary = Math.max(0, ...secondarySeries.map(Number));
 
@@ -988,7 +1020,7 @@
                             order: 2
                         },
                         {
-                            label: isPmsTrend ? 'Verified' : 'Disbursement (₹ Cr)',
+                            label: isPmsTrend ? 'Verified' : (isAccountsTrend ? 'Receipts (₹ Lac)' : 'Disbursement (₹ Cr)'),
                             data: primarySeries,
                             borderColor: isPmsTrend ? green : teal,
                             backgroundColor: 'transparent',
@@ -1033,6 +1065,11 @@
                                             ? (' Verified: ' + Math.round(v))
                                             : (' Queue Inflow: ' + Math.round(v));
                                     }
+                                    if (isAccountsTrend) {
+                                        return ctx.dataset.yAxisID === 'y'
+                                            ? (' Receipts: ₹ ' + v.toFixed(2) + ' Lac')
+                                            : (' Revenue: ₹ ' + v.toFixed(2) + ' Lac');
+                                    }
                                     if (ctx.dataset.yAxisID === 'y') {
                                         return ' Disbursement: ₹ ' + v.toFixed(2) + ' Cr';
                                     }
@@ -1049,7 +1086,7 @@
                             suggestedMax: niceMax(maxPrimary, isPmsTrend ? 2 : 1),
                             title: {
                                 display: true,
-                                text: isPmsTrend ? 'Verified' : 'Disbursement (₹ Cr)',
+                                text: isPmsTrend ? 'Verified' : (isAccountsTrend ? 'Receipts (₹ Lac)' : 'Disbursement (₹ Cr)'),
                                 color: '#64748b',
                                 font: { size: 10, weight: '600' }
                             },

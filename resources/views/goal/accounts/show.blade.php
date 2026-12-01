@@ -281,7 +281,7 @@
         </div>
         <div class="pd-hero-actions">
             <a href="{{ route('goal.accounts.index', ['selected' => $item->id]) }}" class="pd-link-btn"><i class="bi bi-arrow-left"></i> Back to Queue</a>
-            @if($case)
+            @if($case && auth()->user()?->hasCrmPermission('edit_case_workspace_guard'))
                 <a href="{{ route('goal.cases.show', $case) }}" class="pd-link-btn primary"><i class="bi bi-folder2-open"></i> Loan Case</a>
             @endif
         </div>

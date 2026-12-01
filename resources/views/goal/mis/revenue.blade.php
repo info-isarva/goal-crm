@@ -23,6 +23,15 @@
     $tabQs = fn ($tab) => array_merge($qs, ['tab' => $tab, 'entry_type' => $tab === 'all' ? '' : $tab, 'card' => '', 'page' => null]);
     $activeTab = $f['tab'] ?? 'all';
     $activeCard = $f['card'] ?? '';
+    $revUser = auth()->user();
+    $revRoleKey = $revUser
+        ? app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($revUser)
+        : '';
+    // PMS/Accounts: case deep-links only with explicit edit_case_workspace permission.
+    $revAllowCaseLinks = $revUser && (
+        ! in_array($revRoleKey, ['pms', 'accounts'], true)
+        || $revUser->hasCrmPermission('edit_case_workspace_guard')
+    );
 @endphp
 
 @push('styles')
@@ -690,7 +699,11 @@
                             </td>
                             <td data-label="Disb">{{ $disbRef }}</td>
                             <td data-label="Case">
-                                <a class="pd-case" href="{{ route('goal.cases.show', $e->goal_loan_case_id) }}">{{ $e->loanCase?->case_no ?: '—' }}</a>
+                                @if($revAllowCaseLinks && $e->goal_loan_case_id)
+                                    <a class="pd-case" href="{{ route('goal.cases.show', $e->goal_loan_case_id) }}">{{ $e->loanCase?->case_no ?: '—' }}</a>
+                                @else
+                                    <span class="pd-case">{{ $e->loanCase?->case_no ?: '—' }}</span>
+                                @endif
                             </td>
                             <td data-label="Customer"><span class="pd-cust">{{ $e->loanCase?->customer_name ?: '—' }}</span></td>
                             <td data-label="Disb Date">{{ optional($e->disbursement?->disbursed_on ?? $e->disbursement?->verified_at)->format('d M Y') ?: '—' }}</td>
@@ -715,11 +728,13 @@
                                                     <i class="bi bi-eye me-2"></i> View details
                                                 </button>
                                             </li>
+                                            @if($revAllowCaseLinks && $e->goal_loan_case_id)
                                             <li>
                                                 <a class="dropdown-item" href="{{ route('goal.cases.show', $e->goal_loan_case_id) }}">
                                                     <i class="bi bi-folder2-open me-2"></i> View case
                                                 </a>
                                             </li>
+                                            @endif
                                             @if($canAdjust && ($e->entry_type === 'recognized' || $e->entry_type === '' || $e->entry_type === null))
                                                 <li><hr class="dropdown-divider"></li>
                                                 <li>
@@ -984,13 +999,8 @@
     const entryUrlTpl = @json(route('goal.revenue-ledger.entry', ['entry' => '__ID__']));
     const exportPreviewUrl = @json(route('goal.revenue-ledger.export.preview'));
     const exportDownloadUrl = @json(route('goal.revenue-ledger.export'));
-    @php
-        $revUser = auth()->user();
-        $revIsPms = (int) ($revUser->crm_role_type ?? -1) === 13
-            || strtolower((string) ($revUser->job_role ?? '')) === 'pms';
-    @endphp
-    // PMS stays on the ledger — case workspace deep-links are for loan-processing roles.
-    const allowCaseLinks = @json(! $revIsPms);
+    // PMS/Accounts stay on the ledger — case workspace deep-links need edit_case_workspace.
+    const allowCaseLinks = @json((bool) $revAllowCaseLinks);
     const fromEl = document.getElementById('revDateFrom');
     const toEl = document.getElementById('revDateTo');
     const rangeEl = document.getElementById('revDateRange');

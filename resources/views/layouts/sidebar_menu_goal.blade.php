@@ -17,8 +17,12 @@
     $canLeadMgmt = $can('vrm_calling_guard') || $can('view_leads_guard') || $can('create_lead_guard')
         || $can('channel_lead_guard') || $can('bm_allocation_guard')
         || $can('import_contacts_guard') || $can('split_contacts_guard');
-    // PMS works from Post-Disbursement only — hide Loan Cases / Documents nav (case deep-links still allowed).
-    $canLoanProc = $can('view_loan_cases_guard') && ! $isPmsRole;
+    // PMS/Accounts work from Post-Disbursement queues — hide Loan Cases hub by default
+    // (case deep-links still use view_loan_cases_guard). Accounts sees hub only if also
+    // granted edit_case_workspace (explicit loan-ops permission beyond the accounts package).
+    $canLoanProc = $can('view_loan_cases_guard')
+        && ! $isPmsRole
+        && (! $isAccountsRole || $can('edit_case_workspace_guard'));
     // Case-ops sub-modules — dedicated guards, with edit_case_workspace as legacy fallback
     $canCaseOps = $can('edit_case_workspace_guard');
     $canVisitsHub = $can('customer_visits_guard') || $canCaseOps;

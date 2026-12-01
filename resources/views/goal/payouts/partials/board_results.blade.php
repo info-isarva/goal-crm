@@ -433,7 +433,17 @@
 
         @if($selected)
             <div class="pay-side-actions">
-                @if($selected->loanCase)
+                @php
+                    $payUser = auth()->user();
+                    $payRoleKey = $payUser
+                        ? app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($payUser)
+                        : '';
+                    $payAllowCaseLink = $payUser && (
+                        ! in_array($payRoleKey, ['pms', 'accounts'], true)
+                        || $payUser->hasCrmPermission('edit_case_workspace_guard')
+                    );
+                @endphp
+                @if($selected->loanCase && $payAllowCaseLink)
                     <a href="{{ route('goal.cases.show', $selected->loanCase) }}" class="pay-view-case"><i class="bi bi-box-arrow-up-right"></i> View Case</a>
                 @endif
                 @if($canReceipt && in_array($selected->status, ['Eligible', 'Processing'], true))

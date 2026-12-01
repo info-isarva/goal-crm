@@ -256,7 +256,7 @@ class GoalRolesPermissionsSeeder extends Seeder
             13 => [ // PMS — queue-focused; no Loan Cases / Documents hub (case open via PMS deep-link still uses view_loan_cases)
                 'pms_verification_guard', 'view_loan_cases_guard', 'revenue_ledger_guard',
             ],
-            14 => [ // Accounts
+            14 => [ // Accounts — queue/payout focused; Loan Cases hub hidden (view_loan_cases keeps deep-links)
                 'accounts_queue_guard', 'accounts_approve_guard', 'payout_processing_guard', 'record_receipt_guard',
                 'revenue_ledger_guard', 'view_loan_cases_guard',
             ],

@@ -7,6 +7,7 @@ use App\Models\GoalCaseTask;
 use App\Models\GoalDisbursement;
 use App\Models\GoalLoanCase;
 use App\Models\GoalLoanLead;
+use App\Models\GoalAccountsItem;
 use App\Models\GoalOrgUnit;
 use App\Models\GoalPayout;
 use App\Models\GoalPmsItem;
@@ -50,37 +51,50 @@ class GoalAnalyticsMisService
         ], fn ($v) => $v !== null && $v !== '');
 
         $isPms = $roleKey === 'pms';
+        $isAccounts = $roleKey === 'accounts';
         $pmsMetrics = $isPms ? $this->pmsMetrics($scopeIds, $range, $prev) : null;
+        $accountsMetrics = $isAccounts ? $this->accountsMetrics($scopeIds, $range, $prev) : null;
 
-        $kpis = $isPms
-            ? $this->buildPmsKpis($pmsMetrics, $filterQs)
-            : $this->buildKpis($leadsQ, $casesQ, $scopeIds, $range, $prev, $filterQs);
-        $funnel = $isPms
-            ? $this->buildPmsFunnel($scopeIds, $range, $filterQs, $pmsMetrics)
-            : $this->buildFunnel($leadsQ, $casesQ, $range, $filterQs);
-        $trend = $isPms
-            ? $this->buildPmsVerificationTrend($scopeIds, $range)
-            : $this->buildDisbRevenueTrend($scopeIds, $range, $roleKey, $user);
-        $targets = $isPms
-            ? ['employee' => [], 'branch' => [], 'cluster' => [], 'region' => []]
-            : $this->buildTargetTabs($scopeIds, $range, $roleKey, $user);
-        $branches = $isPms
-            ? $this->buildPmsBranchWorkload($scopeIds, $range, $filters)
-            : $this->buildBranchComparison($scopeIds, $range, $filters);
-        $caseStatus = $isPms
-            ? $this->buildPmsStatusDistribution($pmsMetrics)
-            : $this->buildCaseStatusDistribution($casesQ);
-        $alerts = $isPms
-            ? $this->buildPmsAlerts($pmsMetrics)
-            : $this->buildAlerts($leadsQ, $casesQ, $scopeIds);
-        $queueAging = $isPms ? $this->buildPmsQueueAging($scopeIds) : null;
-        $slaAnalytics = $isPms ? $this->buildPmsSlaAnalytics($pmsMetrics, $scopeIds, $range) : null;
+        if ($isPms) {
+            $kpis = $this->buildPmsKpis($pmsMetrics, $filterQs);
+            $funnel = $this->buildPmsFunnel($scopeIds, $range, $filterQs, $pmsMetrics);
+            $trend = $this->buildPmsVerificationTrend($scopeIds, $range);
+            $targets = ['employee' => [], 'branch' => [], 'cluster' => [], 'region' => []];
+            $branches = $this->buildPmsBranchWorkload($scopeIds, $range, $filters);
+            $caseStatus = $this->buildPmsStatusDistribution($pmsMetrics);
+            $alerts = $this->buildPmsAlerts($pmsMetrics);
+            $queueAging = $this->buildPmsQueueAging($scopeIds);
+            $slaAnalytics = $this->buildPmsSlaAnalytics($pmsMetrics, $scopeIds, $range);
+            $allowedSections = ['overview', 'verification'];
+            $viewMode = 'pms';
+        } elseif ($isAccounts) {
+            $kpis = $this->buildAccountsKpis($accountsMetrics, $filterQs);
+            $funnel = $this->buildAccountsFunnel($scopeIds, $range, $filterQs, $accountsMetrics);
+            $trend = $this->buildAccountsFinanceTrend($scopeIds, $range);
+            $targets = ['employee' => [], 'branch' => [], 'cluster' => [], 'region' => []];
+            $branches = $this->buildAccountsBranchWorkload($scopeIds, $range, $filters);
+            $caseStatus = $this->buildAccountsStatusDistribution($accountsMetrics);
+            $alerts = $this->buildAccountsAlerts($accountsMetrics);
+            $queueAging = $this->buildAccountsQueueAging($scopeIds);
+            $slaAnalytics = $this->buildAccountsSlaAnalytics($accountsMetrics, $scopeIds, $range);
+            $allowedSections = ['overview'];
+            $viewMode = 'accounts';
+        } else {
+            $kpis = $this->buildKpis($leadsQ, $casesQ, $scopeIds, $range, $prev, $filterQs);
+            $funnel = $this->buildFunnel($leadsQ, $casesQ, $range, $filterQs);
+            $trend = $this->buildDisbRevenueTrend($scopeIds, $range, $roleKey, $user);
+            $targets = $this->buildTargetTabs($scopeIds, $range, $roleKey, $user);
+            $branches = $this->buildBranchComparison($scopeIds, $range, $filters);
+            $caseStatus = $this->buildCaseStatusDistribution($casesQ);
+            $alerts = $this->buildAlerts($leadsQ, $casesQ, $scopeIds);
+            $queueAging = null;
+            $slaAnalytics = null;
+            $allowedSections = ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance'];
+            $viewMode = 'default';
+        }
         $misRegister = $this->misRegister($range, $filters);
         $filterOptions = $this->filterOptions($user, $scopeIds);
 
-        $allowedSections = $isPms
-            ? ['overview', 'verification']
-            : ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance'];
         $section = $filters['section'] ?? 'overview';
         if (! in_array($section, $allowedSections, true)) {
             $section = 'overview';
@@ -90,7 +104,7 @@ class GoalAnalyticsMisService
             'role_key' => $roleKey,
             'role_label' => GoalDashboardService::ROLE_LABELS[$roleKey] ?? 'User',
             'scope_label' => $this->scopeLabel($user, $scopeIds, $roleKey),
-            'view_mode' => $isPms ? 'pms' : 'default',
+            'view_mode' => $viewMode,
             'allowed_sections' => $allowedSections,
             'filters' => array_merge([
                 'section' => $section,
@@ -939,6 +953,347 @@ class GoalAnalyticsMisService
             'followups_due' => $followupsDue,
             'completed' => count($turnaroundDays),
             'href' => route('goal.pms.index'),
+        ];
+    }
+
+    protected function accountsBaseQuery(array $scopeIds)
+    {
+        return GoalAccountsItem::query()
+            ->when($scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
+                $q->whereHas('loanCase', fn ($c) => $c->whereIn('goal_org_unit_id', $scopeIds));
+            });
+    }
+
+    protected function payoutsBaseQuery(array $scopeIds)
+    {
+        return GoalPayout::query()
+            ->when($scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
+                $q->whereHas('loanCase', fn ($c) => $c->whereIn('goal_org_unit_id', $scopeIds));
+            });
+    }
+
+    protected function accountsMetrics(array $scopeIds, array $range, array $prev): array
+    {
+        $base = $this->accountsBaseQuery($scopeIds);
+        $onHold = (clone $base)->whereHas('payout', fn ($p) => $p->where('status', 'On Hold'))->count();
+        $reportPending = (clone $base)->where(function ($q) {
+            $q->whereNull('report_number')->orWhere('report_number', '');
+        })->count();
+        $eligible = (clone $base)->whereHas('payout', fn ($p) => $p->where('status', 'Eligible'))->count();
+        $processing = (clone $base)->whereHas('payout', fn ($p) => $p->where('status', 'Processing'))->count();
+        $paid = (clone $base)->whereHas('payout', fn ($p) => $p->where('status', 'Paid'))->count();
+        $exception = (clone $base)->whereHas('payout', fn ($p) => $p->where('status', 'Exception'))->count();
+
+        $prevOnHold = (clone $base)
+            ->whereHas('payout', fn ($p) => $p->where('status', 'On Hold'))
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+        $prevReportPending = (clone $base)
+            ->where(function ($q) {
+                $q->whereNull('report_number')->orWhere('report_number', '');
+            })
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+        $prevEligible = (clone $base)
+            ->whereHas('payout', fn ($p) => $p->where('status', 'Eligible'))
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+
+        $revQ = GoalRevenueEntry::query()
+            ->when($scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
+                $q->whereHas('loanCase', fn ($c) => $c->whereIn('goal_org_unit_id', $scopeIds));
+            });
+        $revenue = (float) (clone $revQ)->whereBetween('created_at', [$range['start'], $range['end']])->sum('amount');
+        $prevRevenue = (float) (clone $revQ)->whereBetween('created_at', [$prev['start'], $prev['end']])->sum('amount');
+
+        $payoutQ = $this->payoutsBaseQuery($scopeIds);
+        $outstanding = (float) (clone $payoutQ)->get()->sum(function ($p) {
+            return max(0, (float) $p->expected_amount - (float) $p->received_amount);
+        });
+
+        return compact(
+            'onHold', 'reportPending', 'eligible', 'processing', 'paid', 'exception',
+            'prevOnHold', 'prevReportPending', 'prevEligible',
+            'revenue', 'prevRevenue', 'outstanding'
+        );
+    }
+
+    protected function buildAccountsKpis(array $m, array $filterQs = []): array
+    {
+        return [
+            $this->kpi('Payout On Hold', $m['onHold'], $m['prevOnHold'], false, 'bi-pause-circle', 'red', route('goal.accounts.index', array_merge($filterQs, ['tab' => 'on_hold']))),
+            $this->kpi('Report Number Pending', $m['reportPending'], $m['prevReportPending'], false, 'bi-file-earmark-text', 'amber', route('goal.accounts.index', array_merge($filterQs, ['tab' => 'report_pending']))),
+            $this->kpi('Payout Eligible', $m['eligible'], $m['prevEligible'], false, 'bi-check-circle', 'green', route('goal.payouts.index', array_merge($filterQs, ['tab' => 'eligible']))),
+            $this->kpi('Revenue Achieved', $m['revenue'], $m['prevRevenue'], true, 'bi-graph-up-arrow', 'purple', route('goal.revenue-ledger', $filterQs), true),
+            $this->kpi('Payout Outstanding', $m['outstanding'], $m['outstanding'], true, 'bi-wallet2', 'blue', route('goal.payouts.index'), true),
+            $this->kpi('Processing', $m['processing'], 0, false, 'bi-arrow-repeat', 'teal', route('goal.accounts.index', array_merge($filterQs, ['tab' => 'processing']))),
+        ];
+    }
+
+    protected function buildAccountsStatusDistribution(array $m): array
+    {
+        $items = [
+            ['label' => 'On Hold', 'count' => (int) $m['onHold'], 'color' => '#ef4444', 'href' => route('goal.accounts.index', ['tab' => 'on_hold'])],
+            ['label' => 'Report Pending', 'count' => (int) $m['reportPending'], 'color' => '#f59e0b', 'href' => route('goal.accounts.index', ['tab' => 'report_pending'])],
+            ['label' => 'Eligible', 'count' => (int) $m['eligible'], 'color' => '#16a34a', 'href' => route('goal.payouts.index', ['tab' => 'eligible'])],
+            ['label' => 'Processing', 'count' => (int) $m['processing'], 'color' => '#0ea5e9', 'href' => route('goal.accounts.index', ['tab' => 'processing'])],
+            ['label' => 'Paid', 'count' => (int) $m['paid'], 'color' => '#7c3aed', 'href' => route('goal.payouts.index')],
+            ['label' => 'Exception', 'count' => (int) $m['exception'], 'color' => '#94a3b8', 'href' => route('goal.accounts.index', ['tab' => 'exception'])],
+        ];
+        $total = array_sum(array_column($items, 'count'));
+        foreach ($items as &$item) {
+            $item['percent'] = $total > 0 ? round(($item['count'] / $total) * 100, 1) : 0.0;
+        }
+        unset($item);
+
+        return ['total' => $total, 'items' => $items];
+    }
+
+    protected function buildAccountsAlerts(array $m): array
+    {
+        return [
+            [
+                'label' => 'Report number pending',
+                'count' => (int) $m['reportPending'],
+                'priority' => $m['reportPending'] > 0 ? 'High' : 'Low',
+                'tone' => $m['reportPending'] > 0 ? 'danger' : 'success',
+                'icon' => 'bi-file-earmark-text',
+                'href' => route('goal.accounts.index', ['tab' => 'report_pending']),
+            ],
+            [
+                'label' => 'Payout on hold',
+                'count' => (int) $m['onHold'],
+                'priority' => $m['onHold'] > 0 ? 'High' : 'Low',
+                'tone' => $m['onHold'] > 0 ? 'danger' : 'success',
+                'icon' => 'bi-pause-circle',
+                'href' => route('goal.accounts.index', ['tab' => 'on_hold']),
+            ],
+            [
+                'label' => 'Eligible awaiting processing',
+                'count' => (int) $m['eligible'],
+                'priority' => $m['eligible'] > 0 ? 'Medium' : 'Low',
+                'tone' => $m['eligible'] > 0 ? 'warning' : 'success',
+                'icon' => 'bi-check-circle',
+                'href' => route('goal.payouts.index', ['tab' => 'eligible']),
+            ],
+            [
+                'label' => 'In processing / outstanding',
+                'count' => (int) $m['processing'],
+                'priority' => $m['processing'] > 0 ? 'Medium' : 'Low',
+                'tone' => $m['processing'] > 0 ? 'warning' : 'success',
+                'icon' => 'bi-arrow-repeat',
+                'href' => route('goal.accounts.index', ['tab' => 'processing']),
+            ],
+        ];
+    }
+
+    protected function buildAccountsFunnel(array $scopeIds, array $range, array $filterQs, array $m): array
+    {
+        $base = $this->accountsBaseQuery($scopeIds);
+        $entered = (clone $base)->whereBetween('created_at', [$range['start'], $range['end']])->count();
+        $reportDone = (clone $base)
+            ->whereNotNull('report_number')
+            ->where('report_number', '!=', '')
+            ->count();
+        $eligible = (int) $m['eligible'];
+        $processing = (int) $m['processing'];
+        $paid = (int) $m['paid'];
+
+        $colors = ['#2563eb', '#38bdf8', '#16a34a', '#0ea5e9', '#7c3aed'];
+        $hrefs = [
+            'entered' => route('goal.accounts.index', array_merge($filterQs, ['tab' => 'all'])),
+            'report' => route('goal.accounts.index', array_merge($filterQs, ['tab' => 'report_pending'])),
+            'eligible' => route('goal.payouts.index', array_merge($filterQs, ['tab' => 'eligible'])),
+            'processing' => route('goal.accounts.index', array_merge($filterQs, ['tab' => 'processing'])),
+            'paid' => route('goal.payouts.index', $filterQs),
+        ];
+        $stages = [
+            ['key' => 'entered', 'label' => 'Accounts Queue', 'count' => max($entered, (int) $m['onHold'] + (int) $m['reportPending'] + $eligible + $processing + $paid)],
+            ['key' => 'report', 'label' => 'Report Captured', 'count' => $reportDone],
+            ['key' => 'eligible', 'label' => 'Payout Eligible', 'count' => $eligible],
+            ['key' => 'processing', 'label' => 'Processing', 'count' => $processing],
+            ['key' => 'paid', 'label' => 'Paid', 'count' => $paid],
+        ];
+
+        $max = max(1, ...array_column($stages, 'count'));
+        for ($i = 0; $i < count($stages); $i++) {
+            $prevCount = $i === 0 ? max(1, $stages[0]['count']) : max(1, $stages[$i - 1]['count']);
+            $stages[$i]['from_prev_pct'] = $i === 0
+                ? 100.0
+                : round(($stages[$i]['count'] / $prevCount) * 100, 1);
+            $stages[$i]['width_pct'] = max(18, round(($stages[$i]['count'] / $max) * 100, 1));
+            $stages[$i]['color'] = $colors[$i] ?? '#64748b';
+            $stages[$i]['href'] = $hrefs[$stages[$i]['key']] ?? '#';
+        }
+
+        $queue = max(1, $stages[0]['count']);
+        $overall = round(($paid / $queue) * 100, 1);
+
+        return [
+            'stages' => $stages,
+            'overall_conversion' => $overall,
+            'mode' => 'accounts',
+        ];
+    }
+
+    protected function buildAccountsFinanceTrend(array $scopeIds, array $range): array
+    {
+        $labels = [];
+        $tooltipLabels = [];
+        $revenue = [];
+        $received = [];
+        $endMonth = $range['end']->copy()->startOfMonth();
+        $cursor = $endMonth->copy()->subMonthsNoOverflow(5);
+
+        while ($cursor->lte($endMonth)) {
+            $mStart = $cursor->copy()->startOfMonth();
+            $mEnd = $cursor->copy()->endOfMonth();
+            $labels[] = $cursor->format('M');
+            $tooltipLabels[] = $cursor->format('M Y');
+
+            $revQ = GoalRevenueEntry::query()
+                ->whereBetween('created_at', [$mStart, $mEnd])
+                ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereHas('loanCase', fn ($c) => $c->whereIn('goal_org_unit_id', $scopeIds)));
+            $revenue[] = round(((float) $revQ->sum('amount')) / 100000, 2); // Lac
+
+            $payQ = $this->payoutsBaseQuery($scopeIds)
+                ->whereBetween('updated_at', [$mStart, $mEnd]);
+            $received[] = round(((float) $payQ->sum('received_amount')) / 100000, 2); // Lac
+
+            $cursor->addMonthNoOverflow();
+        }
+
+        return [
+            'mode' => 'accounts_finance',
+            'labels' => $labels,
+            'tooltip_labels' => $tooltipLabels,
+            'revenue_lac' => $revenue,
+            'received_lac' => $received,
+            'disbursement_cr' => $received,
+        ];
+    }
+
+    protected function buildAccountsBranchWorkload(array $scopeIds, array $range, array $filters): array
+    {
+        $rows = GoalAccountsItem::query()
+            ->selectRaw('goal_loan_cases.goal_org_unit_id as branch_id')
+            ->selectRaw("SUM(CASE WHEN goal_payouts.status = 'On Hold' OR goal_accounts_items.report_number IS NULL OR goal_accounts_items.report_number = '' THEN 1 ELSE 0 END) as pending_cnt")
+            ->selectRaw("SUM(CASE WHEN goal_payouts.status = 'Eligible' THEN 1 ELSE 0 END) as eligible_cnt")
+            ->join('goal_loan_cases', 'goal_loan_cases.id', '=', 'goal_accounts_items.goal_loan_case_id')
+            ->leftJoin('goal_payouts', 'goal_payouts.goal_disbursement_id', '=', 'goal_accounts_items.goal_disbursement_id')
+            ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_loan_cases.goal_org_unit_id', $scopeIds))
+            ->groupBy('goal_loan_cases.goal_org_unit_id')
+            ->orderByDesc('pending_cnt')
+            ->limit(8)
+            ->get();
+
+        $branchIds = $rows->pluck('branch_id')->filter()->map(fn ($id) => (int) $id)->all();
+        $units = GoalOrgUnit::query()
+            ->whereIn('id', $branchIds ?: [-1])
+            ->get(['id', 'name', 'parent_id'])
+            ->keyBy('id');
+
+        $labels = [];
+        $ids = [];
+        $clusterIds = [];
+        $pending = [];
+        $eligible = [];
+        foreach ($rows as $row) {
+            $id = (int) $row->branch_id;
+            $unit = $units->get($id);
+            if (! $unit) {
+                continue;
+            }
+            $labels[] = $unit->name;
+            $ids[] = $id;
+            $clusterIds[] = $unit->parent_id ? (int) $unit->parent_id : null;
+            $pending[] = (int) $row->pending_cnt;
+            $eligible[] = (int) $row->eligible_cnt;
+        }
+
+        $drillQs = array_filter([
+            'section' => 'overview',
+            'date_from' => $range['start']->format('Y-m-d'),
+            'date_to' => $range['end']->format('Y-m-d'),
+            'region' => $filters['region'] ?? null,
+            'cluster' => $filters['cluster'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return [
+            'mode' => 'accounts',
+            'labels' => $labels,
+            'ids' => $ids,
+            'cluster_ids' => $clusterIds,
+            'pending' => $pending,
+            'verified' => $eligible,
+            'disbursement_lac' => $pending,
+            'revenue_lac' => $eligible,
+            'drill_base' => route('goal.analytics', $drillQs),
+            'active_branch' => (string) ($filters['branch'] ?? ''),
+            'metric_suffix' => 'pending',
+        ];
+    }
+
+    protected function buildAccountsQueueAging(array $scopeIds): array
+    {
+        $pending = $this->accountsBaseQuery($scopeIds)
+            ->where(function ($q) {
+                $q->whereHas('payout', fn ($p) => $p->where('status', 'On Hold'))
+                    ->orWhereNull('report_number')
+                    ->orWhere('report_number', '');
+            })
+            ->get(['id', 'created_at', 'updated_at']);
+
+        $buckets = [
+            ['key' => '0_2', 'label' => '0–2 days', 'count' => 0, 'color' => '#16a34a'],
+            ['key' => '3_7', 'label' => '3–7 days', 'count' => 0, 'color' => '#0ea5e9'],
+            ['key' => '8_14', 'label' => '8–14 days', 'count' => 0, 'color' => '#f59e0b'],
+            ['key' => '15_plus', 'label' => '15+ days', 'count' => 0, 'color' => '#ef4444'],
+        ];
+
+        foreach ($pending as $item) {
+            $anchor = $item->created_at ?? $item->updated_at ?? now();
+            $days = (int) $anchor->diffInDays(now());
+            if ($days <= 2) {
+                $buckets[0]['count']++;
+            } elseif ($days <= 7) {
+                $buckets[1]['count']++;
+            } elseif ($days <= 14) {
+                $buckets[2]['count']++;
+            } else {
+                $buckets[3]['count']++;
+            }
+        }
+
+        $total = array_sum(array_column($buckets, 'count'));
+        foreach ($buckets as &$b) {
+            $b['percent'] = $total > 0 ? round(($b['count'] / $total) * 100, 1) : 0.0;
+        }
+        unset($b);
+
+        return [
+            'total' => $total,
+            'buckets' => $buckets,
+            'href' => route('goal.accounts.index', ['tab' => 'on_hold']),
+        ];
+    }
+
+    protected function buildAccountsSlaAnalytics(array $m, array $scopeIds, array $range): array
+    {
+        $queue = max(1, (int) $m['onHold'] + (int) $m['reportPending'] + (int) $m['eligible'] + (int) $m['processing'] + (int) $m['paid']);
+        $cleared = (int) $m['paid'] + (int) $m['eligible'];
+        $pct = (int) round(($cleared / $queue) * 100);
+
+        return [
+            'percent' => $pct,
+            'verified' => $cleared,
+            'pending' => (int) $m['onHold'] + (int) $m['reportPending'],
+            'avg_days' => null,
+            'followups_due' => (int) $m['reportPending'],
+            'completed' => (int) $m['paid'],
+            'href' => route('goal.accounts.index'),
+            'title' => 'Accounts Throughput',
+            'subtitle' => $range['start']->format('d M Y').' – '.$range['end']->format('d M Y'),
         ];
     }
 
