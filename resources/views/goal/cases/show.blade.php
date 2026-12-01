@@ -2105,6 +2105,7 @@
             $canEditReco = $canEditReco ?? $canEdit;
             $canSubmitReco = $canSubmitReco ?? false;
             $canApproveReco = $canApproveReco ?? false;
+            $submitRecoTarget = $submitRecoTarget ?? 'bm';
             $recoStatus = $recoStatus ?? 'Draft';
             $recoReviewStage = $recoReviewStage ?? null;
             $roPage = $ro;
@@ -2141,10 +2142,13 @@
                     @elseif($recoStatus === 'Approved')
                         Status: <strong>Approved</strong> — bank details are available under Banking.
                     @elseif($recoStatus === 'Rejected')
-                        Status: <strong>Rejected</strong> — revise, save, then resubmit for BM review.
+                        Status: <strong>Rejected</strong> — revise, save, then resubmit
+                        {{ ($submitRecoTarget ?? 'bm') === 'cluster' ? 'for Cluster review.' : 'for BM review.' }}
                         @if(!empty($brSticky['rejection_reason']))
                             <span class="cw-reco-sticky-reason">Reason: {{ $brSticky['rejection_reason'] }}</span>
                         @endif
+                    @elseif($canSubmitReco && ($submitRecoTarget ?? 'bm') === 'cluster')
+                        Status: <strong>Draft</strong> — save first if you changed fields, then submit for Cluster review (BM step skipped).
                     @elseif($canSubmitReco)
                         Status: <strong>Draft</strong> — save first if you changed fields, then submit for BM review.
                     @else
@@ -2174,7 +2178,11 @@
                         @endif
                         @if($canSubmitReco)
                             <button type="submit" form="cwBmRecoSubmitForm" class="btn-reco-submit">
-                                <i class="bi bi-send-check"></i> Submit for BM Review
+                                @if(($submitRecoTarget ?? 'bm') === 'cluster')
+                                    <i class="bi bi-send-check"></i> Submit for Cluster Review
+                                @else
+                                    <i class="bi bi-send-check"></i> Submit for BM Review
+                                @endif
                             </button>
                         @endif
                     @endif

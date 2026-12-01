@@ -432,6 +432,33 @@
         return $money($n);
     };
     $targetSnap = $dash['target']['snap'] ?? [];
+    $dashUser = auth()->user();
+    $canDash = fn (string $g) => $dashUser && $dashUser->hasCrmPermission($g);
+    $dashRoleType = (int) ($dashUser->crm_role_type ?? -1);
+    $dashIsPms = $dashRoleType === 13 || strtolower((string) ($dashUser->job_role ?? '')) === 'pms';
+    // Same visibility rules as the sidebar — never show modules the role cannot open.
+    $pipeChips = array_values(array_filter([
+        ($canDash('view_leads_guard') || $canDash('create_lead_guard') || $canDash('channel_lead_guard') || $canDash('vrm_calling_guard'))
+            ? ['href' => route('goal.leads.index'), 'icon' => 'bi-people', 'label' => 'Leads'] : null,
+        $canDash('bm_allocation_guard')
+            ? ['href' => route('goal.allocation.index'), 'icon' => 'bi-diagram-3', 'label' => 'Allocation'] : null,
+        ($canDash('view_loan_cases_guard') && ! $dashIsPms)
+            ? ['href' => route('goal.cases.index'), 'icon' => 'bi-briefcase', 'label' => 'Cases'] : null,
+        ($canDash('case_documents_guard') && ! $dashIsPms)
+            ? ['href' => route('goal.documents.index'), 'icon' => 'bi-file-earmark', 'label' => 'Docs'] : null,
+        $canDash('bank_processing_guard')
+            ? ['href' => route('goal.bank-processing.index'), 'icon' => 'bi-bank', 'label' => 'Bank'] : null,
+        ($canDash('sanction_disbursement_guard') || $canDash('record_disbursement_guard'))
+            ? ['href' => route('goal.sanction-disbursement.index'), 'icon' => 'bi-award', 'label' => 'Sanction'] : null,
+        $canDash('pms_verification_guard')
+            ? ['href' => route('goal.pms.index'), 'icon' => 'bi-shield-check', 'label' => 'PMS'] : null,
+        $canDash('accounts_queue_guard')
+            ? ['href' => route('goal.accounts.index'), 'icon' => 'bi-journal-check', 'label' => 'Accounts'] : null,
+        $canDash('payout_processing_guard')
+            ? ['href' => route('goal.payouts.index'), 'icon' => 'bi-cash-stack', 'label' => 'Payouts'] : null,
+        $canDash('revenue_ledger_guard')
+            ? ['href' => route('goal.revenue-ledger'), 'icon' => 'bi-currency-rupee', 'label' => 'Revenue'] : null,
+    ]));
     $faIcon = function ($bi) {
         $map = [
             'bi-people-fill' => 'fas fa-users',
@@ -477,15 +504,13 @@ SVG;
                     <h2>{{ $greet }}, {{ $dash['role_label'] }}!</h2>
                     <p class="sub"><strong>{{ $dash['scope_label'] }}</strong> · {{ $dash['summary'] }}</p>
                     <span class="role-badge"><i class="bi bi-eye"></i> {{ $dash['badge'] }}</span>
+                    @if($pipeChips !== [])
                     <div class="pipe-strip" aria-label="Pipeline shortcuts">
-                        <a class="pipe-chip" href="{{ route('goal.leads.index') }}"><i class="bi bi-people"></i> Leads</a>
-                        <a class="pipe-chip" href="{{ route('goal.allocation.index') }}"><i class="bi bi-diagram-3"></i> Allocation</a>
-                        <a class="pipe-chip" href="{{ route('goal.cases.index') }}"><i class="bi bi-briefcase"></i> Cases</a>
-                        <a class="pipe-chip" href="{{ route('goal.documents.index') }}"><i class="bi bi-file-earmark"></i> Docs</a>
-                        <a class="pipe-chip" href="{{ route('goal.bank-processing.index') }}"><i class="bi bi-bank"></i> Bank</a>
-                        <a class="pipe-chip" href="{{ route('goal.sanction-disbursement.index') }}"><i class="bi bi-award"></i> Sanction</a>
-                        <a class="pipe-chip" href="{{ route('goal.pms.index') }}"><i class="bi bi-shield-check"></i> PMS</a>
+                        @foreach($pipeChips as $chip)
+                            <a class="pipe-chip" href="{{ $chip['href'] }}"><i class="bi {{ $chip['icon'] }}"></i> {{ $chip['label'] }}</a>
+                        @endforeach
                     </div>
+                    @endif
                 </div>
             </div>
         </div>
@@ -495,9 +520,11 @@ SVG;
                     <span><i class="bi bi-calendar3"></i> <span id="gdHeroDate">{{ now()->format('l, d M Y') }}</span></span>
                     <span class="time"><i class="bi bi-clock"></i> <span id="gdHeroTime">{{ now()->format('h:i A') }}</span></span>
                 </div>
+                @if($canDash('goal_analytics_guard') || $canDash('mis_reports_guard') || $canDash('revenue_ledger_guard') || $dashRoleType === 0)
                 <a href="{{ route('goal.analytics') }}" class="analytics-cta">
                     <i class="bi bi-bar-chart-fill"></i> Open Analytics
                 </a>
+                @endif
             </div>
         </div>
     </div>

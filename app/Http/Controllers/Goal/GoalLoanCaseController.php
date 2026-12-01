@@ -148,9 +148,21 @@ class GoalLoanCaseController extends Controller
             $trendPct = 100.0;
         }
 
+        $pendingApprovalStatuses = ['Pending BM', 'Pending Cluster', 'Submitted'];
+        $applyPendingApprovalFilter = function ($query) use ($pendingApprovalStatuses) {
+            $query->where(function ($q) use ($pendingApprovalStatuses) {
+                $q->whereIn('bm_reco->approval_status', $pendingApprovalStatuses)
+                    ->orWhereIn('bm_reco->status', $pendingApprovalStatuses);
+            });
+        };
+
+        $pendingApprovalKpi = clone $kpiBase;
+        $applyPendingApprovalFilter($pendingApprovalKpi);
+
         $kpis = [
             'total' => (clone $kpiBase)->count(),
             'in_process' => (clone $kpiBase)->where('status', 'Processing')->count(),
+            'pending_approval' => $pendingApprovalKpi->count(),
             'sanctioned' => (clone $kpiBase)->where('status', 'Sanctioned')->count(),
             'disbursed' => (clone $kpiBase)->where('status', 'Disbursed')->count(),
             'rejected' => (clone $kpiBase)->where('status', 'Rejected')->count(),
@@ -163,6 +175,8 @@ class GoalLoanCaseController extends Controller
         } elseif (!$request->filled('status')) {
             if ($tab === 'in_process') {
                 $baseQuery->where('status', 'Processing');
+            } elseif ($tab === 'pending_approval') {
+                $applyPendingApprovalFilter($baseQuery);
             } elseif ($tab === 'bank_query') {
                 $baseQuery->where('status', 'Bank Query');
             } elseif ($tab === 'sanctioned') {
@@ -256,14 +270,25 @@ class GoalLoanCaseController extends Controller
 
         $canCreate = auth()->user()->hasCrmPermission('edit_case_workspace_guard');
 
+        $tabCounts = [
+            'all' => (int) ($kpis['total'] ?? 0),
+            'mine' => (clone $kpiBase)->where('owner_id', auth()->id())->count(),
+            'in_process' => (int) ($kpis['in_process'] ?? 0),
+            'pending_approval' => (int) ($kpis['pending_approval'] ?? 0),
+            'bank_query' => (clone $kpiBase)->where('status', 'Bank Query')->count(),
+            'sanctioned' => (int) ($kpis['sanctioned'] ?? 0),
+            'disbursed' => (int) ($kpis['disbursed'] ?? 0),
+            'rejected' => (int) ($kpis['rejected'] ?? 0),
+        ];
         $tabs = [
-            'all' => ['label' => 'All Cases', 'icon' => 'bi-layers'],
-            'mine' => ['label' => 'My Cases', 'icon' => 'bi-person'],
-            'in_process' => ['label' => 'Processing', 'icon' => 'bi-hourglass-split'],
-            'bank_query' => ['label' => 'Bank Query', 'icon' => 'bi-bank'],
-            'sanctioned' => ['label' => 'Sanctioned', 'icon' => 'bi-check-circle'],
-            'disbursed' => ['label' => 'Disbursed', 'icon' => 'bi-coin'],
-            'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle'],
+            'all' => ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $tabCounts['all']],
+            'mine' => ['label' => 'My Cases', 'icon' => 'bi-person', 'count' => $tabCounts['mine']],
+            'in_process' => ['label' => 'Processing', 'icon' => 'bi-hourglass-split', 'count' => $tabCounts['in_process']],
+            'pending_approval' => ['label' => 'Pending Approval', 'icon' => 'bi-clipboard-check', 'count' => $tabCounts['pending_approval']],
+            'bank_query' => ['label' => 'Bank Query', 'icon' => 'bi-bank', 'count' => $tabCounts['bank_query']],
+            'sanctioned' => ['label' => 'Sanctioned', 'icon' => 'bi-check-circle', 'count' => $tabCounts['sanctioned']],
+            'disbursed' => ['label' => 'Disbursed', 'icon' => 'bi-coin', 'count' => $tabCounts['disbursed']],
+            'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $tabCounts['rejected']],
         ];
 
         // Module hubs: focused KPIs + per-row progress (still opens case workspace tabs)
@@ -413,6 +438,11 @@ class GoalLoanCaseController extends Controller
         } elseif (! $request->filled('status')) {
             if ($tab === 'in_process') {
                 $baseQuery->where('status', 'Processing');
+            } elseif ($tab === 'pending_approval') {
+                $baseQuery->where(function ($q) {
+                    $q->whereIn('bm_reco->approval_status', ['Pending BM', 'Pending Cluster', 'Submitted'])
+                        ->orWhereIn('bm_reco->status', ['Pending BM', 'Pending Cluster', 'Submitted']);
+                });
             } elseif ($tab === 'bank_query') {
                 $baseQuery->where('status', 'Bank Query');
             } elseif ($tab === 'sanctioned') {
@@ -1132,6 +1162,8 @@ class GoalLoanCaseController extends Controller
             || $user->hasCrmPermission('bm_allocation_guard');
         // Cluster is final — RD/MD are not in this chain.
         $isClusterReviewer = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
+        // BM drafting a reco should not "submit for BM review" of themselves — send to Cluster.
+        $submitRecoTarget = ($canSubmitReco && $isBmReviewer) ? 'cluster' : 'bm';
 
         $recoReviewStage = null;
         if (in_array($recoStatus, ['Pending BM', 'Submitted'], true)) {
@@ -1249,6 +1281,7 @@ class GoalLoanCaseController extends Controller
             'canEditReco',
             'canSubmitReco',
             'canApproveReco',
+            'submitRecoTarget',
             'recoStatus',
             'recoReviewStage',
             'canAdvanceStatus',

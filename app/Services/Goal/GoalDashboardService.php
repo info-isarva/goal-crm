@@ -635,20 +635,20 @@ class GoalDashboardService
                 $d['summary'] = "{$m['pms_pending']} pending verification · keep SLA within 48 hrs.";
                 $d['kpis'] = [
                     ['label' => 'Pending verification', 'value' => (string) $m['pms_pending'], 'trend' => 'PMS queue', 'link' => route('goal.pms.index'), 'link_text' => 'PMS Queue →', 'icon' => 'bi-shield-check', 'tone' => 'magenta'],
-                    ['label' => 'Active cases', 'value' => (string) $m['active_cases'], 'trend' => 'In scope', 'link' => route('goal.cases.index'), 'link_text' => 'Cases →', 'icon' => 'bi-briefcase', 'tone' => 'blue'],
-                    ['label' => 'Disbursed (period)', 'value' => (string) $m['disbursed_cases'], 'trend' => $d['period_label'], 'link' => route('goal.cases.index'), 'link_text' => 'Cases →', 'icon' => 'bi-check2-circle', 'tone' => 'green'],
-                    ['label' => 'Accounts awaiting', 'value' => (string) $m['accounts_awaiting'], 'trend' => 'Report / hold', 'link' => route('goal.accounts.index'), 'link_text' => 'Accounts →', 'icon' => 'bi-journal-check', 'tone' => 'red'],
+                    ['label' => 'Disbursed (period)', 'value' => (string) $m['disbursed_cases'], 'trend' => $d['period_label'], 'link' => route('goal.pms.index', ['tab' => 'verified']), 'link_text' => 'Verified →', 'icon' => 'bi-check2-circle', 'tone' => 'green'],
+                    ['label' => 'In-scope cases', 'value' => (string) $m['active_cases'], 'trend' => 'Post-disbursement', 'link' => route('goal.pms.index'), 'link_text' => 'PMS Queue →', 'icon' => 'bi-layers', 'tone' => 'blue'],
+                    ['label' => 'Pipeline', 'value' => (string) $m['pipeline_cases'], 'trend' => 'In scope', 'link' => route('goal.revenue-ledger'), 'link_text' => 'Revenue →', 'icon' => 'bi-currency-rupee', 'tone' => 'red'],
                 ];
                 $d['exceptions'] = [
                     ['Pending PMS verification', (string) $m['pms_pending'], $m['pms_pending'] > 0 ? 'High' : 'Low', route('goal.pms.index')],
-                    ['Accounts still awaiting', (string) $m['accounts_awaiting'], 'Medium', route('goal.accounts.index')],
-                    ['Active pipeline cases', (string) $m['pipeline_cases'], 'Low', route('goal.cases.index')],
+                    ['Disbursed this period', (string) $m['disbursed_cases'], 'Low', route('goal.pms.index', ['tab' => 'verified'])],
+                    ['In-scope queue size', (string) $m['pipeline_cases'], 'Low', route('goal.pms.index')],
                 ];
                 $d['actions'] = [
                     [route('goal.pms.index'), 'qa-purple', 'bi-shield-check', 'PMS Queue'],
-                    [route('goal.cases.index'), 'qa-blue', 'bi-briefcase', 'Loan Cases'],
-                    [route('goal.accounts.index'), 'qa-orange', 'bi-journal-check', 'Accounts'],
-                    [route('goal.branch-mis'), 'qa-green', 'bi-bar-chart', 'MIS'],
+                    [route('goal.pms.index', ['tab' => 'verified']), 'qa-blue', 'bi-check2-circle', 'Verified'],
+                    [route('goal.revenue-ledger'), 'qa-orange', 'bi-currency-rupee', 'Revenue Ledger'],
+                    [route('goal.analytics'), 'qa-green', 'bi-bar-chart', 'Analytics'],
                 ];
                 break;
 

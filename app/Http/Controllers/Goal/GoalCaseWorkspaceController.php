@@ -1389,8 +1389,12 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         $user = auth()->user();
-        $br['approval_status'] = 'Pending BM';
-        $br['status'] = 'Pending BM';
+        $role = (int) ($user->crm_role_type ?? -1);
+        $job = strtolower(trim((string) ($user->job_role ?? '')));
+        $bmSelfSubmit = $role === 8
+            || in_array($job, ['bm', 'branch_manager'], true)
+            || $user->hasCrmPermission('bm_allocation_guard');
+
         $br['by'] = (string) ($user->name ?? '');
         $br['by_user_id'] = (int) $user->id;
         $br['submitted_at'] = now()->toDateTimeString();
@@ -1404,23 +1408,38 @@ class GoalCaseWorkspaceController extends Controller
             $br['rejected_at'],
             $br['rejected_by'],
             $br['rejected_by_id'],
-            $br['bm_reviewed_at'],
-            $br['bm_reviewed_by'],
-            $br['bm_reviewed_by_id'],
             $br['approved_at'],
             $br['approved_by'],
             $br['approved_by_id']
         );
 
+        if ($bmSelfSubmit) {
+            // BM authored the draft — skip self-review and send straight to Cluster.
+            $br['approval_status'] = 'Pending Cluster';
+            $br['status'] = 'Pending Cluster';
+            $br['bm_reviewed_at'] = now()->toDateTimeString();
+            $br['bm_reviewed_by'] = (string) ($user->name ?? '');
+            $br['bm_reviewed_by_id'] = (int) $user->id;
+            $auditMsg = 'Recommendation submitted for Cluster review (BM step skipped)';
+            $okMsg = 'Recommendation submitted for Cluster review.';
+        } else {
+            unset($br['bm_reviewed_at'], $br['bm_reviewed_by'], $br['bm_reviewed_by_id']);
+            $br['approval_status'] = 'Pending BM';
+            $br['status'] = 'Pending BM';
+            $auditMsg = 'Recommendation submitted for BM review';
+            $okMsg = 'Recommendation submitted for BM review.';
+        }
+
         $case->bm_reco = $br;
         $case->save();
 
-        GoalCaseAudit::record($case, 'bm_reco', 'Recommendation submitted for BM review', $user, [
+        GoalCaseAudit::record($case, 'bm_reco', $auditMsg, $user, [
             'by' => $br['by'],
             'suggested_bank' => $br['suggested_bank'] ?? null,
+            'status' => $br['approval_status'] ?? null,
         ]);
 
-        return $this->ajaxOk('Recommendation submitted for BM review.', 'recommendation');
+        return $this->ajaxOk($okMsg, 'recommendation');
     }
 
     /**

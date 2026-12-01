@@ -67,6 +67,7 @@
 .lc-page .stat-tile::after{content:none}
 .lc-page .stat-tile.tone-blue{--tile-ink:var(--theme-primary-hover);--tile-soft:var(--theme-200);--tile-ring:var(--theme-primary-ring);border-left:3px solid var(--theme-primary)}
 .lc-page .stat-tile.tone-orange{--tile-ink:#c2410c;--tile-soft:#fdba74;--tile-ring:rgba(234,88,12,.12);border-left:3px solid #ea580c}
+.lc-page .stat-tile.tone-amber{--tile-ink:#b45309;--tile-soft:#fcd34d;--tile-ring:rgba(217,119,6,.14);border-left:3px solid #d97706}
 .lc-page .stat-tile.tone-green{--tile-ink:#15803d;--tile-soft:#bbf7d0;--tile-ring:rgba(22,163,74,.12);border-left:3px solid #16a34a}
 .lc-page .stat-tile.tone-purple{--tile-ink:#6d28d9;--tile-soft:#c4b5fd;--tile-ring:rgba(124,58,237,.12);border-left:3px solid #7c3aed}
 .lc-page .stat-tile.tone-red{--tile-ink:#b91c1c;--tile-soft:#fecaca;--tile-ring:rgba(220,38,38,.12);border-left:3px solid #dc2626}
@@ -100,12 +101,18 @@
 .lc-page .doc-progress.ok{background:#dcfce7;color:#15803d}
 .lc-page .doc-progress.bad{background:#fee2e2;color:#b91c1c}
 
-.lc-page .lc-filter-card,
-.lc-page .table-card{
+.lc-page .lc-filter-card{
     background:#fff;border:1px solid #e8edf5;border-radius:16px;
     box-shadow:0 10px 28px rgba(148,163,184,.14);
+    padding:1rem 1.15rem;margin-bottom:1rem;
 }
-.lc-page .lc-filter-card{padding:1rem 1.15rem;margin-bottom:1.15rem}
+.lc-page .lc-folder{margin-bottom:1.15rem}
+.lc-page .table-card{
+    background:#fff;border:1px solid #e2e8f0;border-radius:0 16px 16px 16px;
+    box-shadow:0 10px 28px rgba(148,163,184,.14);
+    margin-bottom:0;overflow:hidden;position:relative;z-index:1;
+}
+.lc-page .table-card.no-folder-tabs{border-radius:16px}
 .lc-page .filter-grid{
     display:grid;
     grid-template-columns:minmax(200px,1.5fr) repeat(3,minmax(130px,1fr)) minmax(180px,1.1fr) auto;
@@ -159,10 +166,10 @@
 .lc-page .btn-create-sm:hover{filter:brightness(1.05);color:#fff}
 
 .lc-page .table-card-head{
-    display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
     gap:.65rem;padding:.85rem 1.15rem;border-bottom:1px solid #eef2f7;
 }
-.lc-page .table-head-left{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.lc-page .table-head-left{display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1}
 .lc-page .table-card-head h5{margin:0;font-size:1.08rem;font-weight:800;color:#0f172a}
 .lc-page .section-icon{
     width:42px;height:42px;border-radius:12px;flex-shrink:0;
@@ -238,6 +245,48 @@
 .lc-page .status-pill.pending-approval{background:#ffedd5;color:#c2410c}
 .lc-page .status-pill.ready,
 .lc-page .status-pill.login{background:#e0f2fe;color:#0369a1}
+.lc-page .lc-case-tabs{
+    --lc-tab-h:42px;
+    display:flex;flex-wrap:nowrap;align-items:flex-end;justify-content:flex-start;gap:5px;
+    margin:0;padding:0;border:0;background:transparent;width:100%;
+    height:var(--lc-tab-h);position:relative;z-index:2;
+}
+.lc-page .lc-case-tab{
+    position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    box-sizing:border-box;height:38px;margin:0;padding:0 1.15rem;
+    border:1px solid var(--theme-200,#a7f3d0);border-bottom:0;
+    background:var(--theme-50,#ecfdf5);color:var(--theme-primary,#059669);text-decoration:none;
+    font-size:.86rem;font-weight:700;white-space:nowrap;line-height:1;
+    border-radius:12px 12px 0 0;
+    transition:background .15s ease,color .15s ease,border-color .15s ease,height .15s ease;
+}
+.lc-page .lc-case-tab > i{
+    color:inherit;font-size:.95rem;line-height:1;width:1em;height:1em;
+    display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+    margin:0;padding:0;border:0;background:transparent;box-shadow:none;
+}
+.lc-page .lc-case-tab > i::before{line-height:1}
+.lc-page .lc-case-tab-label{display:inline-block;line-height:1}
+.lc-page .lc-case-tab:hover{
+    color:var(--theme-primary-hover,#047857);
+    background:var(--theme-100,#d1fae5);
+}
+.lc-page .lc-case-tab.active{
+    color:var(--theme-primary-hover,#047857);
+    background:#fff;
+    border-color:#e2e8f0;
+    height:var(--lc-tab-h);
+    z-index:3;
+}
+.lc-page .lc-case-tab .count{
+    min-width:1.35rem;height:1.2rem;padding:0 6px;border-radius:999px;
+    background:var(--theme-100,#d1fae5);color:var(--theme-primary-hover,#047857);
+    font-size:.72rem;font-weight:800;line-height:1;
+    display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.lc-page .lc-case-tab.active .count{
+    background:var(--theme-primary,#10b981);color:#fff;
+}
 .lc-page .updated-cell{
     display:inline-flex;align-items:center;gap:6px;color:#64748b;font-weight:600;font-size:.82rem;
 }
@@ -257,7 +306,7 @@
 .lc-page .table-footer-bar{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
     gap:12px 16px;margin:0;padding:.75rem 1.15rem;
-    border-top:1px solid #eef2f7;color:#64748b;font-size:.84rem;
+    border-top:1px solid #eef2f7;background:#fff;color:#64748b;font-size:.84rem;
 }
 .lc-page .foot-showing{font-weight:600}
 .lc-page .foot-right{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-left:auto}
@@ -292,7 +341,6 @@
     .lc-page .page-title{font-size:1.15rem}
     .lc-page .page-sub{font-size:.78rem;margin-top:2px}
     .lc-page .lc-hero-art{display:none}
-
     /* KPI grid: stable 2-col cards, no overflow */
     .lc-page .kpi-row{
         --bs-gutter-x:.5rem;--bs-gutter-y:.5rem;
@@ -346,8 +394,12 @@
     .lc-page .btn-reset,.lc-page .btn-create-sm{width:100%;justify-content:center;height:40px}
 
     /* Case list cards */
-    .lc-page .table-card{border-radius:14px;box-shadow:0 6px 16px rgba(148,163,184,.12)}
+    .lc-page .table-card{border-radius:0 14px 14px 14px;box-shadow:0 6px 16px rgba(148,163,184,.12)}
+    .lc-page .table-card.no-folder-tabs{border-radius:14px}
     .lc-page .table-card-head{padding:.75rem .85rem;gap:.5rem}
+    .lc-page .lc-case-tabs{--lc-tab-h:38px;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+    .lc-page .lc-case-tab{height:34px;padding:0 .9rem;font-size:.8rem;border-radius:10px 10px 0 0}
+    .lc-page .lc-case-tab.active{height:var(--lc-tab-h)}
     .lc-page .table-card-head h5{font-size:.98rem}
     .lc-page .section-icon{width:36px;height:36px;border-radius:10px;font-size:1rem}
     .lc-page .head-sub{font-size:.74rem;margin-top:2px}
@@ -412,10 +464,24 @@
             ?: data_get($case->bm_reco, 'status')
             ?: 'Draft');
         return match ($reco) {
-            'Submitted' => 'Pending Approval',
+            'Submitted', 'Pending BM' => 'Pending BM Review',
+            'Pending Cluster' => 'Pending Cluster Review',
             'Rejected' => 'Reco Rejected',
             'Approved' => 'Ready for Login',
             default => 'Draft',
+        };
+    };
+    $recoStageLabel = function ($case) {
+        $reco = (string) (data_get($case->bm_reco, 'approval_status')
+            ?: data_get($case->bm_reco, 'status')
+            ?: '');
+        return match ($reco) {
+            'Submitted', 'Pending BM' => 'Pending BM',
+            'Pending Cluster' => 'Pending Cluster',
+            'Approved' => 'Approved',
+            'Rejected' => 'Rejected',
+            'Draft' => 'Draft',
+            default => $reco !== '' ? $reco : '—',
         };
     };
     $statusClass = function ($status) {
@@ -427,7 +493,7 @@
             'Rejected', 'Closed', 'Reco Rejected' => 'rejected',
             'Ready for Login' => 'ready',
             'Bank Login' => 'login',
-            'Pending Approval' => 'pending-approval',
+            'Pending Approval', 'Pending BM Review', 'Pending Cluster Review' => 'pending-approval',
             'Draft' => 'draft',
             default => 'draft',
         };
@@ -472,12 +538,20 @@
     $moduleKpis = $moduleKpis ?? null;
     $caseModuleStats = $caseModuleStats ?? [];
     $isModuleHub = $workspaceTab !== null && $workspaceTab !== '';
-    $caseWorkspaceUrl = function ($case) use ($workspaceTab) {
+    $caseWorkspaceUrl = function ($case) use ($workspaceTab, $tab) {
         $url = route('goal.cases.show', $case);
-        return $workspaceTab ? $url.'?tab='.urlencode($workspaceTab) : $url;
+        if ($workspaceTab) {
+            return $url.'?tab='.urlencode($workspaceTab);
+        }
+        // Pending Approval queue opens the recommendation review tab.
+        if (($tab ?? '') === 'pending_approval') {
+            return $url.'?tab=recommendation';
+        }
+        return $url;
     };
     $tabQuery = function ($key) use ($module) {
-        $q = array_filter(array_merge(request()->except('page'), ['tab' => $key]));
+        // Drop Case Status filter when switching tabs so the tab's own filter drives the table.
+        $q = array_filter(array_merge(request()->except('page', 'status'), ['tab' => $key]));
         if ($module !== '') {
             $q['module'] = $module;
         } else {
@@ -686,6 +760,13 @@
                 </a>
             </div>
             <div class="col-6 col-md">
+                <a class="stat-tile tone-amber {{ $tab === 'pending_approval' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('pending_approval')) }}">
+                    <span class="stat-icon"><i class="bi bi-clipboard-check"></i></span>
+                    <div class="stat-meta"><p class="stat-label">Pending Approval</p><span class="stat-chip">BM / Cluster</span></div>
+                    <div class="stat-value">{{ number_format($kpis['pending_approval'] ?? 0) }}</div>
+                </a>
+            </div>
+            <div class="col-6 col-md">
                 <a class="stat-tile tone-green {{ $tab === 'sanctioned' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('sanctioned')) }}">
                     <span class="stat-icon"><i class="bi bi-check-lg"></i></span>
                     <div class="stat-meta"><p class="stat-label">Sanctioned</p><span class="stat-chip">Approved</span></div>
@@ -769,16 +850,53 @@
         </form>
     </div>
 
-    <div class="table-card">
+    <div class="lc-folder">
+    @unless($isModuleHub)
+        @php
+            $cardTabs = [
+                'all' => $tabs['all'] ?? ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $kpis['total'] ?? 0],
+                'pending_approval' => $tabs['pending_approval'] ?? ['label' => 'Pending Approval', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pending_approval'] ?? 0],
+            ];
+            $cardTabActive = match ($tab ?? 'all') {
+                'pending_approval' => 'pending_approval',
+                'all' => 'all',
+                default => null,
+            };
+        @endphp
+        <div class="lc-case-tabs" role="tablist" aria-label="Case list views">
+            @foreach($cardTabs as $key => $meta)
+                <a href="{{ route('goal.cases.index', $tabQuery($key)) }}"
+                   class="lc-case-tab {{ $cardTabActive === $key ? 'active' : '' }}"
+                   role="tab"
+                   aria-selected="{{ $cardTabActive === $key ? 'true' : 'false' }}">
+                    <i class="bi {{ $meta['icon'] ?? 'bi-circle' }}" aria-hidden="true"></i>
+                    <span class="lc-case-tab-label">{{ $meta['label'] ?? $key }}</span>
+                    <span class="count">{{ number_format((int) ($meta['count'] ?? 0)) }}</span>
+                </a>
+            @endforeach
+        </div>
+    @endunless
+
+    <div class="table-card {{ $isModuleHub ? 'no-folder-tabs' : '' }}">
         <div class="table-card-head">
             <div class="table-head-left">
                 <span class="section-icon"><i class="bi bi-table"></i></span>
                 <div>
-                    <h5>{{ $isModuleHub ? (($moduleView['title'] ?? 'Module').' Queue') : 'Case List' }}</h5>
+                    <h5>
+                        @if($isModuleHub)
+                            {{ ($moduleView['title'] ?? 'Module').' Queue' }}
+                        @elseif(($tab ?? '') === 'pending_approval')
+                            Pending Approval
+                        @else
+                            Case List
+                        @endif
+                    </h5>
                     <p class="head-sub">
                         {{ number_format($cases->total()) }} case{{ $cases->total() === 1 ? '' : 's' }} in this view
                         @if($workspaceTab)
                             — open a case to work in <strong>{{ $moduleView['title'] ?? 'workspace' }}</strong>
+                        @elseif(($tab ?? '') === 'pending_approval')
+                            — recommendations awaiting BM or Cluster review
                         @endif
                     </p>
                 </div>
@@ -812,6 +930,9 @@
                                 <th>Branch Manager</th>
                                 <th>Assigned To</th>
                                 <th>BM Reco</th>
+                                @if(($tab ?? '') === 'pending_approval')
+                                    <th>Approval Stage</th>
+                                @endif
                             @endif
                             <th>Case Status</th>
                             <th>Updated On</th>
@@ -826,7 +947,7 @@
                             $bmUser = $bmId ? ($branchManagersById[$bmId] ?? null) : null;
                             $owner = $case->owner;
                             $mStats = $caseModuleStats[$case->id] ?? [];
-                            $colspan = $isModuleHub ? 10 : 12;
+                            $colspan = $isModuleHub ? 10 : ((($tab ?? '') === 'pending_approval') ? 13 : 12);
                         @endphp
                         <tr>
                             <td data-label="Case No.">
@@ -923,6 +1044,11 @@
                                 <td data-label="BM Reco" class="reco-cell">
                                     {{ $reco !== null ? '₹ ' . number_format($reco, 0) : '—' }}
                                 </td>
+                                @if(($tab ?? '') === 'pending_approval')
+                                    <td data-label="Approval Stage">
+                                        <span class="status-pill pending-approval">{{ $recoStageLabel($case) }}</span>
+                                    </td>
+                                @endif
                             @endif
                             <td data-label="Case Status">
                                 @php $listStatus = $displayCaseStatus($case); @endphp
@@ -964,11 +1090,23 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $isModuleHub ? 10 : 12 }}" class="col-empty">
+                            <td colspan="{{ $isModuleHub ? 10 : ((($tab ?? '') === 'pending_approval') ? 13 : 12) }}" class="col-empty">
                                 <div class="empty-state">
-                                    <div class="illus"><i class="bi {{ $moduleView['icon'] ?? 'bi-briefcase' }}"></i></div>
-                                    <div>No cases found.</div>
-                                    <div class="small mt-1">Create a case from a lead, or open Create Case.</div>
+                                    <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ($moduleView['icon'] ?? 'bi-briefcase') }}"></i></div>
+                                    <div>
+                                        @if(($tab ?? '') === 'pending_approval')
+                                            No pending approval cases.
+                                        @else
+                                            No cases found.
+                                        @endif
+                                    </div>
+                                    <div class="small mt-1">
+                                        @if(($tab ?? '') === 'pending_approval')
+                                            Cases appear here after a recommendation is submitted for BM or Cluster review.
+                                        @else
+                                            Create a case from a lead, or open Create Case.
+                                        @endif
+                                    </div>
                                 </div>
                             </td>
                         </tr>
@@ -989,6 +1127,7 @@
             @endif
         </div>
     </div>
+    </div>{{-- /.lc-folder --}}
 </div>
 
 @endsection
