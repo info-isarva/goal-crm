@@ -114,12 +114,19 @@ class GoalDashboardService
             ->whereBetween('updated_at', [$rangeStart, $rangeEnd])->count();
         $pipelineCases = $activeCases;
 
-        $pmsPending = GoalPmsItem::query()
+        $pmsBase = GoalPmsItem::query()
             ->when($scopeIds !== [], function ($q) use ($scopeIds) {
                 $q->whereHas('loanCase', fn ($c) => $c->whereIn('goal_org_unit_id', $scopeIds));
-            })
-            ->whereIn('status', ['Pending', 'pending', 'PD-01', 'Awaiting Verification'])
+            });
+        $pmsPending = (clone $pmsBase)
+            ->whereIn('status', ['Pending', 'Pending Verification', 'In Progress', 'PD-01', 'Awaiting Verification'])
             ->count();
+        $pmsVerified = (clone $pmsBase)
+            ->where('status', 'Verified')
+            ->whereBetween('updated_at', [$rangeStart, $rangeEnd])
+            ->count();
+        $pmsOnHold = (clone $pmsBase)->where('status', 'On Hold')->count();
+        $pmsRejected = (clone $pmsBase)->where('status', 'Rejected')->count();
 
         $payoutsQ = GoalPayout::query()
             ->when($scopeIds !== [], function ($q) use ($scopeIds) {
@@ -166,6 +173,14 @@ class GoalDashboardService
             $targetUnit = 'calls';
         }
 
+        // PMS target is verification progress (counts), not revenue ₹
+        if ($roleKey === 'pms') {
+            $pmsQueueTotal = max(1, $pmsPending + $pmsVerified);
+            $targetEffective = (float) $pmsQueueTotal;
+            $targetActual = (float) $pmsVerified;
+            $targetUnit = 'count';
+        }
+
         $targetPct = $targetEffective > 0 ? (int) round(($targetActual / $targetEffective) * 100) : 0;
         $targetRemaining = max(0, $targetEffective - $targetActual);
 
@@ -210,6 +225,9 @@ class GoalDashboardService
                 'pending_allocation' => $pendingAllocation,
                 'active_cases' => $activeCases,
                 'pms_pending' => $pmsPending,
+                'pms_verified' => $pmsVerified,
+                'pms_on_hold' => $pmsOnHold,
+                'pms_rejected' => $pmsRejected,
                 'payout_hold' => $payoutHold,
                 'payout_eligible' => $payoutEligible,
                 'immediate_leads' => $immediateLeads,
@@ -245,7 +263,7 @@ class GoalDashboardService
         $payload['target']['snap'] = $this->buildTargetSnap($payload, $roleKey);
         $payload['attention'] = $this->buildAttentionCards($payload);
         $payload['recent_cases'] = $sections['recent_cases']
-            ? $this->buildRecentCases($this->scopedRecentCasesQuery($casesQ, $roleKey))
+            ? $this->buildRecentCases($this->scopedRecentCasesQuery($casesQ, $roleKey), $roleKey)
             : [];
         $payload['recent_leads'] = $sections['recent_leads']
             ? $this->buildRecentLeads($this->scopedRecentLeadsQuery($leadsQ, $roleKey))
@@ -278,6 +296,7 @@ class GoalDashboardService
                 'show_secondary_chart' => true,
                 'secondary_key' => 'pms',
                 'trend_mode' => 'cases_only',
+                'hide_revenue_chips' => true,
             ],
             'accounts' => [
                 'team_targets' => false,
@@ -371,9 +390,9 @@ class GoalDashboardService
                 ['tone' => 'p', 'icon' => 'bi-bullseye', 'n' => (string) $m['daily_call_target'], 'l' => 'Daily target'],
             ],
             'pms' => [
-                ['tone' => 'g', 'icon' => 'bi-check-lg', 'n' => (string) $m['disbursed_cases'], 'l' => 'Disbursed'],
-                ['tone' => 'b', 'icon' => 'bi-shield-check', 'n' => (string) $m['pms_pending'], 'l' => 'Pending'],
-                ['tone' => 'p', 'icon' => 'bi-briefcase', 'n' => (string) $m['pipeline_cases'], 'l' => 'Pipeline'],
+                ['tone' => 'b', 'icon' => 'bi-hourglass-split', 'n' => (string) $m['pms_pending'], 'l' => 'Pending'],
+                ['tone' => 'g', 'icon' => 'bi-shield-check', 'n' => (string) $m['pms_verified'], 'l' => 'Verified'],
+                ['tone' => 'p', 'icon' => 'bi-pause-circle', 'n' => (string) $m['pms_on_hold'], 'l' => 'On Hold'],
             ],
             'accounts' => [
                 ['tone' => 'g', 'icon' => 'bi-check-lg', 'n' => (string) $m['payout_eligible'], 'l' => 'Eligible'],
@@ -533,23 +552,40 @@ class GoalDashboardService
         return array_slice($cards, 0, 3);
     }
 
-    protected function buildRecentCases($casesQ): array
+    protected function buildRecentCases($casesQ, string $roleKey = ''): array
     {
+        $with = ['owner:id,name'];
+        if ($roleKey === 'pms') {
+            $with[] = 'pmsItems:id,goal_loan_case_id,status,updated_at';
+        }
+
         return (clone $casesQ)
-            ->with(['owner:id,name'])
+            ->with($with)
             ->latest('updated_at')
             ->limit(5)
             ->get(['id', 'case_no', 'customer_name', 'product', 'lender_name', 'status', 'owner_id', 'loan_amount', 'updated_at'])
-            ->map(fn ($c) => [
-                'id' => $c->id,
-                'case_no' => $c->case_no ?: ('CS-' . $c->id),
-                'customer' => $c->customer_name ?: '—',
-                'product' => $c->product ?: '—',
-                'bank' => $c->lender_name ?: '—',
-                'status' => $c->status ?: 'Unknown',
-                'owner' => $c->owner?->name,
-                'href' => route('goal.cases.show', $c),
-            ])
+            ->map(function ($c) use ($roleKey) {
+                $href = route('goal.cases.show', $c);
+                if ($roleKey === 'pms') {
+                    $item = $c->pmsItems
+                        ->sortByDesc(fn ($i) => $i->updated_at?->timestamp ?? 0)
+                        ->first();
+                    $href = $item
+                        ? route('goal.pms.show', $item)
+                        : route('goal.pms.index');
+                }
+
+                return [
+                    'id' => $c->id,
+                    'case_no' => $c->case_no ?: ('CS-' . $c->id),
+                    'customer' => $c->customer_name ?: '—',
+                    'product' => $c->product ?: '—',
+                    'bank' => $c->lender_name ?: '—',
+                    'status' => $c->status ?: 'Unknown',
+                    'owner' => $c->owner?->name,
+                    'href' => $href,
+                ];
+            })
             ->all();
     }
 
@@ -632,23 +668,23 @@ class GoalDashboardService
                 break;
 
             case 'pms':
-                $d['summary'] = "{$m['pms_pending']} pending verification · keep SLA within 48 hrs.";
+                $d['summary'] = "{$m['pms_pending']} pending verification · {$m['pms_verified']} verified this period.";
                 $d['kpis'] = [
-                    ['label' => 'Pending verification', 'value' => (string) $m['pms_pending'], 'trend' => 'PMS queue', 'link' => route('goal.pms.index'), 'link_text' => 'PMS Queue →', 'icon' => 'bi-shield-check', 'tone' => 'magenta'],
-                    ['label' => 'Disbursed (period)', 'value' => (string) $m['disbursed_cases'], 'trend' => $d['period_label'], 'link' => route('goal.pms.index', ['tab' => 'verified']), 'link_text' => 'Verified →', 'icon' => 'bi-check2-circle', 'tone' => 'green'],
-                    ['label' => 'In-scope cases', 'value' => (string) $m['active_cases'], 'trend' => 'Post-disbursement', 'link' => route('goal.pms.index'), 'link_text' => 'PMS Queue →', 'icon' => 'bi-layers', 'tone' => 'blue'],
-                    ['label' => 'Pipeline', 'value' => (string) $m['pipeline_cases'], 'trend' => 'In scope', 'link' => route('goal.revenue-ledger'), 'link_text' => 'Revenue →', 'icon' => 'bi-currency-rupee', 'tone' => 'red'],
+                    ['label' => 'Pending verification', 'value' => (string) $m['pms_pending'], 'trend' => 'Awaiting PMS review', 'link' => route('goal.pms.index', ['tab' => 'pending']), 'link_text' => 'Open queue →', 'icon' => 'bi-hourglass-split', 'tone' => 'magenta'],
+                    ['label' => 'Verified (period)', 'value' => (string) $m['pms_verified'], 'trend' => $d['period_label'], 'link' => route('goal.pms.index', ['tab' => 'verified']), 'link_text' => 'Verified →', 'icon' => 'bi-shield-check', 'tone' => 'green'],
+                    ['label' => 'On hold', 'value' => (string) $m['pms_on_hold'], 'trend' => 'Needs follow-up', 'link' => route('goal.pms.index', ['tab' => 'pending']), 'link_text' => 'Review →', 'icon' => 'bi-pause-circle', 'tone' => 'red'],
+                    ['label' => 'Rejected', 'value' => (string) $m['pms_rejected'], 'trend' => 'Returned for rework', 'link' => route('goal.pms.index'), 'link_text' => 'PMS Queue →', 'icon' => 'bi-x-circle', 'tone' => 'blue'],
                 ];
                 $d['exceptions'] = [
-                    ['Pending PMS verification', (string) $m['pms_pending'], $m['pms_pending'] > 0 ? 'High' : 'Low', route('goal.pms.index')],
-                    ['Disbursed this period', (string) $m['disbursed_cases'], 'Low', route('goal.pms.index', ['tab' => 'verified'])],
-                    ['In-scope queue size', (string) $m['pipeline_cases'], 'Low', route('goal.pms.index')],
+                    ['Pending PMS verification', (string) $m['pms_pending'], $m['pms_pending'] > 0 ? 'High' : 'Low', route('goal.pms.index', ['tab' => 'pending'])],
+                    ['On hold items', (string) $m['pms_on_hold'], $m['pms_on_hold'] > 0 ? 'Medium' : 'Low', route('goal.pms.index', ['tab' => 'pending'])],
+                    ['Rejected items', (string) $m['pms_rejected'], $m['pms_rejected'] > 0 ? 'Medium' : 'Low', route('goal.pms.index')],
                 ];
                 $d['actions'] = [
                     [route('goal.pms.index'), 'qa-purple', 'bi-shield-check', 'PMS Queue'],
+                    [route('goal.pms.index', ['tab' => 'pending']), 'qa-orange', 'bi-hourglass-split', 'Pending'],
                     [route('goal.pms.index', ['tab' => 'verified']), 'qa-blue', 'bi-check2-circle', 'Verified'],
-                    [route('goal.revenue-ledger'), 'qa-orange', 'bi-currency-rupee', 'Revenue Ledger'],
-                    [route('goal.analytics'), 'qa-green', 'bi-bar-chart', 'Analytics'],
+                    [route('goal.pms.index', ['tab' => 'all']), 'qa-green', 'bi-layers', 'All Items'],
                 ];
                 break;
 

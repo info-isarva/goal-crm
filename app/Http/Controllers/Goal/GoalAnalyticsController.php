@@ -47,7 +47,7 @@ class GoalAnalyticsController extends Controller
     public function misReports()
     {
         $user = auth()->user();
-        $this->authorizeAnalytics($user);
+        $this->authorizeMisReports($user);
 
         $filters = $this->requestFilters();
         $filters['section'] = 'overview';
@@ -218,11 +218,39 @@ class GoalAnalyticsController extends Controller
         }
 
         $canAnalytics = $user->isSuperAdmin()
+            || $user->hasCrmPermission('goal_analytics_guard')
             || $user->hasCrmPermission('view_targets_guard')
             || $user->hasCrmPermission('manage_targets_guard')
             || $user->hasCrmPermission('branch_mis_guard')
-            || $user->hasCrmPermission('revenue_ledger_guard');
+            || $user->hasCrmPermission('revenue_ledger_guard')
+            || $user->hasCrmPermission('pms_verification_guard')
+            || $user->hasCrmPermission('accounts_queue_guard')
+            || $user->hasCrmPermission('payout_processing_guard');
         if (! $canAnalytics) {
+            abort(403, 'Unauthorized action.');
+        }
+    }
+
+    protected function authorizeMisReports($user): void
+    {
+        if (! GoalDashboardService::userUsesGoalDashboard($user)) {
+            abort(403, 'Unauthorized action.');
+        }
+
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        if (in_array($roleKey, ['pms', 'accounts'], true)
+            && ! $user->hasCrmPermission('mis_reports_guard')
+            && ! $user->isSuperAdmin()) {
+            abort(403, 'MIS Reports are not available for this role.');
+        }
+
+        $can = $user->isSuperAdmin()
+            || $user->hasCrmPermission('mis_reports_guard')
+            || $user->hasCrmPermission('view_targets_guard')
+            || $user->hasCrmPermission('manage_targets_guard')
+            || $user->hasCrmPermission('branch_mis_guard')
+            || ($user->hasCrmPermission('revenue_ledger_guard') && ! in_array($roleKey, ['pms', 'accounts'], true));
+        if (! $can) {
             abort(403, 'Unauthorized action.');
         }
     }
@@ -230,7 +258,7 @@ class GoalAnalyticsController extends Controller
     protected function requestFilters(): array
     {
         $section = request('section', 'overview');
-        if (! in_array($section, ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance'], true)) {
+        if (! in_array($section, ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance', 'verification'], true)) {
             $section = 'overview';
         }
 
@@ -286,6 +314,9 @@ class GoalAnalyticsController extends Controller
                 'branches' => ['labels' => [], 'ids' => [], 'cluster_ids' => [], 'disbursement_lac' => [], 'revenue_lac' => [], 'drill_base' => route('goal.analytics')],
                 'case_status' => ['total' => 0, 'items' => []],
                 'alerts' => [],
+                'queue_aging' => null,
+                'sla_analytics' => null,
+                'view_mode' => 'default',
                 'mis_register' => [],
                 'load_error' => 'Unable to load analytics data. Please try again.',
             ];

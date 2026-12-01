@@ -236,22 +236,29 @@
 .gd-page .snap-stat .n{font-size:.88rem;font-weight:800;color:#0f172a;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gd-page .snap-stat .l{font-size:.68rem;font-weight:600;color:#64748b;margin-top:.1rem}
 
-/* Quick actions — 4-up row (reference) */
+/* Right rail — Quick Actions then Verification SLA */
+.gd-page .gd-rail{position:sticky;top:1rem;display:flex;flex-direction:column;gap:.85rem}
+.gd-page .gd-rail .target-pct{font-size:1.65rem}
+.gd-page .gd-rail .target-pct span{font-size:.78rem}
+.gd-page .gd-rail .target-amounts .ach{font-size:.95rem}
+.gd-page .gd-rail .target-amounts .rem{font-size:.78rem}
+.gd-page .gd-rail .snap-stats{grid-template-columns:1fr;gap:.45rem}
+.gd-page .gd-rail .snap-stat{padding:.55rem .6rem}
 .gd-page .qa-grid{
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.75rem;flex:1;align-content:stretch;
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;align-content:start;
 }
 .gd-page .qa-tile{
-    border:1px solid transparent;border-radius:14px;padding:1.1rem .6rem;text-align:center;text-decoration:none;
-    font-weight:700;font-size:.82rem;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    gap:.45rem;min-height:108px;height:100%;transition:transform .15s,box-shadow .15s;
+    border:1px solid transparent;border-radius:12px;padding:.65rem .4rem;text-align:center;text-decoration:none;
+    font-weight:700;font-size:.74rem;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:.28rem;min-height:68px;height:auto;transition:transform .15s,box-shadow .15s;
 }
-.gd-page .qa-tile:hover{transform:translateY(-2px);box-shadow:0 10px 20px rgba(15,23,42,.08);color:inherit}
-.gd-page .qa-tile i{font-size:1.4rem}
+.gd-page .qa-tile:hover{transform:translateY(-1px);box-shadow:0 8px 16px rgba(15,23,42,.07);color:inherit}
+.gd-page .qa-tile i{font-size:1.1rem}
 .gd-page .qa-blue{background:var(--theme-50);color:var(--theme-primary);border-color:var(--theme-100)}
 .gd-page .qa-purple{background:#f5f3ff;color:#7c3aed;border-color:#ede9fe}
 .gd-page .qa-green{background:#ecfdf5;color:#16a34a;border-color:#d1fae5}
 .gd-page .qa-orange{background:#fff7ed;color:#ea580c;border-color:#ffedd5}
-@media(max-width:1199.98px){
+@media(max-width:575.98px){
     .gd-page .qa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
@@ -265,6 +272,17 @@
     display:inline-flex;align-items:center;justify-content:center;font-size:1.85rem;margin-bottom:.85rem;
 }
 .gd-page .empty-state p{margin:0;font-size:.9rem;font-weight:600}
+.gd-page .empty-state.is-compact{
+    min-height:0;padding:.85rem .5rem 1rem;
+}
+.gd-page .empty-state.is-compact .illus{
+    width:44px;height:44px;border-radius:12px;font-size:1.15rem;margin-bottom:.5rem;
+}
+.gd-page .empty-state.is-compact p{font-size:.82rem}
+.gd-page .panel.is-compact{height:auto}
+.gd-page .panel.is-compact .panel-h{padding:.85rem 1.1rem .7rem}
+.gd-page .panel.is-compact .panel-ico{width:34px;height:34px;border-radius:10px;font-size:.95rem}
+.gd-page .panel.is-compact .panel-b{flex:0 0 auto;padding:.7rem 1rem .85rem}
 
 /* Team / cases lists */
 .gd-page .team-row,.gd-page .list-row{
@@ -431,34 +449,56 @@
         }
         return $money($n);
     };
+    $targetLeftSuffix = match ($targetUnit) {
+        'calls' => ' calls left',
+        'count' => ' left',
+        default => ' left',
+    };
+    $targetAchievedSuffix = match ($targetUnit) {
+        'calls' => ' calls',
+        'count' => ' verified',
+        default => '',
+    };
     $targetSnap = $dash['target']['snap'] ?? [];
     $dashUser = auth()->user();
     $canDash = fn (string $g) => $dashUser && $dashUser->hasCrmPermission($g);
     $dashRoleType = (int) ($dashUser->crm_role_type ?? -1);
-    $dashIsPms = $dashRoleType === 13 || strtolower((string) ($dashUser->job_role ?? '')) === 'pms';
+    $dashIsPms = $dashRoleType === 13
+        || strtolower((string) ($dashUser->job_role ?? '')) === 'pms'
+        || (($dash['role_key'] ?? '') === 'pms');
     // Same visibility rules as the sidebar — never show modules the role cannot open.
-    $pipeChips = array_values(array_filter([
-        ($canDash('view_leads_guard') || $canDash('create_lead_guard') || $canDash('channel_lead_guard') || $canDash('vrm_calling_guard'))
-            ? ['href' => route('goal.leads.index'), 'icon' => 'bi-people', 'label' => 'Leads'] : null,
-        $canDash('bm_allocation_guard')
-            ? ['href' => route('goal.allocation.index'), 'icon' => 'bi-diagram-3', 'label' => 'Allocation'] : null,
-        ($canDash('view_loan_cases_guard') && ! $dashIsPms)
-            ? ['href' => route('goal.cases.index'), 'icon' => 'bi-briefcase', 'label' => 'Cases'] : null,
-        ($canDash('case_documents_guard') && ! $dashIsPms)
-            ? ['href' => route('goal.documents.index'), 'icon' => 'bi-file-earmark', 'label' => 'Docs'] : null,
-        $canDash('bank_processing_guard')
-            ? ['href' => route('goal.bank-processing.index'), 'icon' => 'bi-bank', 'label' => 'Bank'] : null,
-        ($canDash('sanction_disbursement_guard') || $canDash('record_disbursement_guard'))
-            ? ['href' => route('goal.sanction-disbursement.index'), 'icon' => 'bi-award', 'label' => 'Sanction'] : null,
-        $canDash('pms_verification_guard')
-            ? ['href' => route('goal.pms.index'), 'icon' => 'bi-shield-check', 'label' => 'PMS'] : null,
-        $canDash('accounts_queue_guard')
-            ? ['href' => route('goal.accounts.index'), 'icon' => 'bi-journal-check', 'label' => 'Accounts'] : null,
-        $canDash('payout_processing_guard')
-            ? ['href' => route('goal.payouts.index'), 'icon' => 'bi-cash-stack', 'label' => 'Payouts'] : null,
-        $canDash('revenue_ledger_guard')
-            ? ['href' => route('goal.revenue-ledger'), 'icon' => 'bi-currency-rupee', 'label' => 'Revenue'] : null,
-    ]));
+    // PMS dashboard stays verification-focused (no leads/revenue/sales chips).
+    $pipeChips = $dashIsPms
+        ? array_values(array_filter([
+            $canDash('pms_verification_guard')
+                ? ['href' => route('goal.pms.index'), 'icon' => 'bi-shield-check', 'label' => 'PMS Queue'] : null,
+            $canDash('pms_verification_guard')
+                ? ['href' => route('goal.pms.index', ['tab' => 'pending']), 'icon' => 'bi-hourglass-split', 'label' => 'Pending'] : null,
+            $canDash('pms_verification_guard')
+                ? ['href' => route('goal.pms.index', ['tab' => 'verified']), 'icon' => 'bi-check2-circle', 'label' => 'Verified'] : null,
+        ]))
+        : array_values(array_filter([
+            ($canDash('view_leads_guard') || $canDash('create_lead_guard') || $canDash('channel_lead_guard') || $canDash('vrm_calling_guard'))
+                ? ['href' => route('goal.leads.index'), 'icon' => 'bi-people', 'label' => 'Leads'] : null,
+            $canDash('bm_allocation_guard')
+                ? ['href' => route('goal.allocation.index'), 'icon' => 'bi-diagram-3', 'label' => 'Allocation'] : null,
+            $canDash('view_loan_cases_guard')
+                ? ['href' => route('goal.cases.index'), 'icon' => 'bi-briefcase', 'label' => 'Cases'] : null,
+            $canDash('case_documents_guard')
+                ? ['href' => route('goal.documents.index'), 'icon' => 'bi-file-earmark', 'label' => 'Docs'] : null,
+            $canDash('bank_processing_guard')
+                ? ['href' => route('goal.bank-processing.index'), 'icon' => 'bi-bank', 'label' => 'Bank'] : null,
+            ($canDash('sanction_disbursement_guard') || $canDash('record_disbursement_guard'))
+                ? ['href' => route('goal.sanction-disbursement.index'), 'icon' => 'bi-award', 'label' => 'Sanction'] : null,
+            $canDash('pms_verification_guard')
+                ? ['href' => route('goal.pms.index'), 'icon' => 'bi-shield-check', 'label' => 'PMS'] : null,
+            $canDash('accounts_queue_guard')
+                ? ['href' => route('goal.accounts.index'), 'icon' => 'bi-journal-check', 'label' => 'Accounts'] : null,
+            $canDash('payout_processing_guard')
+                ? ['href' => route('goal.payouts.index'), 'icon' => 'bi-cash-stack', 'label' => 'Payouts'] : null,
+            $canDash('revenue_ledger_guard')
+                ? ['href' => route('goal.revenue-ledger'), 'icon' => 'bi-currency-rupee', 'label' => 'Revenue'] : null,
+        ]));
     $faIcon = function ($bi) {
         $map = [
             'bi-people-fill' => 'fas fa-users',
@@ -529,193 +569,200 @@ SVG;
         </div>
     </div>
 
-    {{-- KPI metric cards --}}
-    <div class="row g-3 mb-3">
-        @foreach($dash['kpis'] as $kpi)
-            @php $tone = $kpi['tone'] ?? 'blue'; @endphp
-            <div class="col-12 col-sm-6 col-xl-3">
-                <a href="{{ $kpi['link'] }}" class="metric-card {{ $toneCard($tone) }}">
-                    <div class="metric-head">
-                        <span class="metric-icon" aria-hidden="true"><i class="{{ $faIcon($kpi['icon'] ?? '') }}"></i></span>
-                        <h6 class="metric-label">{{ $kpi['label'] }}</h6>
-                    </div>
-                    <div class="metric-body">
-                        <p class="metric-value">{{ $kpi['value'] }}</p>
-                        <p class="metric-trend">{{ $kpi['trend'] }}</p>
-                        <span class="metric-link">{{ $kpi['link_text'] }}</span>
-                    </div>
-                    <div class="metric-wave" aria-hidden="true">{!! $wave !!}</div>
-                </a>
-            </div>
-        @endforeach
-    </div>
-
-    {{-- Needs attention --}}
-    @if(!empty($dash['attention']))
-        <p class="section-label">Needs attention</p>
-        <div class="row g-3 mb-3">
-            @foreach($dash['attention'] as $item)
-                <div class="col-12 col-md-4">
-                    <a href="{{ $item['href'] }}" class="attn-card attn-{{ $item['tone'] }}">
-                        <span class="attn-ico"><i class="bi bi-exclamation-triangle"></i></span>
-                        <div>
-                            <p class="lbl">{{ $item['label'] }}</p>
-                            <div class="cnt">{{ $item['count'] }}</div>
-                        </div>
-                        <span class="attn-pill">{{ $item['priority'] }}</span>
-                    </a>
-                </div>
-            @endforeach
-        </div>
-    @endif
-
-    {{-- Target + Quick actions --}}
-    <div class="row g-3 mb-3 align-items-stretch">
-        <div class="col-12 col-xl-5">
-            <div class="panel">
-                <div class="panel-h">
-                    <div class="panel-title-row">
-                        <span class="panel-ico purple"><i class="bi bi-bullseye"></i></span>
-                        <div>
-                            <h5>{{ $dash['target']['title'] }}</h5>
-                            <p class="sub">{{ $dash['target']['subtitle'] }}</p>
-                        </div>
-                    </div>
-                    <a href="{{ route('goal.analytics') }}" class="view-all">Details →</a>
-                </div>
-                <div class="panel-b">
-                    <div class="target-block">
-                        <div class="target-top">
-                            <div class="target-pct">{{ $targetPct }}%<span>achieved</span></div>
-                            <div class="target-amounts">
-                                <div class="ach">{{ $fmtTarget($dash['target']['actual']) }}{{ $targetUnit === 'calls' ? ' calls' : '' }}</div>
-                                <div class="rem">{{ $fmtTarget($dash['target']['remaining']) }}{{ $targetUnit === 'calls' ? ' calls' : '' }} left</div>
+    {{-- Main content (left) + Quick Actions (right) --}}
+    <div class="row g-3 align-items-start">
+        <div class="col-12 col-xl-8">
+            {{-- KPI metric cards --}}
+            <div class="row g-3 mb-3">
+                @foreach($dash['kpis'] as $kpi)
+                    @php $tone = $kpi['tone'] ?? 'blue'; @endphp
+                    <div class="col-12 col-sm-6">
+                        <a href="{{ $kpi['link'] }}" class="metric-card {{ $toneCard($tone) }}">
+                            <div class="metric-head">
+                                <span class="metric-icon" aria-hidden="true"><i class="{{ $faIcon($kpi['icon'] ?? '') }}"></i></span>
+                                <h6 class="metric-label">{{ $kpi['label'] }}</h6>
                             </div>
+                            <div class="metric-body">
+                                <p class="metric-value">{{ $kpi['value'] }}</p>
+                                <p class="metric-trend">{{ $kpi['trend'] }}</p>
+                                <span class="metric-link">{{ $kpi['link_text'] }}</span>
+                            </div>
+                            <div class="metric-wave" aria-hidden="true">{!! $wave !!}</div>
+                        </a>
+                    </div>
+                @endforeach
+            </div>
+
+            {{-- Needs attention --}}
+            @if(!empty($dash['attention']))
+                <p class="section-label">Needs attention</p>
+                <div class="row g-3 mb-3">
+                    @foreach($dash['attention'] as $item)
+                        <div class="col-12 col-md-6 {{ count($dash['attention']) > 2 ? 'col-xl-4' : '' }}">
+                            <a href="{{ $item['href'] }}" class="attn-card attn-{{ $item['tone'] }}">
+                                <span class="attn-ico"><i class="bi bi-exclamation-triangle"></i></span>
+                                <div>
+                                    <p class="lbl">{{ $item['label'] }}</p>
+                                    <div class="cnt">{{ $item['count'] }}</div>
+                                </div>
+                                <span class="attn-pill">{{ $item['priority'] }}</span>
+                            </a>
                         </div>
-                        <div class="prog"><span style="width:{{ $targetPct }}%"></span></div>
-                        <div class="snap-stats">
-                            @forelse($targetSnap as $snap)
-                                <div class="snap-stat">
-                                    <span class="ico {{ $snap['tone'] }}"><i class="bi {{ $snap['icon'] }}"></i></span>
-                                    <div>
-                                        <div class="n">{{ $snap['n'] }}</div>
-                                        <div class="l">{{ $snap['l'] }}</div>
+                    @endforeach
+                </div>
+            @endif
+
+            {{-- Team targets + Recent cases (role-gated) --}}
+            @if(!empty($sections['team_targets']) || !empty($sections['recent_cases']))
+            <div class="row g-3 mb-3">
+                @if(!empty($sections['team_targets']))
+                <div class="col-12 {{ !empty($sections['recent_cases']) ? 'col-lg-5' : '' }}">
+                    <div class="panel">
+                        <div class="panel-h">
+                            <div class="panel-title-row">
+                                <span class="panel-ico purple"><i class="bi bi-people-fill"></i></span>
+                                <div>
+                                    <h5>Team Targets</h5>
+                                    <p class="sub">{{ $dash['period_label'] }} · In your scope</p>
+                                </div>
+                            </div>
+                            <a href="{{ route('goal.targets.index') }}" class="view-all">View All →</a>
+                        </div>
+                        <div class="panel-b">
+                            @forelse($dash['team_targets'] as $i => $row)
+                                <div class="team-row">
+                                    <span class="avatar {{ $avClass($i) }}">{{ $initial($row['name']) }}</span>
+                                    <div class="team-meta">
+                                        <div class="n">{{ $row['name'] }}</div>
+                                        <div class="u">{{ $row['unit'] }} · {{ $money($row['actual']) }} / {{ $money($row['effective']) }}</div>
                                     </div>
+                                    <div class="team-prog">
+                                        <div class="prog" style="margin:0"><span style="width:{{ min(100, $row['percent']) }}%;background:{{ $row['percent'] >= 75 ? '#16a34a' : ($row['percent'] >= 50 ? 'var(--theme-primary)' : '#f59e0b') }}"></span></div>
+                                    </div>
+                                    <div class="team-pct" style="color:{{ $row['percent'] >= 75 ? '#16a34a' : ($row['percent'] >= 50 ? 'var(--theme-primary)' : '#d97706') }}">{{ $row['percent'] }}%</div>
                                 </div>
                             @empty
-                                <div class="snap-stat">
-                                    <span class="ico g"><i class="bi bi-check-lg"></i></span>
-                                    <div>
-                                        <div class="n">{{ $dash['metrics']['disbursed_cases'] }}</div>
-                                        <div class="l">Disbursed</div>
-                                    </div>
+                                <div class="empty-state">
+                                    <div class="illus"><i class="bi bi-people"></i></div>
+                                    <p>No team targets for this period</p>
                                 </div>
                             @endforelse
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-        <div class="col-12 col-xl-7">
-            <div class="panel">
-                <div class="panel-h">
-                    <div class="panel-title-row">
-                        <span class="panel-ico blue"><i class="bi bi-lightning-charge-fill"></i></span>
-                        <div>
-                            <h5>Quick Actions</h5>
-                            <p class="sub">Shortcuts for {{ $dash['role_label'] }}</p>
+                @endif
+                @if(!empty($sections['recent_cases']))
+                @php
+                    $recentCasesEmpty = empty($dash['recent_cases']);
+                    $recentCasesIsPms = ($dash['role_key'] ?? '') === 'pms';
+                @endphp
+                <div class="col-12 {{ !empty($sections['team_targets']) ? 'col-lg-7' : '' }}">
+                    <div class="panel {{ $recentCasesEmpty ? 'is-compact' : '' }}">
+                        <div class="panel-h">
+                            <div class="panel-title-row">
+                                <span class="panel-ico teal"><i class="bi bi-briefcase-fill"></i></span>
+                                <div>
+                                    <h5>{{ $recentCasesIsPms ? 'PMS Pending Cases' : (($dash['role_key'] ?? '') === 'accounts' ? 'Payout-Linked Cases' : 'Recent Loan Cases') }}</h5>
+                                    <p class="sub">{{ $recentCasesIsPms ? 'Cases awaiting PMS verification' : 'Latest activity in your scope' }}</p>
+                                </div>
+                            </div>
+                            <a href="{{ $recentCasesIsPms ? route('goal.pms.index', ['tab' => 'pending']) : route('goal.cases.index') }}" class="view-all">View All →</a>
+                        </div>
+                        <div class="panel-b">
+                            @forelse($dash['recent_cases'] as $i => $case)
+                                <a href="{{ $case['href'] }}" class="list-row">
+                                    <span class="avatar {{ $avClass($i) }}">{{ $initial($case['customer']) }}</span>
+                                    <div class="list-main">
+                                        <div class="t">{{ $case['case_no'] }} · {{ $case['customer'] }}</div>
+                                        <div class="s">{{ $case['product'] }} · {{ $case['bank'] }}</div>
+                                    </div>
+                                    <span class="status-pill {{ $statusTone($case['status']) }}">{{ $case['status'] }}</span>
+                                    <span class="open">Open</span>
+                                </a>
+                            @empty
+                                <div class="empty-state is-compact">
+                                    <div class="illus"><i class="bi bi-briefcase"></i></div>
+                                    <p>{{ $recentCasesIsPms ? 'No pending PMS cases right now' : 'No loan cases in scope yet' }}</p>
+                                </div>
+                            @endforelse
                         </div>
                     </div>
                 </div>
-                <div class="panel-b">
-                    <div class="qa-grid">
-                        @foreach($dash['actions'] as $action)
-                            <a href="{{ $action[0] }}" class="qa-tile {{ $action[1] }}">
-                                <i class="bi {{ $action[2] }}"></i>
-                                <span>{{ $action[3] }}</span>
-                            </a>
-                        @endforeach
-                    </div>
-                </div>
+                @endif
             </div>
+            @endif
         </div>
-    </div>
 
-    {{-- Team targets + Recent cases (role-gated) --}}
-    @if(!empty($sections['team_targets']) || !empty($sections['recent_cases']))
-    <div class="row g-3 mb-3">
-        @if(!empty($sections['team_targets']))
-        <div class="col-12 {{ !empty($sections['recent_cases']) ? 'col-xl-5' : 'col-xl-12' }}">
-            <div class="panel">
-                <div class="panel-h">
-                    <div class="panel-title-row">
-                        <span class="panel-ico purple"><i class="bi bi-people-fill"></i></span>
-                        <div>
-                            <h5>Team Targets</h5>
-                            <p class="sub">{{ $dash['period_label'] }} · In your scope</p>
+        <div class="col-12 col-xl-4">
+            <div class="gd-rail">
+                <div class="panel is-compact">
+                    <div class="panel-h">
+                        <div class="panel-title-row">
+                            <span class="panel-ico blue"><i class="bi bi-lightning-charge-fill"></i></span>
+                            <div>
+                                <h5>Quick Actions</h5>
+                                <p class="sub">Shortcuts for {{ $dash['role_label'] }}</p>
+                            </div>
                         </div>
                     </div>
-                    <a href="{{ route('goal.targets.index') }}" class="view-all">View All →</a>
+                    <div class="panel-b">
+                        <div class="qa-grid">
+                            @foreach($dash['actions'] as $action)
+                                <a href="{{ $action[0] }}" class="qa-tile {{ $action[1] }}">
+                                    <i class="bi {{ $action[2] }}"></i>
+                                    <span>{{ $action[3] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
-                <div class="panel-b">
-                    @forelse($dash['team_targets'] as $i => $row)
-                        <div class="team-row">
-                            <span class="avatar {{ $avClass($i) }}">{{ $initial($row['name']) }}</span>
-                            <div class="team-meta">
-                                <div class="n">{{ $row['name'] }}</div>
-                                <div class="u">{{ $row['unit'] }} · {{ $money($row['actual']) }} / {{ $money($row['effective']) }}</div>
+
+                <div class="panel is-compact">
+                    <div class="panel-h">
+                        <div class="panel-title-row">
+                            <span class="panel-ico purple"><i class="bi bi-bullseye"></i></span>
+                            <div>
+                                <h5>{{ $dash['target']['title'] }}</h5>
+                                <p class="sub">{{ $dash['target']['subtitle'] }}</p>
                             </div>
-                            <div class="team-prog">
-                                <div class="prog" style="margin:0"><span style="width:{{ min(100, $row['percent']) }}%;background:{{ $row['percent'] >= 75 ? '#16a34a' : ($row['percent'] >= 50 ? 'var(--theme-primary)' : '#f59e0b') }}"></span></div>
+                        </div>
+                        <a href="{{ $dashIsPms ? route('goal.pms.index') : route('goal.analytics') }}" class="view-all">Details →</a>
+                    </div>
+                    <div class="panel-b">
+                        <div class="target-block">
+                            <div class="target-top">
+                                <div class="target-pct">{{ $targetPct }}%<span>achieved</span></div>
+                                <div class="target-amounts">
+                                    <div class="ach">{{ $fmtTarget($dash['target']['actual']) }}{{ $targetAchievedSuffix }}</div>
+                                    <div class="rem">{{ $fmtTarget($dash['target']['remaining']) }}{{ $targetLeftSuffix }}</div>
+                                </div>
                             </div>
-                            <div class="team-pct" style="color:{{ $row['percent'] >= 75 ? '#16a34a' : ($row['percent'] >= 50 ? 'var(--theme-primary)' : '#d97706') }}">{{ $row['percent'] }}%</div>
+                            <div class="prog"><span style="width:{{ $targetPct }}%"></span></div>
+                            <div class="snap-stats">
+                                @forelse($targetSnap as $snap)
+                                    <div class="snap-stat">
+                                        <span class="ico {{ $snap['tone'] }}"><i class="bi {{ $snap['icon'] }}"></i></span>
+                                        <div>
+                                            <div class="n">{{ $snap['n'] }}</div>
+                                            <div class="l">{{ $snap['l'] }}</div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="snap-stat">
+                                        <span class="ico g"><i class="bi bi-check-lg"></i></span>
+                                        <div>
+                                            <div class="n">{{ $dash['metrics']['disbursed_cases'] }}</div>
+                                            <div class="l">Disbursed</div>
+                                        </div>
+                                    </div>
+                                @endforelse
+                            </div>
                         </div>
-                    @empty
-                        <div class="empty-state">
-                            <div class="illus"><i class="bi bi-people"></i></div>
-                            <p>No team targets for this period</p>
-                        </div>
-                    @endforelse
+                    </div>
                 </div>
             </div>
         </div>
-        @endif
-        @if(!empty($sections['recent_cases']))
-        <div class="col-12 {{ !empty($sections['team_targets']) ? 'col-xl-7' : 'col-xl-12' }}">
-            <div class="panel">
-                <div class="panel-h">
-                    <div class="panel-title-row">
-                        <span class="panel-ico teal"><i class="bi bi-briefcase-fill"></i></span>
-                        <div>
-                            <h5>{{ ($dash['role_key'] ?? '') === 'pms' ? 'PMS Pending Cases' : (($dash['role_key'] ?? '') === 'accounts' ? 'Payout-Linked Cases' : 'Recent Loan Cases') }}</h5>
-                            <p class="sub">Latest activity in your scope</p>
-                        </div>
-                    </div>
-                    <a href="{{ route('goal.cases.index') }}" class="view-all">View All →</a>
-                </div>
-                <div class="panel-b">
-                    @forelse($dash['recent_cases'] as $i => $case)
-                        <a href="{{ $case['href'] }}" class="list-row">
-                            <span class="avatar {{ $avClass($i) }}">{{ $initial($case['customer']) }}</span>
-                            <div class="list-main">
-                                <div class="t">{{ $case['case_no'] }} · {{ $case['customer'] }}</div>
-                                <div class="s">{{ $case['product'] }} · {{ $case['bank'] }}</div>
-                            </div>
-                            <span class="status-pill {{ $statusTone($case['status']) }}">{{ $case['status'] }}</span>
-                            <span class="open">Open</span>
-                        </a>
-                    @empty
-                        <div class="empty-state">
-                            <div class="illus"><i class="bi bi-briefcase"></i></div>
-                            <p>No loan cases in scope yet</p>
-                        </div>
-                    @endforelse
-                </div>
-            </div>
-        </div>
-        @endif
     </div>
-    @endif
 
     {{-- Recent leads table (role-gated) --}}
     @if(!empty($sections['recent_leads']))

@@ -9,6 +9,7 @@ use App\Models\GoalLoanCase;
 use App\Models\GoalLoanLead;
 use App\Models\GoalOrgUnit;
 use App\Models\GoalPayout;
+use App\Models\GoalPmsItem;
 use App\Models\GoalRevenueEntry;
 use App\Models\GoalTarget;
 use App\Models\User;
@@ -48,18 +49,40 @@ class GoalAnalyticsMisService
             'owner' => $filters['owner'] ?? null,
         ], fn ($v) => $v !== null && $v !== '');
 
-        $kpis = $this->buildKpis($leadsQ, $casesQ, $scopeIds, $range, $prev, $filterQs);
-        $funnel = $this->buildFunnel($leadsQ, $casesQ, $range, $filterQs);
-        $trend = $this->buildDisbRevenueTrend($scopeIds, $range, $roleKey, $user);
-        $targets = $this->buildTargetTabs($scopeIds, $range, $roleKey, $user);
-        $branches = $this->buildBranchComparison($scopeIds, $range, $filters);
-        $caseStatus = $this->buildCaseStatusDistribution($casesQ);
-        $alerts = $this->buildAlerts($leadsQ, $casesQ, $scopeIds);
+        $isPms = $roleKey === 'pms';
+        $pmsMetrics = $isPms ? $this->pmsMetrics($scopeIds, $range, $prev) : null;
+
+        $kpis = $isPms
+            ? $this->buildPmsKpis($pmsMetrics, $filterQs)
+            : $this->buildKpis($leadsQ, $casesQ, $scopeIds, $range, $prev, $filterQs);
+        $funnel = $isPms
+            ? $this->buildPmsFunnel($scopeIds, $range, $filterQs, $pmsMetrics)
+            : $this->buildFunnel($leadsQ, $casesQ, $range, $filterQs);
+        $trend = $isPms
+            ? $this->buildPmsVerificationTrend($scopeIds, $range)
+            : $this->buildDisbRevenueTrend($scopeIds, $range, $roleKey, $user);
+        $targets = $isPms
+            ? ['employee' => [], 'branch' => [], 'cluster' => [], 'region' => []]
+            : $this->buildTargetTabs($scopeIds, $range, $roleKey, $user);
+        $branches = $isPms
+            ? $this->buildPmsBranchWorkload($scopeIds, $range, $filters)
+            : $this->buildBranchComparison($scopeIds, $range, $filters);
+        $caseStatus = $isPms
+            ? $this->buildPmsStatusDistribution($pmsMetrics)
+            : $this->buildCaseStatusDistribution($casesQ);
+        $alerts = $isPms
+            ? $this->buildPmsAlerts($pmsMetrics)
+            : $this->buildAlerts($leadsQ, $casesQ, $scopeIds);
+        $queueAging = $isPms ? $this->buildPmsQueueAging($scopeIds) : null;
+        $slaAnalytics = $isPms ? $this->buildPmsSlaAnalytics($pmsMetrics, $scopeIds, $range) : null;
         $misRegister = $this->misRegister($range, $filters);
         $filterOptions = $this->filterOptions($user, $scopeIds);
 
+        $allowedSections = $isPms
+            ? ['overview', 'verification']
+            : ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance'];
         $section = $filters['section'] ?? 'overview';
-        if (! in_array($section, ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance'], true)) {
+        if (! in_array($section, $allowedSections, true)) {
             $section = 'overview';
         }
 
@@ -67,6 +90,8 @@ class GoalAnalyticsMisService
             'role_key' => $roleKey,
             'role_label' => GoalDashboardService::ROLE_LABELS[$roleKey] ?? 'User',
             'scope_label' => $this->scopeLabel($user, $scopeIds, $roleKey),
+            'view_mode' => $isPms ? 'pms' : 'default',
+            'allowed_sections' => $allowedSections,
             'filters' => array_merge([
                 'section' => $section,
                 'fy' => $filters['fy'] ?? $this->currentFy(),
@@ -87,6 +112,8 @@ class GoalAnalyticsMisService
             'branches' => $branches,
             'case_status' => $caseStatus,
             'alerts' => $alerts,
+            'queue_aging' => $queueAging,
+            'sla_analytics' => $slaAnalytics,
             'mis_register' => $misRegister,
             'fy_options' => $this->fyOptions(),
             'fy_range_map' => $fySvc->fyRangeMap(),
@@ -578,6 +605,340 @@ class GoalAnalyticsMisService
             'revenue_lac' => array_column($rows, 'revenue_lac'),
             'drill_base' => route('goal.analytics', $drillQs),
             'active_branch' => $filters['branch'] ?? '',
+        ];
+    }
+
+    protected function pmsBaseQuery(array $scopeIds)
+    {
+        return GoalPmsItem::query()
+            ->when($scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
+                $q->whereHas('loanCase', fn ($c) => $c->whereIn('goal_org_unit_id', $scopeIds));
+            });
+    }
+
+    protected function pmsPendingStatuses(): array
+    {
+        return ['Pending', 'Pending Verification', 'In Progress', 'PD-01', 'Awaiting Verification'];
+    }
+
+    protected function pmsMetrics(array $scopeIds, array $range, array $prev): array
+    {
+        $base = $this->pmsBaseQuery($scopeIds);
+        $pending = (clone $base)->whereIn('status', $this->pmsPendingStatuses())->count();
+        $prevPending = (clone $base)
+            ->whereIn('status', $this->pmsPendingStatuses())
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+        $verified = (clone $base)
+            ->where('status', 'Verified')
+            ->whereBetween('updated_at', [$range['start'], $range['end']])
+            ->count();
+        $prevVerified = (clone $base)
+            ->where('status', 'Verified')
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+        $onHold = (clone $base)->where('status', 'On Hold')->count();
+        $prevOnHold = (clone $base)
+            ->where('status', 'On Hold')
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+        $rejected = (clone $base)->where('status', 'Rejected')->count();
+        $prevRejected = (clone $base)
+            ->where('status', 'Rejected')
+            ->whereBetween('updated_at', [$prev['start'], $prev['end']])
+            ->count();
+
+        return compact('pending', 'prevPending', 'verified', 'prevVerified', 'onHold', 'prevOnHold', 'rejected', 'prevRejected');
+    }
+
+    protected function buildPmsKpis(array $m, array $filterQs = []): array
+    {
+        return [
+            $this->kpi('Pending Verification', $m['pending'], $m['prevPending'], false, 'bi-hourglass-split', 'amber', route('goal.pms.index', array_merge($filterQs, ['tab' => 'pending']))),
+            $this->kpi('Verified (Period)', $m['verified'], $m['prevVerified'], false, 'bi-shield-check', 'green', route('goal.pms.index', array_merge($filterQs, ['tab' => 'verified']))),
+            $this->kpi('On Hold', $m['onHold'], $m['prevOnHold'], false, 'bi-pause-circle', 'red', route('goal.pms.index', array_merge($filterQs, ['tab' => 'pending']))),
+            $this->kpi('Rejected', $m['rejected'], $m['prevRejected'], false, 'bi-x-circle', 'purple', route('goal.pms.index', $filterQs)),
+        ];
+    }
+
+    protected function buildPmsStatusDistribution(array $m): array
+    {
+        $items = [
+            ['label' => 'Pending', 'count' => (int) $m['pending'], 'color' => '#f59e0b', 'href' => route('goal.pms.index', ['tab' => 'pending'])],
+            ['label' => 'Verified', 'count' => (int) $m['verified'], 'color' => '#16a34a', 'href' => route('goal.pms.index', ['tab' => 'verified'])],
+            ['label' => 'On Hold', 'count' => (int) $m['onHold'], 'color' => '#ef4444', 'href' => route('goal.pms.index', ['tab' => 'pending'])],
+            ['label' => 'Rejected', 'count' => (int) $m['rejected'], 'color' => '#94a3b8', 'href' => route('goal.pms.index')],
+        ];
+        $total = array_sum(array_column($items, 'count'));
+        foreach ($items as &$item) {
+            $item['percent'] = $total > 0 ? round(($item['count'] / $total) * 100, 1) : 0.0;
+        }
+        unset($item);
+
+        return ['total' => $total, 'items' => $items];
+    }
+
+    protected function buildPmsAlerts(array $m): array
+    {
+        return [
+            [
+                'label' => 'Pending PMS verification',
+                'count' => (int) $m['pending'],
+                'priority' => $m['pending'] > 0 ? 'High' : 'Low',
+                'tone' => $m['pending'] > 0 ? 'danger' : 'success',
+                'icon' => 'bi-hourglass-split',
+                'href' => route('goal.pms.index', ['tab' => 'pending']),
+            ],
+            [
+                'label' => 'On hold items',
+                'count' => (int) $m['onHold'],
+                'priority' => $m['onHold'] > 0 ? 'Medium' : 'Low',
+                'tone' => $m['onHold'] > 0 ? 'warning' : 'success',
+                'icon' => 'bi-pause-circle',
+                'href' => route('goal.pms.index', ['tab' => 'pending']),
+            ],
+            [
+                'label' => 'Rejected items',
+                'count' => (int) $m['rejected'],
+                'priority' => $m['rejected'] > 0 ? 'Medium' : 'Low',
+                'tone' => $m['rejected'] > 0 ? 'warning' : 'success',
+                'icon' => 'bi-x-circle',
+                'href' => route('goal.pms.index'),
+            ],
+        ];
+    }
+
+    protected function buildPmsFunnel(array $scopeIds, array $range, array $filterQs, array $m): array
+    {
+        $base = $this->pmsBaseQuery($scopeIds);
+        $entered = (clone $base)->whereBetween('created_at', [$range['start'], $range['end']])->count();
+        $inProgress = (clone $base)->where('status', 'In Progress')->count();
+        $verified = (int) $m['verified'];
+        $onHold = (int) $m['onHold'];
+        $rejected = (int) $m['rejected'];
+
+        $colors = ['#2563eb', '#38bdf8', '#16a34a', '#f59e0b', '#ef4444'];
+        $hrefs = [
+            'entered' => route('goal.pms.index', array_merge($filterQs, ['tab' => 'all'])),
+            'progress' => route('goal.pms.index', array_merge($filterQs, ['tab' => 'pending'])),
+            'verified' => route('goal.pms.index', array_merge($filterQs, ['tab' => 'verified'])),
+            'hold' => route('goal.pms.index', array_merge($filterQs, ['tab' => 'pending'])),
+            'rejected' => route('goal.pms.index', $filterQs),
+        ];
+        $stages = [
+            ['key' => 'entered', 'label' => 'Entered Queue', 'count' => $entered],
+            ['key' => 'progress', 'label' => 'In Progress', 'count' => $inProgress],
+            ['key' => 'verified', 'label' => 'Verified', 'count' => $verified],
+            ['key' => 'hold', 'label' => 'On Hold', 'count' => $onHold],
+            ['key' => 'rejected', 'label' => 'Rejected', 'count' => $rejected],
+        ];
+
+        $max = max(1, $entered, $verified + $onHold + $rejected, $inProgress);
+        for ($i = 0; $i < count($stages); $i++) {
+            $prevCount = $i === 0 ? max(1, $stages[0]['count']) : max(1, $stages[$i - 1]['count']);
+            $stages[$i]['from_prev_pct'] = $i === 0
+                ? 100.0
+                : round(($stages[$i]['count'] / $prevCount) * 100, 1);
+            $stages[$i]['width_pct'] = max(18, round(($stages[$i]['count'] / $max) * 100, 1));
+            $stages[$i]['color'] = $colors[$i] ?? '#64748b';
+            $stages[$i]['href'] = $hrefs[$stages[$i]['key']] ?? '#';
+        }
+
+        $overall = $entered > 0 ? round(($verified / $entered) * 100, 1) : ($verified > 0 ? 100.0 : 0.0);
+
+        return [
+            'stages' => $stages,
+            'overall_conversion' => $overall,
+            'mode' => 'pms',
+        ];
+    }
+
+    protected function buildPmsVerificationTrend(array $scopeIds, array $range): array
+    {
+        $labels = [];
+        $tooltipLabels = [];
+        $verified = [];
+        $inflow = [];
+        $endMonth = $range['end']->copy()->startOfMonth();
+        $cursor = $endMonth->copy()->subMonthsNoOverflow(5);
+
+        while ($cursor->lte($endMonth)) {
+            $mStart = $cursor->copy()->startOfMonth();
+            $mEnd = $cursor->copy()->endOfMonth();
+            $labels[] = $cursor->format('M');
+            $tooltipLabels[] = $cursor->format('M Y');
+
+            $base = $this->pmsBaseQuery($scopeIds);
+            $verified[] = (clone $base)
+                ->where('status', 'Verified')
+                ->where(function ($q) use ($mStart, $mEnd) {
+                    $q->whereBetween('verified_at', [$mStart, $mEnd])
+                        ->orWhere(function ($inner) use ($mStart, $mEnd) {
+                            $inner->whereNull('verified_at')
+                                ->whereBetween('updated_at', [$mStart, $mEnd]);
+                        });
+                })
+                ->count();
+            $inflow[] = (clone $base)->whereBetween('created_at', [$mStart, $mEnd])->count();
+
+            $cursor->addMonthNoOverflow();
+        }
+
+        return [
+            'mode' => 'pms_verification',
+            'labels' => $labels,
+            'tooltip_labels' => $tooltipLabels,
+            'verified' => $verified,
+            'inflow' => $inflow,
+            'disbursement_cr' => $verified,
+            'revenue_lac' => $inflow,
+        ];
+    }
+
+    protected function buildPmsBranchWorkload(array $scopeIds, array $range, array $filters): array
+    {
+        $pendingStatuses = $this->pmsPendingStatuses();
+        $pendingList = collect($pendingStatuses)->map(fn ($s) => "'".str_replace("'", "''", $s)."'")->implode(',');
+        $rangeStart = $range['start']->toDateTimeString();
+        $rangeEnd = $range['end']->toDateTimeString();
+        $rows = GoalPmsItem::query()
+            ->selectRaw('goal_loan_cases.goal_org_unit_id as branch_id')
+            ->selectRaw("SUM(CASE WHEN goal_pms_items.status IN ({$pendingList}) THEN 1 ELSE 0 END) as pending_cnt")
+            ->selectRaw('SUM(CASE WHEN goal_pms_items.status = ? AND goal_pms_items.updated_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as verified_cnt', [
+                'Verified',
+                $rangeStart,
+                $rangeEnd,
+            ])
+            ->join('goal_loan_cases', 'goal_loan_cases.id', '=', 'goal_pms_items.goal_loan_case_id')
+            ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_loan_cases.goal_org_unit_id', $scopeIds))
+            ->groupBy('goal_loan_cases.goal_org_unit_id')
+            ->orderByDesc('pending_cnt')
+            ->limit(8)
+            ->get();
+
+        $branchIds = $rows->pluck('branch_id')->filter()->map(fn ($id) => (int) $id)->all();
+        $units = GoalOrgUnit::query()
+            ->whereIn('id', $branchIds ?: [-1])
+            ->get(['id', 'name', 'parent_id'])
+            ->keyBy('id');
+
+        $labels = [];
+        $ids = [];
+        $clusterIds = [];
+        $pending = [];
+        $verified = [];
+        foreach ($rows as $row) {
+            $id = (int) $row->branch_id;
+            $unit = $units->get($id);
+            if (! $unit) {
+                continue;
+            }
+            $labels[] = $unit->name;
+            $ids[] = $id;
+            $clusterIds[] = $unit->parent_id ? (int) $unit->parent_id : null;
+            $pending[] = (int) $row->pending_cnt;
+            $verified[] = (int) $row->verified_cnt;
+        }
+
+        $drillQs = array_filter([
+            'section' => 'overview',
+            'date_from' => $range['start']->format('Y-m-d'),
+            'date_to' => $range['end']->format('Y-m-d'),
+            'region' => $filters['region'] ?? null,
+            'cluster' => $filters['cluster'] ?? null,
+        ], fn ($v) => $v !== null && $v !== '');
+
+        return [
+            'mode' => 'pms',
+            'labels' => $labels,
+            'ids' => $ids,
+            'cluster_ids' => $clusterIds,
+            'pending' => $pending,
+            'verified' => $verified,
+            'disbursement_lac' => $pending,
+            'revenue_lac' => $verified,
+            'drill_base' => route('goal.analytics', $drillQs),
+            'active_branch' => (string) ($filters['branch'] ?? ''),
+            'metric_suffix' => 'pending',
+        ];
+    }
+
+    protected function buildPmsQueueAging(array $scopeIds): array
+    {
+        $pending = $this->pmsBaseQuery($scopeIds)
+            ->whereIn('status', $this->pmsPendingStatuses())
+            ->get(['id', 'created_at', 'updated_at']);
+
+        $buckets = [
+            ['key' => '0_2', 'label' => '0–2 days', 'count' => 0, 'color' => '#16a34a'],
+            ['key' => '3_7', 'label' => '3–7 days', 'count' => 0, 'color' => '#0ea5e9'],
+            ['key' => '8_14', 'label' => '8–14 days', 'count' => 0, 'color' => '#f59e0b'],
+            ['key' => '15_plus', 'label' => '15+ days', 'count' => 0, 'color' => '#ef4444'],
+        ];
+
+        foreach ($pending as $item) {
+            $anchor = $item->created_at ?? $item->updated_at ?? now();
+            $days = (int) $anchor->diffInDays(now());
+            if ($days <= 2) {
+                $buckets[0]['count']++;
+            } elseif ($days <= 7) {
+                $buckets[1]['count']++;
+            } elseif ($days <= 14) {
+                $buckets[2]['count']++;
+            } else {
+                $buckets[3]['count']++;
+            }
+        }
+
+        $total = array_sum(array_column($buckets, 'count'));
+        foreach ($buckets as &$b) {
+            $b['percent'] = $total > 0 ? round(($b['count'] / $total) * 100, 1) : 0.0;
+        }
+        unset($b);
+
+        return [
+            'total' => $total,
+            'buckets' => $buckets,
+            'href' => route('goal.pms.index', ['tab' => 'pending']),
+        ];
+    }
+
+    protected function buildPmsSlaAnalytics(array $m, array $scopeIds, array $range): array
+    {
+        $queue = max(1, (int) $m['pending'] + (int) $m['verified']);
+        $pct = (int) round(((int) $m['verified'] / $queue) * 100);
+
+        $verifiedRows = $this->pmsBaseQuery($scopeIds)
+            ->where('status', 'Verified')
+            ->whereBetween('updated_at', [$range['start'], $range['end']])
+            ->get(['created_at', 'verification_started_at', 'verified_at', 'updated_at']);
+
+        $turnaroundDays = [];
+        foreach ($verifiedRows as $row) {
+            $end = $row->verified_at ?? $row->updated_at;
+            $start = $row->verification_started_at ?? $row->created_at;
+            if ($start && $end) {
+                $turnaroundDays[] = max(0, (int) $start->diffInDays($end));
+            }
+        }
+        $avgDays = count($turnaroundDays)
+            ? round(array_sum($turnaroundDays) / count($turnaroundDays), 1)
+            : null;
+
+        $followupsDue = $this->pmsBaseQuery($scopeIds)
+            ->whereNotNull('follow_up_at')
+            ->where('follow_up_at', '<=', now())
+            ->whereIn('status', $this->pmsPendingStatuses())
+            ->count();
+
+        return [
+            'percent' => $pct,
+            'verified' => (int) $m['verified'],
+            'pending' => (int) $m['pending'],
+            'avg_days' => $avgDays,
+            'followups_due' => $followupsDue,
+            'completed' => count($turnaroundDays),
+            'href' => route('goal.pms.index'),
         ];
     }
 

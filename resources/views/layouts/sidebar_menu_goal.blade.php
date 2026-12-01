@@ -4,7 +4,11 @@
     $can = fn (string $g) => $u->hasCrmPermission($g);
     $roleType = (int) ($u->crm_role_type ?? -1);
     $isSuper = $roleType === 0;
-    $isPmsRole = $roleType === 13 || strtolower((string) ($u->job_role ?? '')) === 'pms';
+    $goalRoleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($u);
+    $isPmsRole = $goalRoleKey === 'pms' || $roleType === 13 || strtolower((string) ($u->job_role ?? '')) === 'pms';
+    $isAccountsRole = $goalRoleKey === 'accounts' || $roleType === 14 || strtolower((string) ($u->job_role ?? '')) === 'accounts';
+    // PMS/Accounts never see MIS/Scheduled (ops queues + Analytics only)
+    $hideMisScheduledNav = $isPmsRole || $isAccountsRole;
     $isGoalTenant = \App\Services\Goal\GoalDashboardService::userUsesGoalDashboard($u);
     /** @var string $goalNavMode 'full' = 7 SOW groups; 'modules' = Goal ops only (classic CRM shell) */
     $goalNavMode = $goalNavMode ?? ($isGoalTenant ? 'full' : 'modules');
@@ -97,21 +101,22 @@
         <i class="bi bi-house-door"></i> <span class="nav-label">Home</span>
     </a>
 </li>
-@if($can('goal_analytics_guard') || $isSuper || $canPerfFin)
+@if($can('goal_analytics_guard') || $isSuper || $canPerfFin || $can('pms_verification_guard') || $can('accounts_queue_guard') || $can('payout_processing_guard'))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.analytics') ? 'active' : '' }}" href="{{ route('goal.analytics') }}">
         <i class="bi bi-bar-chart-fill"></i> <span class="nav-label">Analytics Dashboard</span>
     </a>
 </li>
 @endif
-@if($can('mis_reports_guard') || $isSuper || $canPerfFin)
+{{-- PMS/Accounts: never show MIS/Scheduled. Other roles: explicit guard, super, or PerfFin. --}}
+@if(! $hideMisScheduledNav && ($can('mis_reports_guard') || $isSuper || $canPerfFin))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.mis-reports', 'goal.mis-reports.*') ? 'active' : '' }}" href="{{ route('goal.mis-reports') }}">
         <i class="bi bi-file-earmark-bar-graph"></i> <span class="nav-label">MIS Reports</span>
     </a>
 </li>
 @endif
-@if($can('scheduled_reports_guard') || $isSuper || $canPerfFin)
+@if(! $hideMisScheduledNav && ($can('scheduled_reports_guard') || $isSuper || $canPerfFin))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.scheduled-reports.*') ? 'active' : '' }}" href="{{ route('goal.scheduled-reports.index') }}">
         <i class="bi bi-calendar2-check"></i> <span class="nav-label">Scheduled Reports</span>

@@ -267,11 +267,19 @@ class GoalScheduledReportController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        if (in_array($roleKey, ['pms', 'accounts'], true)
+            && ! $user->hasCrmPermission('scheduled_reports_guard')
+            && ! $user->isSuperAdmin()) {
+            abort(403, 'Scheduled Reports are not available for this role.');
+        }
+
         $can = $user->isSuperAdmin()
+            || $user->hasCrmPermission('scheduled_reports_guard')
             || $user->hasCrmPermission('view_targets_guard')
             || $user->hasCrmPermission('manage_targets_guard')
             || $user->hasCrmPermission('branch_mis_guard')
-            || $user->hasCrmPermission('revenue_ledger_guard');
+            || ($user->hasCrmPermission('revenue_ledger_guard') && ! in_array($roleKey, ['pms', 'accounts'], true));
         if (! $can) {
             abort(403, 'Unauthorized action.');
         }

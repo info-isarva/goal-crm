@@ -13,14 +13,22 @@
         'blue' => 't-blue', 'teal' => 't-teal', 'amber' => 't-amber',
         'green' => 't-green', 'purple' => 't-purple', 'red' => 't-red',
     ];
-    $sections = [
-        'overview' => ['Overview', 'bi-grid-1x2-fill'],
-        'leads' => ['Lead Analytics', 'bi-people-fill'],
-        'processing' => ['Processing', 'bi-layers-fill'],
-        'disbursement' => ['Disbursement', 'bi-coin'],
-        'revenue' => ['Revenue & Payout', 'bi-currency-rupee'],
-        'performance' => ['Performance', 'bi-trophy-fill'],
-    ];
+    $isPmsAnalytics = ($dash['view_mode'] ?? '') === 'pms' || ($dash['role_key'] ?? '') === 'pms';
+    $isAccountsAnalytics = ($dash['role_key'] ?? '') === 'accounts';
+    $hideScheduleReports = $isPmsAnalytics || $isAccountsAnalytics;
+    $sections = $isPmsAnalytics
+        ? [
+            'overview' => ['Overview', 'bi-grid-1x2-fill'],
+            'verification' => ['Verification', 'bi-shield-check'],
+        ]
+        : [
+            'overview' => ['Overview', 'bi-grid-1x2-fill'],
+            'leads' => ['Lead Analytics', 'bi-people-fill'],
+            'processing' => ['Processing', 'bi-layers-fill'],
+            'disbursement' => ['Disbursement', 'bi-coin'],
+            'revenue' => ['Revenue & Payout', 'bi-currency-rupee'],
+            'performance' => ['Performance', 'bi-trophy-fill'],
+        ];
     $dateFromLabel = !empty($f['date_from']) ? \Carbon\Carbon::parse($f['date_from'])->format('d M Y') : '';
     $dateToLabel = !empty($f['date_to']) ? \Carbon\Carbon::parse($f['date_to'])->format('d M Y') : '';
     $dateRangeLabel = trim($dateFromLabel.($dateFromLabel && $dateToLabel ? ' - ' : '').$dateToLabel);
@@ -147,6 +155,7 @@
     display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-bottom:1.1rem;
     align-items:stretch
 }
+.ga-hub .pd-kpi-row.is-pms{grid-template-columns:repeat(4,minmax(0,1fr))}
 
 .ga-hub a.ga-kpi{text-decoration:none;color:inherit;display:block;min-width:0;height:100%;transition:transform .15s ease,box-shadow .15s ease}
 .ga-hub a.ga-kpi:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(15,23,42,.1)}
@@ -391,6 +400,26 @@
 .ga-hub .prio.danger{background:#fef2f2;color:#dc2626}
 .ga-hub .prio.warning{background:#fff7ed;color:#ea580c}
 .ga-hub .prio.success{background:#ecfdf5;color:#16a34a}
+.ga-hub .ga-sla-analytics{display:flex;flex-direction:column;gap:.75rem}
+.ga-hub .ga-sla-analytics-top{display:flex;align-items:flex-end;justify-content:space-between;gap:.75rem}
+.ga-hub .ga-sla-analytics-top .pct{font-size:1.7rem;font-weight:800;color:#0f172a;line-height:1;letter-spacing:-.02em}
+.ga-hub .ga-sla-analytics-top .pct span{display:inline-block;margin-left:.3rem;font-size:.74rem;font-weight:600;color:#64748b}
+.ga-hub .ga-sla-analytics-top .meta{text-align:right;font-size:.78rem;font-weight:650;color:#475569;line-height:1.45}
+.ga-hub .ga-sla-analytics-top .meta strong{color:#0f172a;font-weight:800}
+.ga-hub .ga-sla-prog{height:8px;background:#eef2f7;border-radius:999px;overflow:hidden}
+.ga-hub .ga-sla-prog>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed 0%,var(--theme-primary,#0d9488) 100%)}
+.ga-hub .ga-sla-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem}
+.ga-hub .ga-sla-metrics .m{
+    background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:.55rem .4rem;text-align:center
+}
+.ga-hub .ga-sla-metrics .m strong{display:block;font-size:.9rem;font-weight:800;color:#0f172a;line-height:1.1}
+.ga-hub .ga-sla-metrics .m span{display:block;margin-top:.15rem;font-size:.64rem;font-weight:600;color:#64748b}
+.ga-hub .ga-aging-list{display:flex;flex-direction:column;gap:.65rem}
+.ga-hub .ga-aging-row{display:grid;grid-template-columns:minmax(72px,90px) minmax(0,1fr) auto;gap:10px;align-items:center}
+.ga-hub .ga-aging-row .lbl{font-size:.76rem;font-weight:700;color:#334155}
+.ga-hub .ga-aging-row .bar{height:8px;background:#eef2f7;border-radius:999px;overflow:hidden}
+.ga-hub .ga-aging-row .bar>span{display:block;height:100%;border-radius:999px}
+.ga-hub .ga-aging-row .val{font-size:.78rem;font-weight:800;color:#0f172a;min-width:1.5rem;text-align:right}
 .ga-hub .view-all{
     font-size:.78rem;font-weight:750;color:#2563eb;text-decoration:none;white-space:nowrap;
     min-height:36px;padding:.35rem .55rem;border-radius:8px;display:inline-flex;align-items:center;
@@ -583,6 +612,10 @@
     .ga-hub .ga-filters{grid-template-columns:repeat(4,minmax(0,1fr)) auto}
     .ga-hub .ga-filter-actions{grid-column:1/-1;justify-content:flex-end}
     .ga-hub .pd-kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .ga-hub .pd-kpi-row.is-pms{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:1199.98px){
+    .ga-hub .pd-kpi-row.is-pms{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media (max-width:1200px){
     .ga-hub .ga-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -698,7 +731,9 @@
             <span class="ga-hero-ico" aria-hidden="true"><i class="bi bi-bar-chart-fill"></i></span>
             <div class="ga-hero-copy">
                 <h1 class="pd-title">Analytics Dashboard</h1>
-                <p class="pd-sub">Real-time insights on leads, processing, disbursement, revenue and team performance.</p>
+                <p class="pd-sub">{{ $isPmsAnalytics
+                    ? 'Verification queue, SLA progress and PMS workload for your scope.'
+                    : 'Real-time insights on leads, processing, disbursement, revenue and team performance.' }}</p>
             </div>
         </div>
         <div class="ga-hero-actions">
@@ -729,18 +764,29 @@
                         </a>
                     </li>
                     <li><hr class="dropdown-divider"></li>
-                    <li><h6 class="dropdown-header">MIS Reports</h6></li>
+                    <li><h6 class="dropdown-header">Related Exports</h6></li>
+                    @if($isPmsAnalytics)
+                    <li><a class="dropdown-item" href="{{ route('goal.pms.index') }}"><i class="bi bi-shield-check me-2"></i>PMS Queue</a></li>
+                    <li><a class="dropdown-item" href="{{ route('goal.cases.export') }}"><i class="bi bi-folder2-open me-2"></i>Loan Cases</a></li>
+                    @elseif($isAccountsAnalytics)
+                    <li><a class="dropdown-item" href="{{ route('goal.revenue-ledger.export', ['date_from' => $f['date_from'] ?? null, 'date_to' => $f['date_to'] ?? null]) }}"><i class="bi bi-cash-stack me-2"></i>Revenue Ledger</a></li>
+                    <li><a class="dropdown-item" href="{{ route('goal.payouts.export') }}"><i class="bi bi-wallet2 me-2"></i>Payout Ageing</a></li>
+                    <li><a class="dropdown-item" href="{{ route('goal.accounts.index') }}"><i class="bi bi-journal-check me-2"></i>Accounts Queue</a></li>
+                    @else
                     <li><a class="dropdown-item" href="{{ route('goal.branch-mis.export', ['date_from' => $f['date_from'] ?? null, 'date_to' => $f['date_to'] ?? null]) }}"><i class="bi bi-building me-2"></i>Branch MIS</a></li>
                     <li><a class="dropdown-item" href="{{ route('goal.revenue-ledger.export', ['date_from' => $f['date_from'] ?? null, 'date_to' => $f['date_to'] ?? null]) }}"><i class="bi bi-cash-stack me-2"></i>Revenue Ledger</a></li>
                     <li><a class="dropdown-item" href="{{ route('goal.payouts.export') }}"><i class="bi bi-wallet2 me-2"></i>Payout Ageing</a></li>
                     <li><a class="dropdown-item" href="{{ route('goal.cases.export') }}"><i class="bi bi-folder2-open me-2"></i>Loan Cases</a></li>
+                    @endif
                 </ul>
             </div>
+            @unless($hideScheduleReports)
             <button type="button" class="ga-btn ga-btn-schedule" data-bs-toggle="modal" data-bs-target="#gaScheduleModal">
                 <i class="bi bi-calendar3"></i>
                 <span class="btn-full">Schedule Report</span>
                 <span class="btn-short">Schedule</span>
             </button>
+            @endunless
         </div>
     </div>
 
@@ -801,6 +847,7 @@
                 @endforeach
             </select>
         </div>
+        @unless($isPmsAnalytics)
         <div>
             <label>Product</label>
             <select name="product" class="form-select">
@@ -819,6 +866,7 @@
                 @endforeach
             </select>
         </div>
+        @endunless
         <div class="ga-filter-actions">
             <button type="submit" class="ga-btn-apply">
                 <i class="bi bi-check2-circle"></i>
@@ -907,12 +955,14 @@
         const data = readChartData();
         const trend = data.trend || {};
         const caseStatus = data.case_status || {};
+        const isPmsTrend = data.is_pms || trend.mode === 'pms_verification';
         const teal = getComputedStyle(document.documentElement).getPropertyValue('--theme-primary').trim() || '#0d9488';
         const blue = '#2563eb';
-        const disbData = trend.disbursement_cr || [];
-        const revData = trend.revenue_lac || [];
-        const maxDisb = Math.max(0, ...disbData.map(Number));
-        const maxRev = Math.max(0, ...revData.map(Number));
+        const green = '#16a34a';
+        const primarySeries = isPmsTrend ? (trend.verified || trend.disbursement_cr || []) : (trend.disbursement_cr || []);
+        const secondarySeries = isPmsTrend ? (trend.inflow || trend.revenue_lac || []) : (trend.revenue_lac || []);
+        const maxPrimary = Math.max(0, ...primarySeries.map(Number));
+        const maxSecondary = Math.max(0, ...secondarySeries.map(Number));
 
         const trendEl = document.getElementById('gaTrendChart');
         if (trendEl) {
@@ -922,8 +972,8 @@
                     labels: trend.labels || [],
                     datasets: [
                         {
-                            label: 'Revenue (₹ Lac)',
-                            data: revData,
+                            label: isPmsTrend ? 'Queue Inflow' : 'Revenue (₹ Lac)',
+                            data: secondarySeries,
                             borderColor: blue,
                             backgroundColor: 'rgba(37,99,235,.16)',
                             borderWidth: 2.5,
@@ -938,9 +988,9 @@
                             order: 2
                         },
                         {
-                            label: 'Disbursement (₹ Cr)',
-                            data: disbData,
-                            borderColor: teal,
+                            label: isPmsTrend ? 'Verified' : 'Disbursement (₹ Cr)',
+                            data: primarySeries,
+                            borderColor: isPmsTrend ? green : teal,
                             backgroundColor: 'transparent',
                             borderWidth: 2.5,
                             tension: .35,
@@ -948,7 +998,7 @@
                             pointRadius: 4,
                             pointHoverRadius: 5,
                             pointBackgroundColor: '#fff',
-                            pointBorderColor: teal,
+                            pointBorderColor: isPmsTrend ? green : teal,
                             pointBorderWidth: 2,
                             yAxisID: 'y',
                             order: 1
@@ -978,6 +1028,11 @@
                                 },
                                 label: function (ctx) {
                                     const v = Number(ctx.parsed.y || 0);
+                                    if (isPmsTrend) {
+                                        return ctx.dataset.yAxisID === 'y'
+                                            ? (' Verified: ' + Math.round(v))
+                                            : (' Queue Inflow: ' + Math.round(v));
+                                    }
                                     if (ctx.dataset.yAxisID === 'y') {
                                         return ' Disbursement: ₹ ' + v.toFixed(2) + ' Cr';
                                     }
@@ -991,28 +1046,38 @@
                             type: 'linear',
                             position: 'left',
                             beginAtZero: true,
-                            suggestedMax: niceMax(maxDisb, 1),
+                            suggestedMax: niceMax(maxPrimary, isPmsTrend ? 2 : 1),
                             title: {
                                 display: true,
-                                text: 'Disbursement (₹ Cr)',
+                                text: isPmsTrend ? 'Verified' : 'Disbursement (₹ Cr)',
                                 color: '#64748b',
                                 font: { size: 10, weight: '600' }
                             },
-                            ticks: { font: { size: 10 }, color: '#94a3b8', maxTicksLimit: 8 },
+                            ticks: {
+                                font: { size: 10 },
+                                color: '#94a3b8',
+                                maxTicksLimit: 8,
+                                precision: isPmsTrend ? 0 : undefined
+                            },
                             grid: { color: '#f1f5f9' }
                         },
                         y1: {
                             type: 'linear',
                             position: 'right',
                             beginAtZero: true,
-                            suggestedMax: niceMax(maxRev, 1),
+                            suggestedMax: niceMax(maxSecondary, isPmsTrend ? 2 : 1),
                             title: {
                                 display: true,
-                                text: 'Revenue (₹ Lac)',
+                                text: isPmsTrend ? 'Queue Inflow' : 'Revenue (₹ Lac)',
                                 color: '#64748b',
                                 font: { size: 10, weight: '600' }
                             },
-                            ticks: { font: { size: 10 }, color: '#94a3b8', maxTicksLimit: 8 },
+                            ticks: {
+                                font: { size: 10 },
+                                color: '#94a3b8',
+                                maxTicksLimit: 8,
+                                precision: isPmsTrend ? 0 : undefined
+                            },
                             grid: { drawOnChartArea: false }
                         },
                         x: {
