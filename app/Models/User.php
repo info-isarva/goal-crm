@@ -310,8 +310,11 @@ class User extends Authenticatable implements MustVerifyEmail
             // Case ops hubs (legacy edit_case_workspace still grants sub-modules)
             'customer_visits_guard' => ['edit_case_workspace_guard'],
             'case_documents_guard' => ['edit_case_workspace_guard'],
-            'bank_processing_guard' => ['edit_case_workspace_guard'],
-            'sanction_disbursement_guard' => ['edit_case_workspace_guard', 'record_disbursement_guard'],
+            // Banking hub / edits — not implied by general workspace edit
+            'bank_processing_guard' => ['edit_case_banking_guard', 'sanction_disbursement_guard'],
+            'sanction_disbursement_guard' => ['edit_case_banking_guard', 'record_disbursement_guard'],
+            // Assign to SM role for permanent Banking Add/Edit (option A)
+            'edit_case_banking_guard' => ['bank_processing_guard', 'sanction_disbursement_guard'],
             // Product catalog masters (Goal Masters / Settings Data & Catalog)
             'manage_crm_product_category_guard' => ['manage_products_guard', 'manage_crm_product_guard'],
             'create_crm_product_category_guard' => ['manage_crm_product_category_guard', 'manage_products_guard', 'manage_crm_product_guard'],

@@ -43,6 +43,10 @@
     }
     $consent = $cd['consent'] ?? null;
     $canEdit = $canEdit ?? false;
+    $canEditBanking = $canEditBanking ?? $canEdit;
+    $canManageBankingAccess = $canManageBankingAccess ?? false;
+    $bankingEditors = $bankingEditors ?? collect();
+    $bankingShareCandidates = $bankingShareCandidates ?? collect();
     $canAdvanceStatus = $canAdvanceStatus ?? false;
     $workspaceLocked = $workspaceLocked ?? false;
     $canDisburse = $canDisburse ?? false;
@@ -355,6 +359,10 @@
 .cw-page .cw-stage-optional{font-size:.82rem;color:#2563eb;font-style:italic;font-weight:500}
 .cw-page .cw-stage-note{font-size:.84rem;color:#334155;font-weight:500;line-height:1.35;display:inline-block;max-width:100%}
 .cw-page .cw-stage-note-label{color:#64748b;font-weight:600}
+.cw-page .cw-stage-amt{
+    display:inline-flex;align-items:center;gap:4px;font-size:.84rem;font-weight:700;color:#0f172a;
+    font-variant-numeric:tabular-nums;
+}
 .cw-page .cw-stage-details{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .cw-page .cw-stage-file{
     display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:.28rem .7rem;border-radius:999px;
@@ -364,6 +372,13 @@
 .cw-page .cw-stage-file:hover{background:#dbeafe;color:#1e40af}
 .cw-page .cw-stage-updated{font-size:.82rem;color:#475569;font-weight:500;white-space:nowrap}
 .cw-page .cw-stage-complete-form{margin:0;display:inline-flex}
+.cw-page .cw-disb-locked{
+    display:flex;align-items:flex-start;gap:12px;padding:1rem 1.1rem;margin:.35rem 0 .2rem;
+    border-radius:12px;background:#f8fafc;border:1px dashed #cbd5e1;color:#64748b;
+}
+.cw-page .cw-disb-locked i{font-size:1.1rem;color:#94a3b8;margin-top:2px}
+.cw-page .cw-disb-locked strong{display:block;color:#334155;font-size:.9rem;margin-bottom:2px}
+.cw-page .cw-disb-locked div div{font-size:.8rem;line-height:1.4}
 .cw-page .cw-table-card .cw-table-note{
     padding:.55rem .15rem 0;margin-top:.35rem;font-size:.75rem;color:#94A3B8;font-style:italic;border-top:0;
 }
@@ -451,6 +466,11 @@
 .cw-page .cw-tab.active i{color:#fff}
 .cw-page .cw-tab.active + .cw-tab::before,
 .cw-page .cw-tab.active::before{display:none}
+.cw-page .cw-tab .cw-tab-lock{
+    font-size:.68rem;opacity:.75;margin-left:1px;
+}
+.cw-page .cw-tab.is-locked:not(.active) .cw-tab-lock{color:#b45309}
+.cw-page .cw-tab.active .cw-tab-lock{color:#fff;opacity:.9}
 .cw-page .cw-subnav{
     display:flex;flex-wrap:wrap;gap:6px;margin:0 0 .85rem;padding:.55rem;
     background:#fff;border:1px solid #e8edf5;border-radius:12px;
@@ -1542,10 +1562,27 @@
     @endif
 
     {{-- Tabs (consolidated; role-filtered via $workspaceTabs) --}}
-    <div class="cw-tabs" role="tablist">
+    @php
+        $tabsLocked = ! empty($workspaceLocked) && empty($canEdit) && empty($canEditBanking);
+        $lockedTabKeys = ['overview', 'customer', 'recommendation', 'banking', 'documents'];
+    @endphp
+    <div class="cw-tabs {{ $tabsLocked ? 'is-workspace-locked' : '' }}" role="tablist">
         @foreach(($workspaceTabs ?? []) as $key => $meta)
-            <button type="button" class="cw-tab {{ $activeTab === $key ? 'active' : '' }}" data-cw-tab="{{ $key }}" role="tab" aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}">
+            @php
+                $tabIsLocked = in_array($key, $lockedTabKeys, true) && (
+                    $key === 'banking'
+                        ? (! empty($workspaceLocked) && empty($canEditBanking))
+                        : (! empty($workspaceLocked) && empty($canEdit))
+                );
+            @endphp
+            <button type="button"
+                    class="cw-tab {{ $activeTab === $key ? 'active' : '' }} {{ $tabIsLocked ? 'is-locked' : '' }}"
+                    data-cw-tab="{{ $key }}"
+                    role="tab"
+                    aria-selected="{{ $activeTab === $key ? 'true' : 'false' }}"
+                    @if($tabIsLocked) title="Locked — edits disabled" @endif>
                 <i class="bi {{ $meta['icon'] }}"></i><span>{{ $meta['label'] }}</span>
+                @if($tabIsLocked)<i class="bi bi-lock-fill cw-tab-lock" aria-hidden="true"></i>@endif
             </button>
         @endforeach
     </div>
@@ -2188,8 +2225,10 @@
 
     {{-- ===================== BANKING (Lender Applications) ===================== --}}
     <div class="cw-pane {{ $activeTab === 'banking' ? 'active' : '' }}" data-pane="banking">
+        @include('goal.cases.partials.banking_access_share')
         <div class="cw-section is-active" data-section="lenders">
-            @include('goal.cases.partials.tab_lenders')
+            @include('goal.cases.partials.tab_lenders', ['canEdit' => $canEditBanking])
+            @include('goal.cases.partials.tab_disbursement_details', ['canEdit' => $canEditBanking])
         </div>
     </div>
 

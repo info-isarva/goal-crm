@@ -151,6 +151,18 @@ class SettingsController extends Controller
                 },
             ],
             [
+                'id' => 'goal_commercial_rates',
+                'name' => 'Commercial Rates',
+                'description' => 'Set default Payin % and Payout % used on Disbursement Details and Branch MIS.',
+                'category' => 'Goal Loan CRM',
+                'icon' => 'bi-percent',
+                'icon_color' => '#15803d',
+                'route' => 'goal_commercial_rates.settings.edit',
+                'callable' => function ($user) {
+                    return (int) ($user->crm_role_type ?? -1) === 0;
+                },
+            ],
+            [
                 'id' => 'data_export',
                 'name' => 'Export Data',
                 'description' => 'Export CRM modules (Leads, Deals, Contacts, etc.) to Excel or CSV.',
@@ -421,6 +433,7 @@ class SettingsController extends Controller
             'access.settings.edit' => 'Access Control',
             'weekly_target_alert.settings.edit' => 'Weekly Target Alert Timings',
             'goal_case_required_fields.settings.edit' => 'Loan Case Required Fields',
+            'goal_commercial_rates.settings.edit' => 'Commercial Rates',
             'data_export.index' => 'Export Data',
             'web_forms.index' => 'Web Forms',
             'web_forms.create' => 'New Web Form',
@@ -484,6 +497,7 @@ class SettingsController extends Controller
             'access.settings.',
             'weekly_target_alert.settings.',
             'goal_case_required_fields.settings.',
+            'goal_commercial_rates.settings.',
             'data_export.',
             'web_forms.',
             'social_ads.',

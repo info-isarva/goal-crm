@@ -26,6 +26,7 @@ class Company extends Model
         'weekly_target_alert_afternoon',
         'weekly_target_alert_evening',
         'goal_case_required_fields',
+        'goal_commercial_rates',
         'expire_date',
     ];
 
@@ -38,6 +39,7 @@ class Company extends Model
         'social_ads_enabled' => 'boolean',
         'weekly_target_alert_enabled' => 'boolean',
         'goal_case_required_fields' => 'array',
+        'goal_commercial_rates' => 'array',
         'expire_date' => 'date',
     ];
 

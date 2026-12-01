@@ -117,6 +117,7 @@ class GoalRolesPermissionsSeeder extends Seeder
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Customer Visits & Follow-ups', 'guard' => 'customer_visits_guard', 'desc' => 'Visits, tasks and follow-ups'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Documents', 'guard' => 'case_documents_guard', 'desc' => 'Case documents hub'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Bank Processing', 'guard' => 'bank_processing_guard', 'desc' => 'Lenders and bank queries'],
+            ['parent' => 'Goal Allocation & Cases', 'name' => 'Edit Case Banking', 'guard' => 'edit_case_banking_guard', 'desc' => 'Allow Add/Edit on Banking (lender stages & disbursement). Give this to SM for permanent access on all cases'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Sanction & Disbursement', 'guard' => 'sanction_disbursement_guard', 'desc' => 'Sanction and disbursement hub'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Record Disbursement', 'guard' => 'record_disbursement_guard', 'desc' => 'Mark verified disbursement'],
             // Post-Disbursement
@@ -202,7 +203,7 @@ class GoalRolesPermissionsSeeder extends Seeder
             6 => [ // RD — can create/open cases across region
                 'goal_analytics_guard', 'mis_reports_guard', 'scheduled_reports_guard',
                 'view_leads_guard', 'import_contacts_guard', 'split_contacts_guard',
-                'view_loan_cases_guard', 'edit_case_workspace_guard',
+                'view_loan_cases_guard', 'edit_case_workspace_guard', 'edit_case_banking_guard',
                 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
                 'view_targets_guard',
                 'branch_mis_guard', 'revenue_ledger_guard', 'manage_users_guard', 'manage_org_units_guard',
@@ -214,7 +215,7 @@ class GoalRolesPermissionsSeeder extends Seeder
             7 => [ // Cluster Head — can create/open cases in cluster
                 'goal_analytics_guard', 'mis_reports_guard',
                 'view_leads_guard', 'import_contacts_guard', 'split_contacts_guard',
-                'view_loan_cases_guard', 'edit_case_workspace_guard',
+                'view_loan_cases_guard', 'edit_case_workspace_guard', 'edit_case_banking_guard',
                 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
                 'view_targets_guard', 'manage_targets_guard',
                 'branch_mis_guard', 'revenue_ledger_guard', 'manage_users_guard', 'view_audit_logs_guard',
@@ -227,6 +228,7 @@ class GoalRolesPermissionsSeeder extends Seeder
                 'vrm_calling_guard', 'view_leads_guard', 'create_lead_guard', 'channel_lead_guard',
                 'import_contacts_guard', 'split_contacts_guard',
                 'bm_allocation_guard', 'view_loan_cases_guard', 'edit_case_workspace_guard',
+                'edit_case_banking_guard',
                 'customer_visits_guard', 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
                 'view_targets_guard', 'manage_targets_guard', 'branch_mis_guard', 'revenue_ledger_guard',
                 'manage_users_guard',
@@ -236,20 +238,20 @@ class GoalRolesPermissionsSeeder extends Seeder
             9 => [ // VRM — calling only; masters assigned separately if needed
                 'vrm_calling_guard', 'create_lead_guard', 'channel_lead_guard', 'view_leads_guard',
             ],
-            10 => [ // JSM
+            10 => [ // JSM — customer workspace yes; Banking via role A or BM case share B
                 'view_leads_guard', 'view_loan_cases_guard', 'edit_case_workspace_guard',
-                'customer_visits_guard', 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
-                'record_disbursement_guard', 'branch_mis_guard', 'revenue_ledger_guard',
+                'customer_visits_guard', 'case_documents_guard',
+                'branch_mis_guard', 'revenue_ledger_guard',
             ],
-            11 => [ // SM
+            11 => [ // SM — customer workspace yes; Banking via role A or BM case share B
                 'view_leads_guard', 'view_loan_cases_guard', 'edit_case_workspace_guard',
-                'customer_visits_guard', 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
-                'record_disbursement_guard', 'branch_mis_guard', 'revenue_ledger_guard',
+                'customer_visits_guard', 'case_documents_guard',
+                'branch_mis_guard', 'revenue_ledger_guard',
             ],
-            12 => [ // SSM
+            12 => [ // SSM — customer workspace yes; Banking via role A or BM case share B
                 'view_leads_guard', 'view_loan_cases_guard', 'edit_case_workspace_guard',
-                'customer_visits_guard', 'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
-                'record_disbursement_guard', 'branch_mis_guard', 'revenue_ledger_guard',
+                'customer_visits_guard', 'case_documents_guard',
+                'branch_mis_guard', 'revenue_ledger_guard',
             ],
             13 => [ // PMS
                 'pms_verification_guard', 'view_loan_cases_guard', 'case_documents_guard', 'revenue_ledger_guard',

@@ -244,9 +244,12 @@
             <div class="modal-body">
                 <div class="cw-login-lender" id="cwSanctionUploadLender"><i class="bi bi-bank2"></i> <span>—</span></div>
                 <div class="cw-existing-file" id="cwSanctionExistingFile"></div>
-                <label class="form-label" for="cwSanctionUploadFile">Sanction file <span class="text-danger">*</span></label>
+                <label class="form-label" for="cwSanctionUploadAmount">Sanctioned amount <span class="text-danger">*</span></label>
+                <input type="number" name="sanction_amount" id="cwSanctionUploadAmount" class="form-control" required min="0.01" step="0.01" placeholder="Enter sanctioned amount">
+                <div class="form-text mb-3">Amount approved / sanctioned by the bank.</div>
+                <label class="form-label" for="cwSanctionUploadFile">Sanction file <span class="text-danger" id="cwSanctionFileRequiredMark">*</span></label>
                 <input type="file" name="file" id="cwSanctionUploadFile" class="form-control" required accept=".pdf,.jpg,.jpeg,.png,.webp">
-                <div class="form-text mb-3">PDF or image, max 10 MB. Required before marking Sanction completed.</div>
+                <div class="form-text mb-3" id="cwSanctionFileHelp">PDF or image, max 10 MB. Required before marking Sanction completed.</div>
                 <label class="form-label" for="cwSanctionUploadNote">Note <span class="text-muted fw-semibold">(optional)</span></label>
                 <textarea name="note" id="cwSanctionUploadNote" class="form-control" maxlength="2000" rows="3" placeholder="Optional note"></textarea>
             </div>
@@ -848,15 +851,30 @@
             if (!btn) return;
             var form = document.getElementById('cwSanctionUploadForm');
             var fileInput = document.getElementById('cwSanctionUploadFile');
+            var amountInput = document.getElementById('cwSanctionUploadAmount');
             var note = document.getElementById('cwSanctionUploadNote');
             var lenderEl = document.getElementById('cwSanctionUploadLender');
             var existing = document.getElementById('cwSanctionExistingFile');
+            var fileReqMark = document.getElementById('cwSanctionFileRequiredMark');
+            var fileHelp = document.getElementById('cwSanctionFileHelp');
             var action = btn.getAttribute('data-sanction-upload-action') || '';
             var lender = btn.getAttribute('data-lender-name') || 'Lender application';
             var currentNote = btn.getAttribute('data-note') || '';
             var fileName = btn.getAttribute('data-file-name') || '';
+            var hasFile = btn.getAttribute('data-has-file') === '1';
+            var currentAmount = btn.getAttribute('data-sanction-amount') || '';
             if (form) form.action = action;
-            if (fileInput) fileInput.value = '';
+            if (fileInput) {
+                fileInput.value = '';
+                fileInput.required = !hasFile;
+            }
+            if (fileReqMark) fileReqMark.style.display = hasFile ? 'none' : '';
+            if (fileHelp) {
+                fileHelp.textContent = hasFile
+                    ? 'Leave empty to keep the current file, or choose a new file to replace it.'
+                    : 'PDF or image, max 10 MB. Required before marking Sanction completed.';
+            }
+            if (amountInput) amountInput.value = currentAmount;
             if (note) note.value = currentNote;
             if (existing) {
                 if (fileName) {
@@ -872,7 +890,7 @@
                 if (nameSpan) nameSpan.textContent = lender;
                 else lenderEl.textContent = lender;
             }
-            setTimeout(function () { if (fileInput) fileInput.focus(); }, 180);
+            setTimeout(function () { if (amountInput) amountInput.focus(); }, 180);
         });
     }
 

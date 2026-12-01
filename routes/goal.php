@@ -155,12 +155,16 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::post('cases/{case}/documents/meta', [GoalCaseWorkspaceController::class, 'updateDocumentMeta'])->name('cases.documents.meta');
     Route::post('cases/{case}/documents/receive', [GoalCaseWorkspaceController::class, 'receiveDocument'])->name('cases.documents.receive');
     Route::post('cases/{case}/documents/verify', [GoalCaseWorkspaceController::class, 'verifyDocument'])->name('cases.documents.verify');
+    Route::post('cases/{case}/banking-access', [GoalLoanCaseController::class, 'grantBankingAccess'])->name('cases.banking-access.grant');
+    Route::delete('cases/{case}/banking-access', [GoalLoanCaseController::class, 'revokeBankingAccess'])->name('cases.banking-access.revoke');
     Route::post('cases/{case}/bank-applications', [GoalCaseWorkspaceController::class, 'storeApplication'])->name('cases.bank-applications.store');
     Route::patch('bank-applications/{application}/login-id', [GoalCaseWorkspaceController::class, 'updateApplicationLoginId'])->name('bank-applications.login-id');
     Route::patch('bank-applications/{application}/process-stage-note', [GoalCaseWorkspaceController::class, 'saveProcessStageNote'])->name('bank-applications.process-stage-note');
     Route::post('bank-applications/{application}/sanction-stage-upload', [GoalCaseWorkspaceController::class, 'saveSanctionStageUpload'])->name('bank-applications.sanction-stage-upload');
     Route::get('bank-applications/{application}/sanction-stage-file', [GoalCaseWorkspaceController::class, 'downloadSanctionStageFile'])->name('bank-applications.sanction-stage-file');
     Route::post('bank-applications/{application}/process-stage-complete', [GoalCaseWorkspaceController::class, 'completeProcessStage'])->name('bank-applications.process-stage-complete');
+    Route::patch('bank-applications/{application}/disbursement-details', [GoalCaseWorkspaceController::class, 'saveDisbursementDetails'])->name('bank-applications.disbursement-details');
+    Route::post('bank-applications/{application}/disbursement-report', [GoalCaseWorkspaceController::class, 'reportDisbursementDetails'])->name('bank-applications.disbursement-report');
     Route::patch('bank-applications/{application}/status', [GoalCaseWorkspaceController::class, 'updateApplicationStatus'])->name('bank-applications.status');
     Route::post('bank-applications/{application}/queries', [GoalCaseWorkspaceController::class, 'storeQuery'])->name('bank-applications.queries.store');
     Route::post('bank-queries/{query}/resolve', [GoalCaseWorkspaceController::class, 'resolveQuery'])->name('bank-queries.resolve');

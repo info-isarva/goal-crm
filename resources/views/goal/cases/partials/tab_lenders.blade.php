@@ -186,11 +186,14 @@
                                         $fileName = trim((string) ($stageRow['file_name'] ?? ''));
                                         $isLogin = $stageKey === 'login';
                                         $isSanction = $stageKey === 'sanction';
+                                        $sanctionAmount = $isSanction ? ($stageRow['sanction_amount'] ?? null) : null;
                                         $hasLoginId = filled($ba->application_ref);
                                         $hasSanctionFile = $filePath !== '';
-                                        $canAct = $canEdit && $unlocked && ! $completed;
+                                        $hasSanctionAmount = $isSanction && $sanctionAmount !== null && (float) $sanctionAmount > 0;
+                                        $disbLocked = $ba->disbursementReported();
+                                        $canAct = $canEdit && $unlocked && ! $completed && ! $disbLocked;
                                         $canComplete = $canAct && (
-                                            $isLogin ? $hasLoginId : ($isSanction ? $hasSanctionFile : true)
+                                            $isLogin ? $hasLoginId : ($isSanction ? ($hasSanctionFile && $hasSanctionAmount) : true)
                                         );
                                         $rowClass = $completed ? 'is-done' : ($unlocked ? 'is-active' : 'is-locked');
                                         $statusKey = $completed ? 'completed' : ($unlocked ? 'progress' : 'locked');
@@ -230,24 +233,34 @@
                                                     <span class="cw-login-id is-missing">Not added</span>
                                                 @endif
                                             @elseif($isSanction)
-                                                @if($hasSanctionFile)
+                                                @if($hasSanctionFile || $hasSanctionAmount)
                                                     <div class="cw-stage-details">
-                                                        <button type="button"
-                                                                class="cw-stage-file"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#cwSanctionPreviewModal"
-                                                                data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
-                                                                data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
-                                                                data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
-                                                            <i class="bi bi-file-earmark-pdf"></i>
-                                                            {{ $fileName !== '' ? $fileName : 'View file' }}
-                                                        </button>
+                                                        @if($hasSanctionFile)
+                                                            <button type="button"
+                                                                    class="cw-stage-file"
+                                                                    data-bs-toggle="modal"
+                                                                    data-bs-target="#cwSanctionPreviewModal"
+                                                                    data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
+                                                                    data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
+                                                                    data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
+                                                                <i class="bi bi-file-earmark-pdf"></i>
+                                                                {{ $fileName !== '' ? $fileName : 'View file' }}
+                                                            </button>
+                                                        @endif
+                                                        @if($hasSanctionAmount)
+                                                            <span class="cw-stage-amt">
+                                                                Sanctioned:
+                                                                ₹ {{ number_format((float) $sanctionAmount, 0) }}
+                                                            </span>
+                                                        @else
+                                                            <span class="cw-stage-muted">Amount not added</span>
+                                                        @endif
                                                         @if(filled($note))
                                                             <span class="cw-stage-note" title="{{ $note }}">{{ \Illuminate\Support\Str::limit($note, 70) }}</span>
                                                         @endif
                                                     </div>
                                                 @else
-                                                    <span class="cw-stage-muted">File required</span>
+                                                    <span class="cw-stage-muted">File & amount required</span>
                                                 @endif
                                             @elseif(filled($note))
                                                 <span class="cw-stage-note" title="{{ $note }}">
@@ -264,7 +277,7 @@
                                         <td data-label="Action">
                                             <div class="cw-stage-actions">
                                                 @if($isLogin)
-                                                    @if($canEdit)
+                                                    @if($canEdit && ! $disbLocked)
                                                         <button type="button"
                                                                 class="btn cw-stage-btn"
                                                                 data-bs-toggle="modal"
@@ -276,10 +289,10 @@
                                                             {{ $hasLoginId ? 'Edit Login ID' : 'Add Login ID' }}
                                                         </button>
                                                     @else
-                                                        <span class="cw-stage-dash">—</span>
+                                                        <span class="cw-stage-dash">{{ ($disbLocked || ! $canEdit) ? 'Locked' : '—' }}</span>
                                                     @endif
                                                 @elseif($isSanction)
-                                                    @if($canEdit && $unlocked)
+                                                    @if($canEdit && $unlocked && ! $disbLocked)
                                                         <button type="button"
                                                                 class="btn cw-stage-btn"
                                                                 data-bs-toggle="modal"
@@ -287,17 +300,23 @@
                                                                 data-sanction-upload-action="{{ route('goal.bank-applications.sanction-stage-upload', $ba) }}"
                                                                 data-lender-name="{{ $ba->lender_name }}"
                                                                 data-note="{{ $note }}"
-                                                                data-file-name="{{ $fileName }}">
+                                                                data-file-name="{{ $fileName }}"
+                                                                data-has-file="{{ $hasSanctionFile ? '1' : '0' }}"
+                                                                data-sanction-amount="{{ $hasSanctionAmount ? (string) $sanctionAmount : '' }}">
                                                             <i class="bi bi-upload"></i>
-                                                            {{ $hasSanctionFile || $completed ? 'Upload / Replace File' : 'Upload File' }}
+                                                            {{ $hasSanctionFile || $completed ? 'Update Sanction' : 'Upload File' }}
                                                         </button>
+                                                    @elseif($disbLocked || ! $canEdit)
+                                                        <span class="cw-stage-dash">Locked</span>
                                                     @elseif(! $unlocked)
                                                         <span class="cw-stage-dash">—</span>
                                                     @else
                                                         <span class="cw-stage-dash">—</span>
                                                     @endif
                                                 @else
-                                                    @if($canAct)
+                                                    @if($disbLocked || ! $canEdit)
+                                                        <span class="cw-stage-dash">Locked</span>
+                                                    @elseif($canAct)
                                                         <button type="button"
                                                                 class="btn cw-stage-btn"
                                                                 data-bs-toggle="modal"

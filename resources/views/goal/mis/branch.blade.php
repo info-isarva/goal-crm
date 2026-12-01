@@ -406,7 +406,7 @@
                             <div class="pd-empty">
                                 <i class="bi bi-clipboard-data"></i>
                                 <div style="font-weight:700;color:#334155;margin-bottom:4px">No Branch MIS rows for this filter</div>
-                                <div>Create or open a loan case, fill the Branch MIS tab, then refresh this page.</div>
+                                <div>Create or open a loan case, complete Banking disbursement details, then refresh this page.</div>
                             </div>
                         </td>
                     </tr>

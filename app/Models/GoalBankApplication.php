@@ -76,6 +76,9 @@ class GoalBankApplication extends Model
                 'file_name' => (string) ($row['file_name'] ?? ''),
                 'file_uploaded_at' => $row['file_uploaded_at'] ?? null,
                 'file_uploaded_by' => $row['file_uploaded_by'] ?? null,
+                'sanction_amount' => isset($row['sanction_amount']) && $row['sanction_amount'] !== '' && $row['sanction_amount'] !== null
+                    ? (float) $row['sanction_amount']
+                    : null,
             ];
         }
 
@@ -138,5 +141,64 @@ class GoalBankApplication extends Model
         }
 
         return null;
+    }
+
+    /** @return array<string, mixed> */
+    public function normalizedDisbursementDetails(): array
+    {
+        $stored = is_array($this->process_stages) ? $this->process_stages : [];
+        $row = is_array($stored['disbursement'] ?? null) ? $stored['disbursement'] : [];
+
+        $amount = isset($row['amount']) && $row['amount'] !== '' && $row['amount'] !== null
+            ? (float) $row['amount']
+            : null;
+        $payinPct = isset($row['payin_pct']) && $row['payin_pct'] !== '' && $row['payin_pct'] !== null
+            ? (float) $row['payin_pct']
+            : null;
+        $payoutPct = isset($row['payout_pct']) && $row['payout_pct'] !== '' && $row['payout_pct'] !== null
+            ? (float) $row['payout_pct']
+            : null;
+
+        $payinAmt = ($amount !== null && $payinPct !== null)
+            ? round($amount * ($payinPct / 100), 2)
+            : null;
+        $payoutAmt = ($amount !== null && $payoutPct !== null)
+            ? round($amount * ($payoutPct / 100), 2)
+            : null;
+        $net = ($payinAmt !== null && $payoutAmt !== null)
+            ? round($payinAmt - $payoutAmt, 2)
+            : null;
+
+        return [
+            'amount' => $amount,
+            'payin_pct' => $payinPct,
+            'payout_pct' => $payoutPct,
+            'payin_amt' => $payinAmt,
+            'payout_amt' => $payoutAmt,
+            'net_revenue' => $net,
+            'disbursed_on' => $row['disbursed_on'] ?? null,
+            'bank_reference' => (string) ($row['bank_reference'] ?? ''),
+            'note' => (string) ($row['note'] ?? ''),
+            'updated_at' => $row['updated_at'] ?? null,
+            'updated_by' => $row['updated_by'] ?? null,
+            'reported_at' => $row['reported_at'] ?? null,
+            'reported_by' => $row['reported_by'] ?? null,
+            'disbursement_id' => $row['disbursement_id'] ?? null,
+        ];
+    }
+
+    public function disbursementDetailsReady(): bool
+    {
+        $d = $this->normalizedDisbursementDetails();
+
+        return ($d['amount'] ?? null) !== null
+            && (float) $d['amount'] > 0
+            && ($d['payin_pct'] ?? null) !== null
+            && ($d['payout_pct'] ?? null) !== null;
+    }
+
+    public function disbursementReported(): bool
+    {
+        return filled($this->normalizedDisbursementDetails()['reported_at'] ?? null);
     }
 }

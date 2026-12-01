@@ -314,6 +314,9 @@ Route::middleware(['auth', 'compliance.consent'])->group(function () {
     Route::get('/goal-case-required-fields', [\App\Http\Controllers\GoalCaseRequiredFieldsSettingController::class, 'edit'])->name('goal_case_required_fields.settings.edit');
     Route::post('/goal-case-required-fields', [\App\Http\Controllers\GoalCaseRequiredFieldsSettingController::class, 'update'])->name('goal_case_required_fields.settings.update');
 
+    Route::get('/goal-commercial-rates', [\App\Http\Controllers\GoalCommercialRatesSettingController::class, 'edit'])->name('goal_commercial_rates.settings.edit');
+    Route::post('/goal-commercial-rates', [\App\Http\Controllers\GoalCommercialRatesSettingController::class, 'update'])->name('goal_commercial_rates.settings.update');
+
     Route::get('/data-export', [\App\Http\Controllers\DataExportController::class, 'index'])->name('data_export.index');
     Route::post('/data-export', [\App\Http\Controllers\DataExportController::class, 'export'])->name('data_export.download');
 

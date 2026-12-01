@@ -117,12 +117,12 @@ class GoalBranchMisService
             $mis['source_name'] = $case->lead->channel_partner;
         }
 
-        // Default commercial % from company policy when blank (stored as percent points).
+        // Default commercial % from company Settings (fallback: config/goal.php).
         if ($this->blank($mis['payin_pct'] ?? null)) {
-            $mis['payin_pct'] = round(((float) config('goal.revenue_rate', 0.0035)) * 100, 4);
+            $mis['payin_pct'] = GoalCommercialRates::payinPct();
         }
         if ($this->blank($mis['payout_pct'] ?? null)) {
-            $mis['payout_pct'] = round(((float) config('goal.payout_rate', 0.00875)) * 100, 4);
+            $mis['payout_pct'] = GoalCommercialRates::payoutPct();
         }
 
         return $mis;

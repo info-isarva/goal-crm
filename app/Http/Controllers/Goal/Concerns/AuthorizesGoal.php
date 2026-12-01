@@ -18,6 +18,36 @@ trait AuthorizesGoal
         }
     }
 
+    /**
+     * Role permission (A): edit_case_banking_guard / bank_processing / sanction_disbursement.
+     * Case share (B): user id listed on case.banking_editors.
+     */
+    protected function userCanEditCaseBanking(?GoalLoanCase $case = null, $user = null): bool
+    {
+        $user = $user ?: auth()->user();
+        if (! $user) {
+            return false;
+        }
+        if ($user->isSuperAdmin() || $user->hasCrmPermission('manage_permissions_guard')) {
+            return true;
+        }
+        if ($user->hasCrmPermission('edit_case_banking_guard')) {
+            return true;
+        }
+        if ($case && $case->hasBankingEditor((int) $user->id)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    protected function requireCaseBankingEdit(GoalLoanCase $case): void
+    {
+        if (! $this->userCanEditCaseBanking($case)) {
+            abort(403, 'Banking edit requires permission or case access from BM.');
+        }
+    }
+
     protected function wantsAjaxResponse(?Request $request = null): bool
     {
         $request = $request ?: request();

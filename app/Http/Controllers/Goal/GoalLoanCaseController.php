@@ -1100,9 +1100,12 @@ class GoalLoanCaseController extends Controller
         $canOverrideLock = $user->hasCrmPermission('manage_permissions_guard');
         $canEdit = $user->hasCrmPermission('edit_case_workspace_guard')
             && (! $workspaceLocked || $canOverrideLock);
+        // Banking Add/Edit: role permission (A) or BM case share (B)
+        $canEditBanking = $this->userCanEditCaseBanking($case, $user)
+            && (! $workspaceLocked || $canOverrideLock);
         // Status transitions (e.g. Disbursed → PMS, Rejected → Closed) stay available.
         $canAdvanceStatus = $user->hasCrmPermission('edit_case_workspace_guard') && $next !== [];
-        $canDisburse = $user->hasCrmPermission('record_disbursement_guard')
+        $canDisburse = ($user->hasCrmPermission('record_disbursement_guard') || $canEditBanking)
             && in_array($case->status, ['Sanctioned', 'Disbursed'], true);
         $canReassign = $user->hasCrmPermission('bm_allocation_guard')
             && (! $workspaceLocked || $canOverrideLock);
@@ -1148,11 +1151,16 @@ class GoalLoanCaseController extends Controller
             ? User::query()->find($bmId, ['id', 'name', 'job_role', 'crm_role_type', 'mobile'])
             : null;
 
+        $isCaseBm = $bmId && (int) $user->id === (int) $bmId;
+        $canManageBankingAccess = (! $workspaceLocked || $canOverrideLock) && (
+            $isCaseBm
+            || $user->hasCrmPermission('bm_allocation_guard')
+            || $user->hasCrmPermission('manage_permissions_guard')
+            || $user->isSuperAdmin()
+        );
+
         $progress = $this->caseProgressSteps($case);
 
-        $canViewMis = $user->isSuperAdmin()
-            || $user->hasCrmPermission('branch_mis_guard')
-            || $user->hasCrmPermission('manage_permissions_guard');
         $canViewFollowups = $user->isSuperAdmin()
             || $user->hasCrmPermission('customer_visits_guard')
             || $user->hasCrmPermission('edit_case_workspace_guard')
@@ -1169,9 +1177,8 @@ class GoalLoanCaseController extends Controller
             $workspaceTabs['documents'] = ['label' => 'Documents', 'icon' => 'bi-file-earmark'];
         }
         $workspaceTabs['banking'] = ['label' => 'Banking', 'icon' => 'bi-bank'];
-        if ($canViewMis) {
-            $workspaceTabs['mis'] = ['label' => 'Branch MIS', 'icon' => 'bi-clipboard-data'];
-        }
+        // Branch MIS tab removed from case workspace — commercials live in Banking
+        // Disbursement Details; MIS exports/reports still use branch_mis backend.
         if ($canViewFollowups) {
             $workspaceTabs['followups'] = ['label' => 'Follow-ups', 'icon' => 'bi-geo-alt'];
         }
@@ -1189,6 +1196,18 @@ class GoalLoanCaseController extends Controller
         $scope = $this->scopedOrgIds();
         $reassignUsers = ($canReassign || $canEdit)
             ? $this->salesUsers($scope, $case->goal_org_unit_id)
+            : collect();
+
+        $bankingEditorIds = $case->bankingEditorIds();
+        $bankingEditors = $bankingEditorIds !== []
+            ? User::query()->whereIn('id', $bankingEditorIds)->orderBy('name')
+                ->get(['id', 'name', 'job_role', 'crm_role_type'])
+            : collect();
+        $bankingShareCandidates = $canManageBankingAccess
+            ? $this->salesUsers($scope, $case->goal_org_unit_id)
+                ->reject(fn ($u) => in_array((int) $u->id, $bankingEditorIds, true)
+                    || (int) $u->id === (int) $user->id)
+                ->values()
             : collect();
 
         $openQuery = $case->bankQueries
@@ -1223,6 +1242,10 @@ class GoalLoanCaseController extends Controller
             'case',
             'next',
             'canEdit',
+            'canEditBanking',
+            'canManageBankingAccess',
+            'bankingEditors',
+            'bankingShareCandidates',
             'canEditReco',
             'canSubmitReco',
             'canApproveReco',
@@ -1251,6 +1274,80 @@ class GoalLoanCaseController extends Controller
         ));
     }
 
+    public function grantBankingAccess(Request $request, GoalLoanCase $case)
+    {
+        $this->assertCaseInScope($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'banking')) {
+            return $redirect;
+        }
+
+        $user = auth()->user();
+        $bmId = $this->resolveCaseBranchManagerId($case);
+        $canManage = $user->isSuperAdmin()
+            || $user->hasCrmPermission('manage_permissions_guard')
+            || $user->hasCrmPermission('bm_allocation_guard')
+            || ($bmId && (int) $user->id === (int) $bmId);
+        if (! $canManage) {
+            abort(403, 'Only the case BM (or admin) can share Banking access.');
+        }
+
+        $data = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+        $shareId = (int) $data['user_id'];
+        $scope = $this->scopedOrgIds();
+        $allowed = $this->salesUsers($scope, $case->goal_org_unit_id)->firstWhere('id', $shareId);
+        if (! $allowed) {
+            return $this->ajaxFail(['user_id' => 'Select a Sales user in this branch / scope.'], 'banking');
+        }
+
+        $case->grantBankingEditor($shareId);
+        $case->save();
+
+        GoalCaseAudit::record($case, 'banking_access', 'Banking access granted', $user, [
+            'to' => $allowed->name,
+            'user_id' => $shareId,
+            'body' => $allowed->name.' can now edit Banking on this case.',
+        ]);
+
+        return $this->ajaxOk($allowed->name.' can now edit Banking on this case.', 'banking');
+    }
+
+    public function revokeBankingAccess(Request $request, GoalLoanCase $case)
+    {
+        $this->assertCaseInScope($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'banking')) {
+            return $redirect;
+        }
+
+        $user = auth()->user();
+        $bmId = $this->resolveCaseBranchManagerId($case);
+        $canManage = $user->isSuperAdmin()
+            || $user->hasCrmPermission('manage_permissions_guard')
+            || $user->hasCrmPermission('bm_allocation_guard')
+            || ($bmId && (int) $user->id === (int) $bmId);
+        if (! $canManage) {
+            abort(403, 'Only the case BM (or admin) can revoke Banking access.');
+        }
+
+        $data = $request->validate([
+            'user_id' => 'required|integer|exists:users,id',
+        ]);
+        $shareId = (int) $data['user_id'];
+        $case->revokeBankingEditor($shareId);
+        $case->save();
+
+        $name = User::query()->whereKey($shareId)->value('name') ?: ('User #'.$shareId);
+
+        GoalCaseAudit::record($case, 'banking_access', 'Banking access revoked', $user, [
+            'from' => $name,
+            'user_id' => $shareId,
+            'body' => $name.' can no longer edit Banking on this case.',
+        ]);
+
+        return $this->ajaxOk($name.' can no longer edit Banking on this case.', 'banking');
+    }
+
     /**
      * Map legacy / hub tab keys onto the consolidated workspace tabs.
      *
@@ -1264,6 +1361,7 @@ class GoalLoanCaseController extends Controller
             'queries' => ['banking', 'queries'],
             'sanction' => ['banking', 'sanction'],
             'disbursement' => ['banking', 'disbursement'],
+            'mis' => ['banking', 'disbursement'],
             'visits' => ['followups', 'visits'],
             'activity' => ['followups', 'activity'],
         ];

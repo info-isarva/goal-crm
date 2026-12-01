@@ -16,7 +16,7 @@ class GoalLoanCase extends Model
     protected $fillable = [
         'case_no', 'goal_loan_lead_id', 'goal_party_id', 'goal_org_unit_id', 'owner_id', 'status',
         'customer_name', 'mobile', 'product', 'loan_amount', 'lender_name', 'application_ref',
-        'customer_details', 'bm_reco', 'collateral', 'existing_loans', 'branch_mis',
+        'customer_details', 'bm_reco', 'collateral', 'existing_loans', 'branch_mis', 'banking_editors',
         'bank_query', 'bank_query_due', 'sanction_amount', 'sanction_date', 'rejection_reason',
     ];
 
@@ -28,6 +28,7 @@ class GoalLoanCase extends Model
         'collateral' => 'array',
         'existing_loans' => 'array',
         'branch_mis' => 'array',
+        'banking_editors' => 'array',
         'bank_query_due' => 'date',
         'sanction_date' => 'date',
     ];
@@ -95,6 +96,50 @@ class GoalLoanCase extends Model
     public function events()
     {
         return $this->hasMany(GoalCaseEvent::class, 'goal_loan_case_id');
+    }
+
+    /** @return list<int> */
+    public function bankingEditorIds(): array
+    {
+        $raw = is_array($this->banking_editors) ? $this->banking_editors : [];
+        $ids = [];
+        foreach ($raw as $id) {
+            $n = (int) $id;
+            if ($n > 0) {
+                $ids[$n] = $n;
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    public function hasBankingEditor(?int $userId): bool
+    {
+        $userId = (int) $userId;
+
+        return $userId > 0 && in_array($userId, $this->bankingEditorIds(), true);
+    }
+
+    public function grantBankingEditor(int $userId): void
+    {
+        $userId = (int) $userId;
+        if ($userId <= 0) {
+            return;
+        }
+        $ids = $this->bankingEditorIds();
+        if (! in_array($userId, $ids, true)) {
+            $ids[] = $userId;
+            $this->banking_editors = $ids;
+        }
+    }
+
+    public function revokeBankingEditor(int $userId): void
+    {
+        $userId = (int) $userId;
+        $this->banking_editors = array_values(array_filter(
+            $this->bankingEditorIds(),
+            static fn ($id) => (int) $id !== $userId
+        ));
     }
 
     /**

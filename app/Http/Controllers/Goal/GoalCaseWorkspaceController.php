@@ -64,8 +64,8 @@ class GoalCaseWorkspaceController extends Controller
 
     public function storeApplication(Request $request, GoalLoanCase $case)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
             return $redirect;
         }
@@ -152,9 +152,9 @@ class GoalCaseWorkspaceController extends Controller
      */
     public function updateApplicationLoginId(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
             return $redirect;
         }
@@ -204,9 +204,9 @@ class GoalCaseWorkspaceController extends Controller
 
     public function saveProcessStageNote(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
             return $redirect;
         }
@@ -248,9 +248,9 @@ class GoalCaseWorkspaceController extends Controller
 
     public function saveSanctionStageUpload(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
             return $redirect;
         }
@@ -262,45 +262,68 @@ class GoalCaseWorkspaceController extends Controller
             return $this->ajaxFail(['stage' => 'Sanction is already completed.'], 'lenders');
         }
 
+        $stages = $application->normalizedProcessStages();
+        $hasExistingFile = filled($stages['sanction']['file_path'] ?? null);
+
         $data = $request->validate([
-            'file' => 'required|file|max:10240|mimes:pdf,jpg,jpeg,png,webp',
+            'file' => ($hasExistingFile ? 'nullable' : 'required').'|file|max:10240|mimes:pdf,jpg,jpeg,png,webp',
+            'sanction_amount' => 'required|numeric|min:0.01',
             'note' => 'nullable|string|max:2000',
         ], [
             'file.required' => 'Sanction file is required.',
+            'sanction_amount.required' => 'Sanctioned amount is required.',
         ]);
 
-        $stages = $application->normalizedProcessStages();
         $prevPath = (string) ($stages['sanction']['file_path'] ?? '');
         $file = $request->file('file');
-        $path = $file->store('goal/bank-applications/'.$case->id.'/sanction', 'public');
+        $path = $prevPath;
+        $fileName = (string) ($stages['sanction']['file_name'] ?? '');
 
-        if ($prevPath !== '' && $prevPath !== $path && Storage::disk('public')->exists($prevPath)) {
-            Storage::disk('public')->delete($prevPath);
+        if ($file) {
+            $path = $file->store('goal/bank-applications/'.$case->id.'/sanction', 'public');
+            $fileName = $file->getClientOriginalName();
+            if ($prevPath !== '' && $prevPath !== $path && Storage::disk('public')->exists($prevPath)) {
+                Storage::disk('public')->delete($prevPath);
+            }
+            $stages['sanction']['file_uploaded_at'] = now()->toDateTimeString();
+            $stages['sanction']['file_uploaded_by'] = auth()->id();
+        }
+
+        if (! filled($path)) {
+            return $this->ajaxFail(['file' => 'Sanction file is required.'], 'lenders');
         }
 
         $note = trim((string) ($data['note'] ?? ''));
+        $amount = round((float) $data['sanction_amount'], 2);
         $stages['sanction']['file_path'] = $path;
-        $stages['sanction']['file_name'] = $file->getClientOriginalName();
-        $stages['sanction']['file_uploaded_at'] = now()->toDateTimeString();
-        $stages['sanction']['file_uploaded_by'] = auth()->id();
+        $stages['sanction']['file_name'] = $fileName;
+        $stages['sanction']['sanction_amount'] = $amount;
         $stages['sanction']['note'] = $note;
         $stages['sanction']['noted_at'] = $note !== '' ? now()->toDateTimeString() : null;
         $stages['sanction']['noted_by'] = $note !== '' ? auth()->id() : null;
         $application->process_stages = $stages;
         $application->save();
 
-        GoalCaseAudit::record($case, 'application', 'Sanction file uploaded', auth()->user(), [
+        $case->sanction_amount = $amount;
+        if (! $case->sanction_date) {
+            $case->sanction_date = now()->toDateString();
+        }
+        $case->save();
+
+        GoalCaseAudit::record($case, 'application', 'Sanction details saved', auth()->user(), [
             'related_type' => GoalBankApplication::class,
             'related_id' => $application->id,
-            'body' => $file->getClientOriginalName(),
+            'body' => $fileName !== '' ? $fileName : null,
+            'to' => (string) $amount,
             'meta' => [
                 'stage' => 'sanction',
                 'file_path' => $path,
+                'sanction_amount' => $amount,
                 'note' => $note !== '' ? Str::limit($note, 200) : null,
             ],
         ]);
 
-        return $this->ajaxOk('Sanction file saved.', 'lenders');
+        return $this->ajaxOk('Sanction details saved.', 'lenders');
     }
 
     public function downloadSanctionStageFile(Request $request, GoalBankApplication $application)
@@ -330,9 +353,9 @@ class GoalCaseWorkspaceController extends Controller
 
     public function completeProcessStage(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
             return $redirect;
         }
@@ -355,8 +378,13 @@ class GoalCaseWorkspaceController extends Controller
                 return $this->ajaxFail(['stage' => 'Add Bank Login ID before marking Login complete.'], 'lenders');
             }
         }
-        if ($stage === 'sanction' && ! filled($stages['sanction']['file_path'] ?? null)) {
-            return $this->ajaxFail(['stage' => 'Upload the sanction file before marking completed.'], 'lenders');
+        if ($stage === 'sanction') {
+            if (! filled($stages['sanction']['file_path'] ?? null)) {
+                return $this->ajaxFail(['stage' => 'Upload the sanction file before marking completed.'], 'lenders');
+            }
+            if (empty($stages['sanction']['sanction_amount'])) {
+                return $this->ajaxFail(['stage' => 'Enter sanctioned amount before marking completed.'], 'lenders');
+            }
         }
 
         $stages[$stage]['completed'] = true;
@@ -386,11 +414,184 @@ class GoalCaseWorkspaceController extends Controller
         return $this->ajaxOk($application->stageLabel($stage).' completed.', 'lenders');
     }
 
-    public function updateApplicationStatus(Request $request, GoalBankApplication $application)
+    public function saveDisbursementDetails(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
+            return $redirect;
+        }
+
+        if (! $application->isStageCompleted('sanction')) {
+            return $this->ajaxFail(['stage' => 'Complete Sanction before entering disbursement details.'], 'lenders');
+        }
+        if ($application->disbursementReported()) {
+            return $this->ajaxFail(['stage' => 'Disbursement already reported. Details are locked.'], 'lenders');
+        }
+
+        $defaultPayin = \App\Services\Goal\GoalCommercialRates::payinPct();
+        $defaultPayout = \App\Services\Goal\GoalCommercialRates::payoutPct();
+
+        $data = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'payin_pct' => 'required|numeric|min:0|max:100',
+            'payout_pct' => 'required|numeric|min:0|max:100',
+            'disbursed_on' => 'required|date',
+            'bank_reference' => 'nullable|string|max:100',
+            'note' => 'nullable|string|max:2000',
+        ]);
+
+        $sanctionAmt = (float) (
+            data_get($application->normalizedProcessStages(), 'sanction.sanction_amount')
+            ?? $case->sanction_amount
+            ?? 0
+        );
+        if ($sanctionAmt > 0 && (float) $data['amount'] > ($sanctionAmt + 0.01)) {
+            return $this->ajaxFail(['amount' => 'Disbursed amount cannot exceed sanctioned amount (₹ '.number_format($sanctionAmt, 0).').'], 'lenders');
+        }
+
+        $amount = round((float) $data['amount'], 2);
+        $payinPct = round((float) $data['payin_pct'], 4);
+        $payoutPct = round((float) $data['payout_pct'], 4);
+        $payinAmt = round($amount * ($payinPct / 100), 2);
+        $payoutAmt = round($amount * ($payoutPct / 100), 2);
+        $net = round($payinAmt - $payoutAmt, 2);
+        $ref = trim((string) ($data['bank_reference'] ?? ''));
+        if ($ref === '') {
+            $ref = 'DISB-'.$case->id.'-'.now()->format('ymdHis');
+        }
+
+        $stages = is_array($application->process_stages) ? $application->process_stages : [];
+        $prev = is_array($stages['disbursement'] ?? null) ? $stages['disbursement'] : [];
+        $stages['disbursement'] = array_merge($prev, [
+            'amount' => $amount,
+            'payin_pct' => $payinPct,
+            'payout_pct' => $payoutPct,
+            'payin_amt' => $payinAmt,
+            'payout_amt' => $payoutAmt,
+            'net_revenue' => $net,
+            'disbursed_on' => $data['disbursed_on'],
+            'bank_reference' => $ref,
+            'note' => trim((string) ($data['note'] ?? '')),
+            'updated_at' => now()->toDateTimeString(),
+            'updated_by' => auth()->id(),
+            'defaults_used' => [
+                'payin_pct' => $defaultPayin,
+                'payout_pct' => $defaultPayout,
+            ],
+        ]);
+        $application->process_stages = $stages;
+        $application->save();
+
+        // Keep Branch MIS commercials in sync for later PD-01 / reports.
+        $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
+        $mis['disb_amount'] = $amount;
+        $mis['disb_amt'] = $amount;
+        $mis['disb_date'] = $data['disbursed_on'];
+        $mis['payin_pct'] = $payinPct;
+        $mis['payout_pct'] = $payoutPct;
+        $case->branch_mis = app(\App\Services\Goal\GoalBranchMisService::class)->apply($case, $mis);
+        $case->save();
+
+        GoalCaseAudit::record($case, 'disbursement', 'Disbursement details saved', auth()->user(), [
+            'related_type' => GoalBankApplication::class,
+            'related_id' => $application->id,
+            'to' => (string) $amount,
+            'meta' => [
+                'payin_pct' => $payinPct,
+                'payout_pct' => $payoutPct,
+                'payin_amt' => $payinAmt,
+                'payout_amt' => $payoutAmt,
+                'net_revenue' => $net,
+            ],
+        ]);
+
+        return $this->ajaxOk('Disbursement details saved.', 'lenders');
+    }
+
+    public function reportDisbursementDetails(Request $request, GoalBankApplication $application, Pd01Service $pd01)
+    {
+        $case = $application->loanCase;
+        $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
+            return $redirect;
+        }
+
+        if (! $application->isStageCompleted('sanction')) {
+            return $this->ajaxFail(['stage' => 'Complete Sanction first.'], 'lenders');
+        }
+        if (! $application->disbursementDetailsReady()) {
+            return $this->ajaxFail(['stage' => 'Enter disbursed amount, payin % and payout % first.'], 'lenders');
+        }
+        if ($application->disbursementReported()) {
+            return $this->ajaxOk('Already reported to Accounts, PMS and Cluster.', 'lenders');
+        }
+
+        // Ensure case is at least Sanctioned before PD-01.
+        GoalWorkflow::syncCaseFromLenderApplication($case->fresh(), $application->fresh(), auth()->user());
+        $case->refresh();
+
+        $details = $application->normalizedDisbursementDetails();
+        $amount = (float) $details['amount'];
+        $disbursedOn = $details['disbursed_on'] ?: now()->toDateString();
+        $ref = filled($details['bank_reference'])
+            ? $details['bank_reference']
+            : 'DISB-'.$case->id.'-'.now()->format('ymdHis');
+
+        try {
+            $row = $pd01->recordPending($case, [
+                'amount' => $amount,
+                'disbursed_on' => $disbursedOn,
+                'bank_reference' => $ref,
+                'evidence_note' => 'Reported from Banking disbursement details'
+                    .($details['note'] !== '' ? ' | '.$details['note'] : ''),
+                'goal_bank_application_id' => $application->id,
+                'sanction_cap' => data_get($application->normalizedProcessStages(), 'sanction.sanction_amount')
+                    ?? $case->sanction_amount,
+                'idempotency_key' => 'banking-disb-report-'.$application->id,
+            ], auth()->user());
+
+            $pd01->verify($row, auth()->user());
+        } catch (\Throwable $e) {
+            return $this->ajaxFail(['amount' => $e->getMessage()], 'lenders');
+        }
+
+        $stages = is_array($application->process_stages) ? $application->process_stages : [];
+        $prev = is_array($stages['disbursement'] ?? null) ? $stages['disbursement'] : [];
+        $stages['disbursement'] = array_merge($prev, [
+            'reported_at' => now()->toDateTimeString(),
+            'reported_by' => auth()->id(),
+            'disbursement_id' => $row->id,
+            'bank_reference' => $ref,
+        ]);
+        $application->process_stages = $stages;
+        $application->status = 'Disbursed';
+        $application->save();
+
+        $this->notifyDisbursementReportRecipients($case, $row, $details);
+
+        GoalCaseAudit::record($case, 'disbursement', 'Disbursement reported to Accounts, PMS & Cluster', auth()->user(), [
+            'related_type' => GoalDisbursement::class,
+            'related_id' => $row->id,
+            'to' => (string) $amount,
+            'meta' => [
+                'payin_pct' => $details['payin_pct'],
+                'payout_pct' => $details['payout_pct'],
+                'net_revenue' => $details['net_revenue'],
+                'recipients' => ['accounts', 'pms', 'cluster'],
+            ],
+        ]);
+
+        return $this->ajaxOk('Reported to Accounts, PMS and Cluster.', 'lenders');
+    }
+
+    public function updateApplicationStatus(Request $request, GoalBankApplication $application)
+    {
+        $case = $application->loanCase;
+        $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'lenders')) {
             return $redirect;
         }
@@ -427,9 +628,9 @@ class GoalCaseWorkspaceController extends Controller
 
     public function storeQuery(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'queries')) {
             return $redirect;
         }
@@ -495,9 +696,9 @@ class GoalCaseWorkspaceController extends Controller
 
     public function resolveQuery(Request $request, GoalBankQuery $query)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $query->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'queries')) {
             return $redirect;
         }
@@ -548,9 +749,9 @@ class GoalCaseWorkspaceController extends Controller
 
     public function storeSanction(Request $request, GoalBankApplication $application)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $case = $application->loanCase;
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
         if ($redirect = $this->assertCaseWorkspaceUnlocked($case, 'sanction')) {
             return $redirect;
         }
@@ -615,8 +816,8 @@ class GoalCaseWorkspaceController extends Controller
 
     public function storeDisbursement(Request $request, GoalLoanCase $case, Pd01Service $pd01)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
         $this->assertCaseInScope($case);
+        $this->requireCaseBankingEdit($case);
 
         $data = $request->validate([
             'goal_bank_application_id' => 'nullable|integer|exists:goal_bank_applications,id',
@@ -1464,5 +1665,89 @@ class GoalCaseWorkspaceController extends Controller
     protected function notifyUser(?User $user, string $title, string $message, string $url, string $eventKey, string $type = 'task', ?string $ref = null): void
     {
         GoalNotify::send($user, $title, $message, $url, $eventKey, $type, $ref, true);
+    }
+
+    /**
+     * Notify Accounts, PMS assignee, and Cluster Head when disbursement is reported.
+     *
+     * @param  array<string, mixed>  $details
+     */
+    protected function notifyDisbursementReportRecipients(GoalLoanCase $case, GoalDisbursement $disbursement, array $details): void
+    {
+        $amountLabel = '₹ '.number_format((float) ($details['amount'] ?? $disbursement->amount), 0);
+        $title = 'Disbursement reported';
+        $body = ($case->case_no ?: 'Case').' — '.$amountLabel
+            .' | Net ₹ '.number_format((float) ($details['net_revenue'] ?? 0), 0);
+        $caseUrl = route('goal.cases.show', ['case' => $case, 'tab' => 'banking']);
+
+        $orgIds = [];
+        if ($case->goal_org_unit_id) {
+            $org = \App\Models\GoalOrgUnit::find((int) $case->goal_org_unit_id);
+            $orgIds = $org ? $org->descendantIds() : [(int) $case->goal_org_unit_id];
+            // Include ancestors so Cluster Head above the branch is notified.
+            $walk = $org;
+            while ($walk && $walk->parent_id) {
+                $orgIds[] = (int) $walk->parent_id;
+                $walk = $walk->parent;
+            }
+            $orgIds = array_values(array_unique(array_map('intval', $orgIds)));
+        }
+
+        $recipients = collect();
+
+        // Accounts (crm_role_type 14)
+        $accountsQ = User::query()->where('crm_role_type', 14)->where('status', 1);
+        if ($orgIds !== []) {
+            $accountsQ->where(function ($q) use ($orgIds) {
+                $q->whereIn('goal_org_unit_id', $orgIds)->orWhereNull('goal_org_unit_id');
+            });
+        }
+        $recipients = $recipients->merge($accountsQ->limit(20)->get());
+
+        // PMS assignee / role 13
+        $disbursement->loadMissing('pmsItem');
+        if ($disbursement->pmsItem?->assigned_to) {
+            $pmsUser = User::find($disbursement->pmsItem->assigned_to);
+            if ($pmsUser) {
+                $recipients->push($pmsUser);
+            }
+        } else {
+            $pmsQ = User::query()->where('crm_role_type', 13)->where('status', 1);
+            if ($orgIds !== []) {
+                $pmsQ->whereIn('goal_org_unit_id', $orgIds);
+            }
+            $recipients = $recipients->merge($pmsQ->limit(10)->get());
+        }
+
+        // Cluster Head (crm_role_type 7)
+        $clusterQ = User::query()->where('crm_role_type', 7)->where('status', 1);
+        if ($orgIds !== []) {
+            $clusterQ->whereIn('goal_org_unit_id', $orgIds);
+        }
+        $recipients = $recipients->merge($clusterQ->limit(10)->get());
+
+        $seen = [];
+        foreach ($recipients as $user) {
+            $id = (int) $user->id;
+            if (isset($seen[$id]) || $id === (int) auth()->id()) {
+                continue;
+            }
+            $seen[$id] = true;
+            $url = $caseUrl;
+            if ((int) $user->crm_role_type === 13 && $disbursement->pmsItem) {
+                $url = route('goal.pms.show', $disbursement->pmsItem);
+            } elseif ((int) $user->crm_role_type === 14) {
+                $url = route('goal.accounts.index', ['q' => $case->case_no]);
+            }
+            $this->notifyUser(
+                $user,
+                $title,
+                $body,
+                $url,
+                'disb-report-'.$disbursement->id.'-'.$id,
+                'pd01',
+                $case->case_no
+            );
+        }
     }
 }
