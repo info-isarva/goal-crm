@@ -91,18 +91,33 @@
     background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:.8rem;margin-bottom:1rem
 }
 
-/* KV grid */
-.pms-show .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px;margin:0}
-.pms-show .kv-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+/* KV grid — dense 2/3-col info rows */
+.pms-show .kv-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:0}
+.pms-show .kv-grid.cols-3{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px}
 .pms-show .kv-item{min-width:0}
 .pms-show .kv-label{
-    display:flex;align-items:center;gap:5px;font-size:.66rem;font-weight:700;text-transform:uppercase;
-    letter-spacing:.03em;color:var(--muted);margin:0 0 3px
+    display:flex;align-items:center;gap:5px;font-size:.62rem;font-weight:700;text-transform:uppercase;
+    letter-spacing:.03em;color:var(--muted);margin:0 0 2px;line-height:1.2
 }
-.pms-show .kv-label i{font-size:.75rem;opacity:.85}
-.pms-show .kv-value{margin:0;font-size:.88rem;font-weight:700;color:var(--text);line-height:1.35;word-break:break-word}
+.pms-show .kv-label i{
+    width:16px;height:16px;border-radius:5px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:.62rem;flex:0 0 auto;opacity:1
+}
+.pms-show .kv-label i.ico-teal{background:#d1fae5;color:#059669}
+.pms-show .kv-label i.ico-blue{background:#dbeafe;color:#1d4ed8}
+.pms-show .kv-label i.ico-amber{background:#ffedd5;color:#c2410c}
+.pms-show .kv-label i.ico-violet{background:#ede9fe;color:#7c3aed}
+.pms-show .kv-label i.ico-sky{background:#e0f2fe;color:#0369a1}
+.pms-show .kv-label i.ico-rose{background:#ffe4e6;color:#e11d48}
+.pms-show .kv-label i.ico-slate{background:#e2e8f0;color:#475569}
+.pms-show .kv-value{margin:0;font-size:.78rem;font-weight:750;color:var(--text);line-height:1.25;word-break:break-word}
 .pms-show .kv-value.muted{color:#94a3b8;font-weight:600}
 .pms-show .kv-value.amt{color:#0f172a;font-weight:800}
+.pms-show .sec-card.info-dense .sec-head{padding:.55rem .75rem}
+.pms-show .sec-card.info-dense .sec-ico{width:28px;height:28px;border-radius:8px;font-size:.82rem}
+.pms-show .sec-card.info-dense .sec-head h5{font-size:.84rem}
+.pms-show .sec-card.info-dense .sec-head p{font-size:.66rem;margin-top:0}
+.pms-show .sec-card.info-dense .sec-body{padding:.55rem .75rem .65rem}
 
 /* Forms */
 .pms-show .form-label{font-size:.78rem;font-weight:700;color:#334155;margin-bottom:.3rem}
@@ -163,17 +178,44 @@
 .pms-show .fu-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .pms-show .fu-acts .form-control{min-height:32px;font-size:.74rem;width:auto}
 
-/* Status chips in side */
-.pms-show .stat-chip{
-    display:flex;align-items:center;gap:10px;padding:.7rem .8rem;border-radius:12px;
-    background:#f8fafc;border:1px solid #eef2f7;margin-bottom:8px
+/* Case Snapshot — compact colored tiles */
+.pms-show .snap-card .sec-head{padding:.55rem .7rem}
+.pms-show .snap-card .sec-ico{width:28px;height:28px;border-radius:8px;font-size:.82rem}
+.pms-show .snap-card .sec-head h5{font-size:.82rem}
+.pms-show .snap-card .sec-head p{font-size:.66rem;margin-top:0}
+.pms-show .snap-card .sec-body{padding:.55rem .65rem .65rem}
+.pms-show .snap-grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px
 }
-.pms-show .stat-chip:last-child{margin-bottom:0}
-.pms-show .stat-chip .ico{
-    width:34px;height:34px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto
+.pms-show .snap-tile{
+    display:flex;align-items:flex-start;gap:7px;padding:.45rem .5rem;
+    border-radius:9px;border:1px solid transparent;min-width:0
 }
-.pms-show .stat-chip .lbl{font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em}
-.pms-show .stat-chip .val{font-size:.84rem;font-weight:750;color:var(--text);margin-top:1px}
+.pms-show .snap-tile .ico{
+    width:24px;height:24px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;
+    font-size:.75rem;flex:0 0 auto;margin-top:1px
+}
+.pms-show .snap-tile .meta{min-width:0;flex:1 1 auto}
+.pms-show .snap-tile .lbl{
+    font-size:.58rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em;
+    color:#64748b;line-height:1.15;margin:0
+}
+.pms-show .snap-tile .val{
+    font-size:.72rem;font-weight:750;color:var(--text);line-height:1.25;margin:.1rem 0 0;
+    word-break:break-word
+}
+.pms-show .snap-tile .val .pd-pill{
+    font-size:.62rem;padding:.1rem .4rem;line-height:1.2;display:inline-flex;align-items:center;gap:3px
+}
+.pms-show .snap-tile.tone-teal{background:#ecfdf5;border-color:#a7f3d0}
+.pms-show .snap-tile.tone-teal .ico{background:#059669;color:#fff}
+.pms-show .snap-tile.tone-blue{background:#eff6ff;border-color:#bfdbfe}
+.pms-show .snap-tile.tone-blue .ico{background:#2563eb;color:#fff}
+.pms-show .snap-tile.tone-amber{background:#fff7ed;border-color:#fed7aa}
+.pms-show .snap-tile.tone-amber .ico{background:#ea580c;color:#fff}
+.pms-show .snap-tile.tone-violet{background:#f5f3ff;border-color:#ddd6fe}
+.pms-show .snap-tile.tone-violet .ico{background:#7c3aed;color:#fff}
+.pms-show .snap-tile.span-2{grid-column:1 / -1}
 
 @media (max-width:1199.98px){
     .pms-show .pms-side{position:static}
@@ -351,8 +393,8 @@
                 </div>
             </section>
 
-            {{-- Loan --}}
-            <section class="sec-card">
+            {{-- Loan — 3 columns ≈ 3 lines --}}
+            <section class="sec-card info-dense">
                 <div class="sec-head">
                     <div class="sec-head-left">
                         <span class="sec-ico ico-teal"><i class="bi bi-briefcase"></i></span>
@@ -363,45 +405,45 @@
                     </div>
                 </div>
                 <div class="sec-body">
-                    <dl class="kv-grid">
+                    <dl class="kv-grid cols-3">
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-hash"></i> Case Reference</dt>
+                            <dt class="kv-label"><i class="bi bi-hash ico-slate"></i> Case Reference</dt>
                             <dd class="kv-value">{{ $case?->case_no ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-tag"></i> Product</dt>
+                            <dt class="kv-label"><i class="bi bi-tag ico-teal"></i> Product</dt>
                             <dd class="kv-value">{{ $case?->product ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-currency-rupee"></i> Loan Amount</dt>
+                            <dt class="kv-label"><i class="bi bi-currency-rupee ico-violet"></i> Loan Amount</dt>
                             <dd class="kv-value amt">{{ $case?->loan_amount ? $inr($case->loan_amount) : '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-building"></i> Branch</dt>
+                            <dt class="kv-label"><i class="bi bi-building ico-blue"></i> Branch</dt>
                             <dd class="kv-value">{{ $case?->orgUnit?->name ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-workspace"></i> Sales Owner</dt>
-                            <dd class="kv-value">{{ $case?->owner?->name ?: '—' }}</dd>
-                        </div>
-                        <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-bank"></i> Bank / Lender</dt>
+                            <dt class="kv-label"><i class="bi bi-bank ico-sky"></i> Bank / Lender</dt>
                             <dd class="kv-value">{{ $case?->lender_name ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-file-earmark-text"></i> Application Ref</dt>
+                            <dt class="kv-label"><i class="bi bi-person-workspace ico-amber"></i> Sales Owner</dt>
+                            <dd class="kv-value">{{ $case?->owner?->name ?: '—' }}</dd>
+                        </div>
+                        <div class="kv-item">
+                            <dt class="kv-label"><i class="bi bi-file-earmark-text ico-slate"></i> Application Ref</dt>
                             <dd class="kv-value">{{ $case?->application_ref ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-badge"></i> Assigned PMS</dt>
+                            <dt class="kv-label"><i class="bi bi-person-badge ico-rose"></i> Assigned PMS</dt>
                             <dd class="kv-value">{{ $item->assignee?->name ?: 'Unassigned' }}</dd>
                         </div>
                     </dl>
                 </div>
             </section>
 
-            {{-- Disbursement --}}
-            <section class="sec-card">
+            {{-- Disbursement — 3 columns ≈ 2 lines --}}
+            <section class="sec-card info-dense">
                 <div class="sec-head">
                     <div class="sec-head-left">
                         <span class="sec-ico ico-purple"><i class="bi bi-cash-coin"></i></span>
@@ -412,21 +454,21 @@
                     </div>
                 </div>
                 <div class="sec-body">
-                    <dl class="kv-grid">
+                    <dl class="kv-grid cols-3">
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-calendar-event"></i> Disbursement Date</dt>
+                            <dt class="kv-label"><i class="bi bi-calendar-event ico-amber"></i> Disbursement Date</dt>
                             <dd class="kv-value">{{ optional($disb?->disbursed_on)->format('d M Y') ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-currency-rupee"></i> Disbursed Amount</dt>
+                            <dt class="kv-label"><i class="bi bi-currency-rupee ico-violet"></i> Disbursed Amount</dt>
                             <dd class="kv-value amt">{{ $disb ? $inr($disb->amount) : '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-upc"></i> Bank Reference</dt>
+                            <dt class="kv-label"><i class="bi bi-upc ico-slate"></i> Bank Reference</dt>
                             <dd class="kv-value">{{ $disb?->bank_reference ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-flag"></i> Disbursement Status</dt>
+                            <dt class="kv-label"><i class="bi bi-flag ico-teal"></i> Disbursement Status</dt>
                             <dd class="kv-value">
                                 @if($disb?->status)
                                     <span class="pd-pill {{ $fmtPill($disb->status) }}">{{ $disb->status }}</span>
@@ -436,11 +478,11 @@
                             </dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-check2-circle"></i> Verified At</dt>
+                            <dt class="kv-label"><i class="bi bi-check2-circle ico-blue"></i> Verified At</dt>
                             <dd class="kv-value">{{ optional($disb?->verified_at)->format('d M Y, h:i A') ?: '—' }}</dd>
                         </div>
                         <div class="kv-item">
-                            <dt class="kv-label"><i class="bi bi-person-check"></i> Verified By</dt>
+                            <dt class="kv-label"><i class="bi bi-person-check ico-sky"></i> Verified By</dt>
                             <dd class="kv-value">{{ $disb?->verifier?->name ?: '—' }}</dd>
                         </div>
                     </dl>
@@ -765,7 +807,7 @@
 
         <aside class="pms-side">
             {{-- Quick status --}}
-            <section class="sec-card">
+            <section class="sec-card snap-card">
                 <div class="sec-head">
                     <div class="sec-head-left">
                         <span class="sec-ico ico-sky"><i class="bi bi-speedometer2"></i></span>
@@ -776,32 +818,34 @@
                     </div>
                 </div>
                 <div class="sec-body">
-                    <div class="stat-chip">
-                        <span class="ico" style="background:#d1fae5;color:#059669"><i class="bi bi-shield"></i></span>
-                        <div>
-                            <div class="lbl">PMS Status</div>
-                            <div class="val"><span class="pd-pill {{ $fmtPill($item->statusLabel()) }}">{{ $item->statusLabel() }}</span></div>
+                    <div class="snap-grid">
+                        <div class="snap-tile tone-teal">
+                            <span class="ico"><i class="bi bi-shield-check"></i></span>
+                            <div class="meta">
+                                <p class="lbl">PMS Status</p>
+                                <p class="val"><span class="pd-pill {{ $fmtPill($item->statusLabel()) }}">{{ $item->statusLabel() }}</span></p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="stat-chip">
-                        <span class="ico" style="background:#dbeafe;color:#1d4ed8"><i class="bi bi-person-badge"></i></span>
-                        <div>
-                            <div class="lbl">Assigned</div>
-                            <div class="val">{{ $item->assignee?->name ?: 'Unassigned' }}</div>
+                        <div class="snap-tile tone-blue">
+                            <span class="ico"><i class="bi bi-person-badge"></i></span>
+                            <div class="meta">
+                                <p class="lbl">Assigned</p>
+                                <p class="val">{{ $item->assignee?->name ?: 'Unassigned' }}</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="stat-chip">
-                        <span class="ico" style="background:#ffedd5;color:#c2410c"><i class="bi bi-calendar-event"></i></span>
-                        <div>
-                            <div class="lbl">Next Follow-up</div>
-                            <div class="val">{{ optional($item->follow_up_at)->format('d M Y, h:i A') ?: 'Not set' }}</div>
+                        <div class="snap-tile tone-amber span-2">
+                            <span class="ico"><i class="bi bi-calendar-event"></i></span>
+                            <div class="meta">
+                                <p class="lbl">Next Follow-up</p>
+                                <p class="val">{{ optional($item->follow_up_at)->format('d M Y, h:i A') ?: 'Not set' }}</p>
+                            </div>
                         </div>
-                    </div>
-                    <div class="stat-chip">
-                        <span class="ico" style="background:#ede9fe;color:#7c3aed"><i class="bi bi-cash-stack"></i></span>
-                        <div>
-                            <div class="lbl">Disbursed Amount</div>
-                            <div class="val">{{ $disb ? $inr($disb->amount) : '—' }}</div>
+                        <div class="snap-tile tone-violet span-2">
+                            <span class="ico"><i class="bi bi-cash-stack"></i></span>
+                            <div class="meta">
+                                <p class="lbl">Disbursed Amount</p>
+                                <p class="val">{{ $disb ? $inr($disb->amount) : '—' }}</p>
+                            </div>
                         </div>
                     </div>
                 </div>
