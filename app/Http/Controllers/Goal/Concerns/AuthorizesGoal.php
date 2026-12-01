@@ -19,8 +19,9 @@ trait AuthorizesGoal
     }
 
     /**
-     * Role permission (A): edit_case_banking_guard / bank_processing / sanction_disbursement.
-     * Case share (B): user id listed on case.banking_editors.
+     * Banking Add/Edit (Login ID, lender stages, disbursement) is a BM ops process.
+     * Allowed: BM; sales with permanent edit_case_banking_guard; or case banking_editors share.
+     * View-only for MD / CEO / RD / Cluster / others even if they inherit the guard.
      */
     protected function userCanEditCaseBanking(?GoalLoanCase $case = null, $user = null): bool
     {
@@ -28,13 +29,22 @@ trait AuthorizesGoal
         if (! $user) {
             return false;
         }
-        if ($user->isSuperAdmin() || $user->hasCrmPermission('manage_permissions_guard')) {
+
+        $roleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($user);
+
+        // BM owns the banking workflow.
+        if ($roleKey === 'bm' || (int) ($user->crm_role_type ?? -1) === 8) {
             return true;
         }
-        if ($user->hasCrmPermission('edit_case_banking_guard')) {
-            return true;
-        }
+
+        // Temporary per-case access granted by BM.
         if ($case && $case->hasBankingEditor((int) $user->id)) {
+            return true;
+        }
+
+        // Permanent Banking permission for sales roles only (not executives / reviewers).
+        if ($user->hasCrmPermission('edit_case_banking_guard')
+            && in_array($roleKey, ['sm', 'jsm', 'ssm'], true)) {
             return true;
         }
 

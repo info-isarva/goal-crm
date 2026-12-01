@@ -117,7 +117,7 @@ class GoalRolesPermissionsSeeder extends Seeder
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Customer Visits & Follow-ups', 'guard' => 'customer_visits_guard', 'desc' => 'Visits, tasks and follow-ups'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Documents', 'guard' => 'case_documents_guard', 'desc' => 'Case documents hub'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Bank Processing', 'guard' => 'bank_processing_guard', 'desc' => 'Lenders and bank queries'],
-            ['parent' => 'Goal Allocation & Cases', 'name' => 'Edit Case Banking', 'guard' => 'edit_case_banking_guard', 'desc' => 'Allow Add/Edit on Banking (lender stages & disbursement). Give this to SM for permanent access on all cases'],
+            ['parent' => 'Goal Allocation & Cases', 'name' => 'Edit Case Banking', 'guard' => 'edit_case_banking_guard', 'desc' => 'BM owns Banking ops by role. Optionally give this to SM/JSM/SSM for permanent Add/Edit on all cases (else BM grants per-case access)'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Sanction & Disbursement', 'guard' => 'sanction_disbursement_guard', 'desc' => 'Sanction and disbursement hub'],
             ['parent' => 'Goal Allocation & Cases', 'name' => 'Record Disbursement', 'guard' => 'record_disbursement_guard', 'desc' => 'Mark verified disbursement'],
             // Post-Disbursement
@@ -200,11 +200,11 @@ class GoalRolesPermissionsSeeder extends Seeder
         $matrix = [
             4 => '__ALL_MODULES__', // MD
             5 => '__ALL_MODULES__', // CEO
-            6 => [ // RD — can create/open cases across region
+            6 => [ // RD — review/approve; Banking ops stay with BM
                 'goal_analytics_guard', 'mis_reports_guard', 'scheduled_reports_guard',
                 'view_leads_guard', 'import_contacts_guard', 'split_contacts_guard',
-                'view_loan_cases_guard', 'edit_case_workspace_guard', 'edit_case_banking_guard',
-                'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
+                'view_loan_cases_guard', 'edit_case_workspace_guard',
+                'case_documents_guard',
                 'view_targets_guard',
                 'branch_mis_guard', 'revenue_ledger_guard', 'manage_users_guard', 'manage_org_units_guard',
                 'manage_company_guard', 'view_audit_logs_guard',
@@ -212,11 +212,11 @@ class GoalRolesPermissionsSeeder extends Seeder
                 'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
                 'approve_bm_reco_guard',
             ],
-            7 => [ // Cluster Head — can create/open cases in cluster
+            7 => [ // Cluster Head — review/approve; Banking ops stay with BM
                 'goal_analytics_guard', 'mis_reports_guard',
                 'view_leads_guard', 'import_contacts_guard', 'split_contacts_guard',
-                'view_loan_cases_guard', 'edit_case_workspace_guard', 'edit_case_banking_guard',
-                'case_documents_guard', 'bank_processing_guard', 'sanction_disbursement_guard',
+                'view_loan_cases_guard', 'edit_case_workspace_guard',
+                'case_documents_guard',
                 'view_targets_guard', 'manage_targets_guard',
                 'branch_mis_guard', 'revenue_ledger_guard', 'manage_users_guard', 'view_audit_logs_guard',
                 'manage_products_guard', 'manage_crm_product_category_guard', 'manage_crm_tax_guard',

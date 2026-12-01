@@ -16,6 +16,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\Goal\GoalCaseAudit;
 use App\Services\Goal\GoalCaseRequiredFields;
+use App\Services\Goal\GoalDashboardService;
 use App\Services\Goal\GoalWorkflow;
 use App\Services\Goal\Pd01Service;
 use App\Support\PhoneNumber;
@@ -155,9 +156,24 @@ class GoalLoanCaseController extends Controller
                     ->orWhereIn('bm_reco->status', $pendingApprovalStatuses);
             });
         };
+        // Case Rejected OR BM reco rejected (UI: Reco Rejected while case may still be Draft).
+        $applyRejectedFilter = function ($query) {
+            $query->where(function ($q) {
+                $q->where('status', 'Rejected')
+                    ->orWhere(function ($inner) {
+                        $inner->where('status', 'Draft')
+                            ->where(function ($reco) {
+                                $reco->where('bm_reco->approval_status', 'Rejected')
+                                    ->orWhere('bm_reco->status', 'Rejected');
+                            });
+                    });
+            });
+        };
 
         $pendingApprovalKpi = clone $kpiBase;
         $applyPendingApprovalFilter($pendingApprovalKpi);
+        $rejectedKpi = clone $kpiBase;
+        $applyRejectedFilter($rejectedKpi);
 
         $kpis = [
             'total' => (clone $kpiBase)->count(),
@@ -165,7 +181,7 @@ class GoalLoanCaseController extends Controller
             'pending_approval' => $pendingApprovalKpi->count(),
             'sanctioned' => (clone $kpiBase)->where('status', 'Sanctioned')->count(),
             'disbursed' => (clone $kpiBase)->where('status', 'Disbursed')->count(),
-            'rejected' => (clone $kpiBase)->where('status', 'Rejected')->count(),
+            'rejected' => $rejectedKpi->count(),
             'total_trend_pct' => $trendPct,
         ];
 
@@ -184,7 +200,7 @@ class GoalLoanCaseController extends Controller
             } elseif ($tab === 'disbursed') {
                 $baseQuery->where('status', 'Disbursed');
             } elseif ($tab === 'rejected') {
-                $baseQuery->where('status', 'Rejected');
+                $applyRejectedFilter($baseQuery);
             }
         }
 
@@ -211,6 +227,8 @@ class GoalLoanCaseController extends Controller
                                 });
                         });
                 });
+            } elseif (in_array($status, ['Reco Rejected', 'Rejected'], true)) {
+                $applyRejectedFilter($baseQuery);
             } else {
                 $baseQuery->where('status', $status);
             }
@@ -450,7 +468,16 @@ class GoalLoanCaseController extends Controller
             } elseif ($tab === 'disbursed') {
                 $baseQuery->where('status', 'Disbursed');
             } elseif ($tab === 'rejected') {
-                $baseQuery->where('status', 'Rejected');
+                $baseQuery->where(function ($q) {
+                    $q->where('status', 'Rejected')
+                        ->orWhere(function ($inner) {
+                            $inner->where('status', 'Draft')
+                                ->where(function ($reco) {
+                                    $reco->where('bm_reco->approval_status', 'Rejected')
+                                        ->orWhere('bm_reco->status', 'Rejected');
+                                });
+                        });
+                });
             }
         }
 
@@ -463,7 +490,16 @@ class GoalLoanCaseController extends Controller
             });
         }
         if ($request->filled('status')) {
-            $baseQuery->where('status', $request->input('status'));
+            $status = (string) $request->input('status');
+            if ($status === 'Reco Rejected') {
+                $baseQuery->where('status', 'Draft')
+                    ->where(function ($reco) {
+                        $reco->where('bm_reco->approval_status', 'Rejected')
+                            ->orWhere('bm_reco->status', 'Rejected');
+                    });
+            } else {
+                $baseQuery->where('status', $status);
+            }
         }
         if ($request->filled('branch')) {
             $baseQuery->where('goal_org_unit_id', (int) $request->input('branch'));
@@ -602,6 +638,89 @@ class GoalLoanCaseController extends Controller
         $bm = $this->defaultBmForBranch($case->goal_org_unit_id, $this->scopedOrgIds());
 
         return $bm?->id ? (int) $bm->id : null;
+    }
+
+    /**
+     * Auto BM / SM / SSM / JSM contacts from people linked to this case
+     * (owner + reporting chain + case BM). Keys match bm_reco.contacts.
+     *
+     * @return array{bm_name:string,bm_mobile:string,sm_name:string,sm_mobile:string,rsm_name:string,rsm_mobile:string,asm_name:string,asm_mobile:string}
+     */
+    protected function resolveRecommendationContacts(GoalLoanCase $case, ?User $branchManager = null): array
+    {
+        $slots = ['bm' => null, 'sm' => null, 'ssm' => null, 'jsm' => null];
+
+        $roleKeyOf = static function (?User $u): ?string {
+            if (! $u) {
+                return null;
+            }
+            $type = (int) ($u->crm_role_type ?? -1);
+            if (isset(GoalDashboardService::ROLE_KEYS[$type])) {
+                $key = GoalDashboardService::ROLE_KEYS[$type];
+            } else {
+                $key = strtolower(trim((string) ($u->job_role ?? '')));
+                if ($key === 'branch_manager') {
+                    $key = 'bm';
+                }
+            }
+
+            return in_array($key, ['bm', 'sm', 'ssm', 'jsm'], true) ? $key : null;
+        };
+
+        $bm = $branchManager;
+        if (! $bm) {
+            $bmId = $this->resolveCaseBranchManagerId($case);
+            $bm = $bmId
+                ? User::query()->find($bmId, ['id', 'name', 'mobile', 'job_role', 'crm_role_type', 'reports_to_user_id'])
+                : null;
+        }
+        if ($bm) {
+            $slots['bm'] = $bm;
+        }
+
+        $cursor = $case->relationLoaded('owner')
+            ? $case->owner
+            : ($case->owner_id
+                ? User::query()->find($case->owner_id, ['id', 'name', 'mobile', 'job_role', 'crm_role_type', 'reports_to_user_id'])
+                : null);
+
+        $guard = 0;
+        while ($cursor && $guard++ < 8) {
+            $key = $roleKeyOf($cursor);
+            if ($key && empty($slots[$key])) {
+                $slots[$key] = $cursor;
+            }
+            if ($key === 'bm') {
+                break;
+            }
+            $nextId = (int) ($cursor->reports_to_user_id ?? 0);
+            if ($nextId <= 0) {
+                break;
+            }
+            $cursor = User::query()->find($nextId, ['id', 'name', 'mobile', 'job_role', 'crm_role_type', 'reports_to_user_id']);
+        }
+
+        $pick = static function (?User $u): array {
+            return [
+                'name' => trim((string) ($u?->name ?? '')),
+                'mobile' => preg_replace('/\D+/', '', (string) ($u?->mobile ?? '')) ?: '',
+            ];
+        };
+        $bmP = $pick($slots['bm']);
+        $smP = $pick($slots['sm']);
+        $ssmP = $pick($slots['ssm']);
+        $jsmP = $pick($slots['jsm']);
+
+        return [
+            'bm_name' => $bmP['name'],
+            'bm_mobile' => $bmP['mobile'],
+            'sm_name' => $smP['name'],
+            'sm_mobile' => $smP['mobile'],
+            'rsm_name' => $ssmP['name'], // SSM
+            'rsm_mobile' => $ssmP['mobile'],
+            'asm_name' => $jsmP['name'], // JSM
+            'asm_mobile' => $jsmP['mobile'],
+        ];
     }
 
     public function create(Request $request)
@@ -1180,8 +1299,9 @@ class GoalLoanCaseController extends Controller
 
         $bmId = $this->resolveCaseBranchManagerId($case);
         $branchManager = $bmId
-            ? User::query()->find($bmId, ['id', 'name', 'job_role', 'crm_role_type', 'mobile'])
+            ? User::query()->find($bmId, ['id', 'name', 'job_role', 'crm_role_type', 'mobile', 'reports_to_user_id'])
             : null;
+        $recoContacts = $this->resolveRecommendationContacts($case, $branchManager);
 
         $isCaseBm = $bmId && (int) $user->id === (int) $bmId;
         $canManageBankingAccess = (! $workspaceLocked || $canOverrideLock) && (
@@ -1242,6 +1362,49 @@ class GoalLoanCaseController extends Controller
                 ->values()
             : collect();
 
+        // Backfill Overview for stage notes saved before bank-query sync existed.
+        foreach ($case->bankApplications as $bankApp) {
+            $stages = $bankApp->normalizedProcessStages();
+            foreach (['legal', 'technical', 'credit'] as $stageKey) {
+                $note = trim((string) ($stages[$stageKey]['note'] ?? ''));
+                $completed = (bool) ($stages[$stageKey]['completed'] ?? false);
+                if ($note === '' || $completed) {
+                    continue;
+                }
+                $ref = 'BQ-S'.$bankApp->id.'-'.strtoupper($stageKey);
+                $exists = $case->bankQueries->first(
+                    fn ($q) => $q->query_ref === $ref && $q->status !== 'Resolved'
+                );
+                if ($exists) {
+                    continue;
+                }
+                $row = \App\Models\GoalBankQuery::withTrashed()->firstOrNew(['query_ref' => $ref]);
+                if ($row->trashed()) {
+                    $row->restore();
+                }
+                $row->fill([
+                    'goal_loan_case_id' => $case->id,
+                    'goal_bank_application_id' => $bankApp->id,
+                    'details' => $bankApp->stageLabel($stageKey).' ('.$bankApp->lender_name.'): '.$note,
+                    'responsible_user_id' => (int) ($case->owner_id ?: $user->id),
+                    'raised_at' => ! empty($stages[$stageKey]['noted_at'])
+                        ? \Carbon\Carbon::parse($stages[$stageKey]['noted_at'])
+                        : now(),
+                    'due_at' => $row->due_at ?: now()->addDays(3)->toDateString(),
+                    'status' => 'Open',
+                    'blocks_processing' => true,
+                    'created_by' => (int) ($stages[$stageKey]['noted_by'] ?? $user->id),
+                    'resolution_remarks' => null,
+                    'resolved_by' => null,
+                    'resolved_at' => null,
+                ]);
+                $row->save();
+                if (! $case->bankQueries->contains('id', $row->id)) {
+                    $case->setRelation('bankQueries', $case->bankQueries->push($row));
+                }
+            }
+        }
+
         $openQuery = $case->bankQueries
             ->first(fn ($q) => $q->status !== 'Resolved');
 
@@ -1291,6 +1454,7 @@ class GoalLoanCaseController extends Controller
             'canVerifyDocs',
             'canPms',
             'branchManager',
+            'recoContacts',
             'progress',
             'activeTab',
             'activeSection',
@@ -1397,6 +1561,7 @@ class GoalLoanCaseController extends Controller
             'mis' => ['banking', 'disbursement'],
             'visits' => ['followups', 'visits'],
             'activity' => ['followups', 'activity'],
+            'pending_approval' => ['recommendation', ''],
         ];
 
         if (isset($legacy[$requestedTab])) {
@@ -1620,6 +1785,8 @@ class GoalLoanCaseController extends Controller
                 $mergedBmStamp['approval_status'] = 'Draft';
                 $mergedBmStamp['status'] = 'Draft';
             }
+            // Contacts always mirror case team (owner chain + BM); not free-typed.
+            $mergedBmStamp['contacts'] = $this->resolveRecommendationContacts($case);
             $case->bm_reco = $mergedBmStamp;
         }
         if (is_array($prevEquifax) && (

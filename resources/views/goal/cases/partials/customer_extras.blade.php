@@ -346,9 +346,9 @@
                                 <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
                                 <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal"
                                        name="bm_reco[recommended_amount]" value="{{ $recommendedAmountValue }}"
-                                       placeholder="BM recommended amount" {{ $ro }}>
+                                       placeholder="Recommended amount" {{ $ro }}>
                             </div>
-                            <div class="cw-field-hint">Amount the BM recommends for bank login.</div>
+                            <div class="cw-field-hint">Recommended amount for bank login.</div>
                         </div>
                         <div>
                             <label class="cw-label">Requirement</label>
@@ -394,58 +394,87 @@
             </div>
         </div>
 
-        {{-- Recommendation Contacts --}}
+        {{-- Recommendation Contacts (auto from case team; always readonly) --}}
+        @php
+            $recoContacts = $recoContacts ?? [
+                'bm_name' => $branchManager?->name ?? '',
+                'bm_mobile' => $branchManager?->mobile ?? '',
+                'sm_name' => '',
+                'sm_mobile' => '',
+                'rsm_name' => '',
+                'rsm_mobile' => '',
+                'asm_name' => '',
+                'asm_mobile' => '',
+            ];
+            $ownerRole = strtolower((string) ($case->owner?->job_role ?? ''));
+            $ownerType = (int) ($case->owner?->crm_role_type ?? -1);
+            if ($case->owner) {
+                if ($ownerType === 11 || $ownerRole === 'sm') {
+                    $recoContacts['sm_name'] = $recoContacts['sm_name'] ?: $case->owner->name;
+                    $recoContacts['sm_mobile'] = $recoContacts['sm_mobile'] ?: preg_replace('/\D+/', '', (string) ($case->owner->mobile ?? ''));
+                } elseif ($ownerType === 12 || $ownerRole === 'ssm') {
+                    $recoContacts['rsm_name'] = $recoContacts['rsm_name'] ?: $case->owner->name;
+                    $recoContacts['rsm_mobile'] = $recoContacts['rsm_mobile'] ?: preg_replace('/\D+/', '', (string) ($case->owner->mobile ?? ''));
+                } elseif ($ownerType === 10 || $ownerRole === 'jsm') {
+                    $recoContacts['asm_name'] = $recoContacts['asm_name'] ?: $case->owner->name;
+                    $recoContacts['asm_mobile'] = $recoContacts['asm_mobile'] ?: preg_replace('/\D+/', '', (string) ($case->owner->mobile ?? ''));
+                }
+            }
+        @endphp
         <div class="cw-card-tw">
             <div class="cw-card-head cw-card-head-soft">
                 <span class="cw-ico cw-ico-green"><i class="bi bi-person-plus"></i></span>
-                <h6 class="cw-card-title">Recommendation Contacts</h6>
+                <div>
+                    <h6 class="cw-card-title mb-0">Recommendation Contacts</h6>
+                    <div class="cw-card-sub">Auto-filled from case team · read only</div>
+                </div>
             </div>
             <div class="cw-reco-contacts">
                 <div class="cw-reco-contact-col">
                     <div class="cw-field-row">
                         <label class="cw-label-inline">BM Name</label>
-                        <input class="cw-input" name="bm_reco[contacts][bm_name]" value="{{ data_get($br, 'contacts.bm_name', $branchManager?->name) }}" placeholder="Enter BM name" {{ $ro }}>
+                        <input class="cw-input is-autofill" name="bm_reco[contacts][bm_name]" value="{{ $recoContacts['bm_name'] }}" placeholder="Not on this case" readonly>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">BM Contact Number</label>
                         <div class="cw-input-group">
                             <span class="cw-input-group-ico"><i class="bi bi-telephone"></i></span>
-                            <input class="cw-input js-mobile" name="bm_reco[contacts][bm_mobile]" value="{{ data_get($br, 'contacts.bm_mobile', $branchManager?->mobile) }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile" {{ $ro }}>
+                            <input class="cw-input is-autofill" name="bm_reco[contacts][bm_mobile]" value="{{ $recoContacts['bm_mobile'] }}" maxlength="10" placeholder="Not on this case" readonly>
                         </div>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">SSM Name</label>
-                        <input class="cw-input" name="bm_reco[contacts][rsm_name]" value="{{ data_get($br, 'contacts.rsm_name') }}" placeholder="Enter SSM name" {{ $ro }}>
+                        <input class="cw-input is-autofill" name="bm_reco[contacts][rsm_name]" value="{{ $recoContacts['rsm_name'] }}" placeholder="Not on this case" readonly>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">SSM Contact Number</label>
                         <div class="cw-input-group">
                             <span class="cw-input-group-ico"><i class="bi bi-telephone"></i></span>
-                            <input class="cw-input js-mobile" name="bm_reco[contacts][rsm_mobile]" value="{{ data_get($br, 'contacts.rsm_mobile') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile" {{ $ro }}>
+                            <input class="cw-input is-autofill" name="bm_reco[contacts][rsm_mobile]" value="{{ $recoContacts['rsm_mobile'] }}" maxlength="10" placeholder="Not on this case" readonly>
                         </div>
                     </div>
                 </div>
                 <div class="cw-reco-contact-col">
                     <div class="cw-field-row">
                         <label class="cw-label-inline">SM Name</label>
-                        <input class="cw-input" name="bm_reco[contacts][sm_name]" value="{{ data_get($br, 'contacts.sm_name', $case->owner?->name) }}" placeholder="Enter SM name" {{ $ro }}>
+                        <input class="cw-input is-autofill" name="bm_reco[contacts][sm_name]" value="{{ $recoContacts['sm_name'] }}" placeholder="Not on this case" readonly>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">SM Contact Number</label>
                         <div class="cw-input-group">
                             <span class="cw-input-group-ico"><i class="bi bi-telephone"></i></span>
-                            <input class="cw-input js-mobile" name="bm_reco[contacts][sm_mobile]" value="{{ data_get($br, 'contacts.sm_mobile', $case->owner?->mobile) }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile" {{ $ro }}>
+                            <input class="cw-input is-autofill" name="bm_reco[contacts][sm_mobile]" value="{{ $recoContacts['sm_mobile'] }}" maxlength="10" placeholder="Not on this case" readonly>
                         </div>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">JSM Name</label>
-                        <input class="cw-input" name="bm_reco[contacts][asm_name]" value="{{ data_get($br, 'contacts.asm_name') }}" placeholder="Enter JSM name" {{ $ro }}>
+                        <input class="cw-input is-autofill" name="bm_reco[contacts][asm_name]" value="{{ $recoContacts['asm_name'] }}" placeholder="Not on this case" readonly>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">JSM Contact Number</label>
                         <div class="cw-input-group">
                             <span class="cw-input-group-ico"><i class="bi bi-telephone"></i></span>
-                            <input class="cw-input js-mobile" name="bm_reco[contacts][asm_mobile]" value="{{ data_get($br, 'contacts.asm_mobile') }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile" {{ $ro }}>
+                            <input class="cw-input is-autofill" name="bm_reco[contacts][asm_mobile]" value="{{ $recoContacts['asm_mobile'] }}" maxlength="10" placeholder="Not on this case" readonly>
                         </div>
                     </div>
                 </div>

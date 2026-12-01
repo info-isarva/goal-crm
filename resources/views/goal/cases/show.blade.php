@@ -43,7 +43,7 @@
     }
     $consent = $cd['consent'] ?? null;
     $canEdit = $canEdit ?? false;
-    $canEditBanking = $canEditBanking ?? $canEdit;
+    $canEditBanking = $canEditBanking ?? false;
     $canManageBankingAccess = $canManageBankingAccess ?? false;
     $bankingEditors = $bankingEditors ?? collect();
     $bankingShareCandidates = $bankingShareCandidates ?? collect();
@@ -655,23 +655,28 @@
 }
 .cw-page .own-row .d-value i{color:#64748b;font-size:.9rem;flex-shrink:0}
 .cw-page .own-row .d-value .val-ico{color:#1E3A8A}
-.cw-page .query-block{display:flex;flex-direction:column;gap:12px}
-.cw-page .query-block .q-label{font-size:.84rem;font-weight:500;color:#64748b;margin-bottom:4px}
-.cw-page .query-block .q-value{
-    font-size:.9rem;font-weight:600;color:#0f172a;display:flex;align-items:center;gap:8px;line-height:1.4;
+.cw-page .query-alert .sec-head{padding:.55rem .85rem .45rem}
+.cw-page .query-alert .sec-body{padding:6px 12px 10px}
+.cw-page .query-block{display:flex;flex-direction:column;gap:6px}
+.cw-page .query-block .q-meta{
+    display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;
 }
-.cw-page .query-block .q-value i{color:#64748b;font-size:.95rem}
-.cw-page .query-block .q-summary{font-size:.9rem;font-weight:600;color:#0f172a;line-height:1.45}
+.cw-page .query-block .q-label{font-size:.68rem;font-weight:600;color:#94a3b8;margin-bottom:1px;line-height:1.2}
+.cw-page .query-block .q-value{
+    font-size:.78rem;font-weight:600;color:#0f172a;display:flex;align-items:center;gap:5px;line-height:1.25;
+}
+.cw-page .query-block .q-value i{color:#64748b;font-size:.78rem}
+.cw-page .query-block .q-summary{font-size:.8rem;font-weight:650;color:#0f172a;line-height:1.3}
 .cw-page .pill-soft.pending{background:#FFF7ED;color:#C2410C;border:1px solid #FED7AA}
 .cw-page .btn-ghost.query-view{
-    height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--theme-200);color:var(--theme-primary);font-weight:600;font-size:.82rem;
+    height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--theme-200);color:var(--theme-primary);font-weight:600;font-size:.72rem;
 }
 .cw-page .btn-ghost.query-view:hover{background:var(--theme-50);border-color:var(--theme-300);color:var(--theme-primary-hover)}
 .cw-page .split-cols{display:grid;grid-template-columns:1fr 1fr;gap:28px}
 .cw-page .split-cols .col-title{font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;margin-bottom:14px}
 .cw-page .split-cols .col-title.cust{color:var(--cw-purple)}
 .cw-page .split-cols .col-title.loan{color:var(--cw-primary)}
-.cw-page .query-actions{display:flex;justify-content:flex-end;margin-top:14px;gap:8px}
+.cw-page .query-actions{display:flex;justify-content:flex-end;margin-top:8px;gap:6px}
 .cw-page .sanc-mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cw-page .sanc-mini{
     border-radius:14px;padding:14px;border:1px solid #E2E8F0;display:flex;gap:10px;align-items:flex-start;
@@ -1421,10 +1426,11 @@
     .cw-page .kpi .n{order:0;font-size:1.05rem}
 
     /* Query / activity polish */
-    .cw-page .query-block{gap:10px}
-    .cw-page .query-block .q-label{font-size:.7rem;margin-bottom:2px}
-    .cw-page .query-actions{margin-top:10px}
-    .cw-page .query-actions .btn-ghost{width:100%;justify-content:center;height:40px}
+    .cw-page .query-block{gap:6px}
+    .cw-page .query-block .q-meta{grid-template-columns:1fr}
+    .cw-page .query-block .q-label{font-size:.66rem;margin-bottom:1px}
+    .cw-page .query-actions{margin-top:6px}
+    .cw-page .query-actions .btn-ghost{width:100%;justify-content:center;height:34px}
 
     .cw-page .btn-link-cw .btn-link-full{display:none}
     .cw-page .btn-link-cw .btn-link-short{display:inline}
@@ -1932,19 +1938,21 @@
                             <div class="query-block">
                                 <div>
                                     <div class="q-label">Query Summary</div>
-                                    <div class="q-summary">{{ \Illuminate\Support\Str::limit($openQuery->details, 140) }}</div>
+                                    <div class="q-summary">{{ \Illuminate\Support\Str::limit($openQuery->details, 110) }}</div>
                                 </div>
-                                <div>
-                                    <div class="q-label">Responsible Employee</div>
-                                    <div class="q-value"><i class="bi bi-person-circle"></i>{{ $queryOwner }}</div>
-                                </div>
-                                <div>
-                                    <div class="q-label">Due Date</div>
-                                    <div class="q-value"><i class="bi bi-calendar3"></i>{{ optional($openQuery->due_at)->format('d M Y') ?: '—' }}</div>
+                                <div class="q-meta">
+                                    <div>
+                                        <div class="q-label">Responsible</div>
+                                        <div class="q-value"><i class="bi bi-person-circle"></i>{{ $queryOwner }}</div>
+                                    </div>
+                                    <div>
+                                        <div class="q-label">Due Date</div>
+                                        <div class="q-value"><i class="bi bi-calendar3"></i>{{ optional($openQuery->due_at)->format('d M Y') ?: '—' }}</div>
+                                    </div>
                                 </div>
                             </div>
                             <div class="query-actions">
-                                <button type="button" class="btn-ghost query-view" data-cw-tab-jump="queries">View Query</button>
+                                <button type="button" class="btn-ghost query-view" data-cw-tab-jump="{{ str_starts_with((string) ($openQuery->query_ref ?? ''), 'BQ-S') ? 'banking' : 'queries' }}">View Query</button>
                             </div>
                         @else
                             <div class="text-center text-muted py-2">
@@ -2233,7 +2241,6 @@
 
     {{-- ===================== BANKING (Lender Applications) ===================== --}}
     <div class="cw-pane {{ $activeTab === 'banking' ? 'active' : '' }}" data-pane="banking">
-        @include('goal.cases.partials.banking_access_share')
         <div class="cw-section is-active" data-section="lenders">
             @include('goal.cases.partials.tab_lenders', ['canEdit' => $canEditBanking])
             @include('goal.cases.partials.tab_disbursement_details', ['canEdit' => $canEditBanking])

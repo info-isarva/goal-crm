@@ -231,10 +231,21 @@ class GoalCaseWorkspaceController extends Controller
         $stages[$stage]['noted_by'] = $note !== '' ? auth()->id() : null;
         $application->process_stages = $stages;
 
-        if ($application->status === 'Bank Login') {
+        if ($note !== '') {
+            $application->status = 'Bank Query';
+        } elseif ($application->status === 'Bank Login') {
             $application->status = 'Processing';
         }
         $application->save();
+
+        $this->syncStageNoteBankQuery($case, $application, $stage, $note);
+
+        if ($note !== '' && in_array($case->status, ['Bank Login', 'Processing', 'Ready for Login'], true)) {
+            $case->status = 'Bank Query';
+            $case->bank_query = $note;
+            $case->bank_query_due = now()->addDays(3)->toDateString();
+            $case->save();
+        }
 
         GoalCaseAudit::record($case, 'application', $application->stageLabel($stage).' query note saved', auth()->user(), [
             'related_type' => GoalBankApplication::class,
@@ -398,6 +409,7 @@ class GoalCaseWorkspaceController extends Controller
             if (in_array((string) $application->status, ['Bank Login', 'Bank Query', ''], true) || ! filled($application->status)) {
                 $application->status = 'Processing';
             }
+            $this->syncStageNoteBankQuery($case, $application, $stage, '', true);
         } elseif ($stage === 'sanction') {
             $application->status = 'Sanctioned';
         }
@@ -1685,6 +1697,74 @@ class GoalCaseWorkspaceController extends Controller
             true,
             'A4'
         );
+    }
+
+    /**
+     * Keep Overview / Queries in sync with Legal|Technical|Credit stage query notes.
+     */
+    protected function syncStageNoteBankQuery(
+        GoalLoanCase $case,
+        GoalBankApplication $application,
+        string $stage,
+        string $note,
+        bool $forceResolve = false
+    ): void {
+        $ref = 'BQ-S'.$application->id.'-'.Str::upper($stage);
+        $query = GoalBankQuery::withTrashed()
+            ->where('query_ref', $ref)
+            ->first();
+
+        if ($forceResolve || $note === '') {
+            if ($query && ! $query->trashed() && $query->status !== 'Resolved') {
+                $query->status = 'Resolved';
+                $query->resolution_remarks = $forceResolve
+                    ? ($application->stageLabel($stage).' marked completed')
+                    : 'Stage query cleared';
+                $query->resolved_by = auth()->id();
+                $query->resolved_at = now();
+                $query->save();
+            }
+
+            return;
+        }
+
+        $details = $application->stageLabel($stage).' ('.$application->lender_name.'): '.$note;
+        $responsibleId = (int) ($case->owner_id ?: auth()->id());
+
+        if (! $query) {
+            GoalBankQuery::create([
+                'query_ref' => $ref,
+                'goal_loan_case_id' => $case->id,
+                'goal_bank_application_id' => $application->id,
+                'details' => $details,
+                'responsible_user_id' => $responsibleId,
+                'raised_at' => now(),
+                'due_at' => now()->addDays(3)->toDateString(),
+                'status' => 'Open',
+                'blocks_processing' => true,
+                'created_by' => auth()->id(),
+            ]);
+
+            return;
+        }
+
+        if ($query->trashed()) {
+            $query->restore();
+        }
+
+        $query->details = $details;
+        $query->responsible_user_id = $responsibleId ?: $query->responsible_user_id;
+        $query->status = 'Open';
+        $query->resolution_remarks = null;
+        $query->resolved_by = null;
+        $query->resolved_at = null;
+        if (! $query->due_at) {
+            $query->due_at = now()->addDays(3)->toDateString();
+        }
+        if (! $query->raised_at) {
+            $query->raised_at = now();
+        }
+        $query->save();
     }
 
     protected function assertCaseInScope(GoalLoanCase $case): void

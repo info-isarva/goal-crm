@@ -287,6 +287,21 @@
 .lc-page .lc-case-tab.active .count{
     background:var(--theme-primary,#10b981);color:#fff;
 }
+.lc-page .lc-case-tab.is-rejected{
+    border-color:#fecaca;background:#fef2f2;color:#b91c1c;
+}
+.lc-page .lc-case-tab.is-rejected:hover{
+    color:#991b1b;background:#fee2e2;
+}
+.lc-page .lc-case-tab.is-rejected .count{
+    background:#fee2e2;color:#b91c1c;
+}
+.lc-page .lc-case-tab.is-rejected.active{
+    color:#991b1b;background:#fff;border-color:#fecaca;
+}
+.lc-page .lc-case-tab.is-rejected.active .count{
+    background:#dc2626;color:#fff;
+}
 .lc-page .updated-cell{
     display:inline-flex;align-items:center;gap:6px;color:#64748b;font-weight:600;font-size:.82rem;
 }
@@ -539,15 +554,18 @@
     $caseModuleStats = $caseModuleStats ?? [];
     $isModuleHub = $workspaceTab !== null && $workspaceTab !== '';
     $caseWorkspaceUrl = function ($case) use ($workspaceTab, $tab) {
-        $url = route('goal.cases.show', $case);
+        $params = ['case' => $case];
         if ($workspaceTab) {
-            return $url.'?tab='.urlencode($workspaceTab);
+            $params['tab'] = $workspaceTab;
+        } elseif (($tab ?? '') === 'pending_approval') {
+            // Pending Approval View → Recommendation (approve / reject).
+            $params['tab'] = 'recommendation';
+        } elseif (($tab ?? '') === 'rejected') {
+            // Reco / case rejection review → Recommendation.
+            $params['tab'] = 'recommendation';
         }
-        // Pending Approval queue opens the recommendation review tab.
-        if (($tab ?? '') === 'pending_approval') {
-            return $url.'?tab=recommendation';
-        }
-        return $url;
+
+        return route('goal.cases.show', $params);
     };
     $tabQuery = function ($key) use ($module) {
         // Drop Case Status filter when switching tabs so the tab's own filter drives the table.
@@ -783,7 +801,7 @@
             <div class="col-6 col-md">
                 <a class="stat-tile tone-red {{ $tab === 'rejected' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('rejected')) }}">
                     <span class="stat-icon"><i class="bi bi-x-lg"></i></span>
-                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">Closed out</span></div>
+                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">Case / Reco</span></div>
                     <div class="stat-value">{{ number_format($kpis['rejected']) }}</div>
                 </a>
             </div>
@@ -856,9 +874,11 @@
             $cardTabs = [
                 'all' => $tabs['all'] ?? ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $kpis['total'] ?? 0],
                 'pending_approval' => $tabs['pending_approval'] ?? ['label' => 'Pending Approval', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pending_approval'] ?? 0],
+                'rejected' => $tabs['rejected'] ?? ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['rejected'] ?? 0],
             ];
             $cardTabActive = match ($tab ?? 'all') {
                 'pending_approval' => 'pending_approval',
+                'rejected' => 'rejected',
                 'all' => 'all',
                 default => null,
             };
@@ -866,7 +886,7 @@
         <div class="lc-case-tabs" role="tablist" aria-label="Case list views">
             @foreach($cardTabs as $key => $meta)
                 <a href="{{ route('goal.cases.index', $tabQuery($key)) }}"
-                   class="lc-case-tab {{ $cardTabActive === $key ? 'active' : '' }}"
+                   class="lc-case-tab {{ $key === 'rejected' ? 'is-rejected' : '' }} {{ $cardTabActive === $key ? 'active' : '' }}"
                    role="tab"
                    aria-selected="{{ $cardTabActive === $key ? 'true' : 'false' }}">
                     <i class="bi {{ $meta['icon'] ?? 'bi-circle' }}" aria-hidden="true"></i>
@@ -887,6 +907,8 @@
                             {{ ($moduleView['title'] ?? 'Module').' Queue' }}
                         @elseif(($tab ?? '') === 'pending_approval')
                             Pending Approval
+                        @elseif(($tab ?? '') === 'rejected')
+                            Rejected
                         @else
                             Case List
                         @endif
@@ -897,6 +919,8 @@
                             — open a case to work in <strong>{{ $moduleView['title'] ?? 'workspace' }}</strong>
                         @elseif(($tab ?? '') === 'pending_approval')
                             — recommendations awaiting BM or Cluster review
+                        @elseif(($tab ?? '') === 'rejected')
+                            — case rejected or recommendation rejected
                         @endif
                     </p>
                 </div>
@@ -1062,8 +1086,8 @@
                             </td>
                             <td class="col-actions" data-label="Actions">
                                 <div class="actions-cell">
-                                    <a href="{{ $caseWorkspaceUrl($case) }}" class="action-btn" title="{{ $isModuleHub ? 'Open '.$moduleView['title'] : 'View workspace' }}">
-                                        <i class="bi {{ $isModuleHub ? ($moduleView['icon'] ?? 'bi-eye') : 'bi-eye' }}"></i>
+                                    <a href="{{ $caseWorkspaceUrl($case) }}" class="action-btn" title="{{ $isModuleHub ? 'Open '.$moduleView['title'] : ((($tab ?? '') === 'pending_approval') ? 'Open Recommendation' : 'View workspace') }}">
+                                        <i class="bi {{ $isModuleHub ? ($moduleView['icon'] ?? 'bi-eye') : ((($tab ?? '') === 'pending_approval') ? 'bi-clipboard-check' : 'bi-eye') }}"></i>
                                     </a>
                                     <div class="dropdown">
                                         <button type="button" class="action-btn more" data-bs-toggle="dropdown" aria-expanded="false" title="More">
@@ -1072,8 +1096,8 @@
                                         <ul class="dropdown-menu dropdown-menu-end">
                                             <li>
                                                 <a class="dropdown-item" href="{{ $caseWorkspaceUrl($case) }}">
-                                                    <i class="bi bi-folder2-open me-2"></i>
-                                                    {{ $isModuleHub ? 'Open '.$moduleView['title'] : 'Open workspace' }}
+                                                    <i class="bi {{ (($tab ?? '') === 'pending_approval') ? 'bi-clipboard-check' : 'bi-folder2-open' }} me-2"></i>
+                                                    {{ $isModuleHub ? 'Open '.$moduleView['title'] : ((($tab ?? '') === 'pending_approval') ? 'Open Recommendation' : 'Open workspace') }}
                                                 </a>
                                             </li>
                                             @if($case->lead)
@@ -1092,10 +1116,12 @@
                         <tr>
                             <td colspan="{{ $isModuleHub ? 10 : ((($tab ?? '') === 'pending_approval') ? 13 : 12) }}" class="col-empty">
                                 <div class="empty-state">
-                                    <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ($moduleView['icon'] ?? 'bi-briefcase') }}"></i></div>
+                                    <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ((($tab ?? '') === 'rejected') ? 'bi-x-circle' : ($moduleView['icon'] ?? 'bi-briefcase')) }}"></i></div>
                                     <div>
                                         @if(($tab ?? '') === 'pending_approval')
                                             No pending approval cases.
+                                        @elseif(($tab ?? '') === 'rejected')
+                                            No rejected cases.
                                         @else
                                             No cases found.
                                         @endif
@@ -1103,6 +1129,8 @@
                                     <div class="small mt-1">
                                         @if(($tab ?? '') === 'pending_approval')
                                             Cases appear here after a recommendation is submitted for BM or Cluster review.
+                                        @elseif(($tab ?? '') === 'rejected')
+                                            Case rejections and recommendation rejections appear here.
                                         @else
                                             Create a case from a lead, or open Create Case.
                                         @endif

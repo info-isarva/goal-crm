@@ -559,13 +559,6 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                         <span class="ico"><i class="bi bi-piggy-bank"></i></span>
                         <span class="meta"><span class="k">Net Revenue</span><span class="v">{{ $money($disb['net_revenue'] ?? null) }}</span></span>
                     </div>
-                    <div class="cw-report-row is-wide">
-                        <span class="ico"><i class="bi bi-upc"></i></span>
-                        <span class="meta">
-                            <span class="k">Bank Ref</span>
-                            <span class="v is-muted">{{ filled($disb['bank_reference'] ?? null) ? $disb['bank_reference'] : 'Auto on report' }}</span>
-                        </span>
-                    </div>
                     @if(filled($disb['note'] ?? null))
                         <div class="cw-report-row is-wide">
                             <span class="ico"><i class="bi bi-sticky"></i></span>
@@ -680,7 +673,6 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
     $modalPayin = $disb['payin_pct'] ?? $defaultPayin;
     $modalPayout = $disb['payout_pct'] ?? $defaultPayout;
     $modalDate = $disb['disbursed_on'] ?? now()->toDateString();
-    $modalRef = $disb['bank_reference'] ?? '';
     $modalNote = $disb['note'] ?? '';
 @endphp
 <style>
@@ -754,11 +746,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                         <input type="text" name="payout_pct" id="cwDisbPayout" class="form-control js-cw-disb-calc js-cw-num-only" required inputmode="decimal" autocomplete="off" value="{{ $modalPayout }}" placeholder="0.00">
                         <div class="form-text">Default policy {{ $defaultPayout }}%</div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label" for="cwDisbRef">Bank reference</label>
-                        <input type="text" name="bank_reference" id="cwDisbRef" class="form-control" maxlength="100" value="{{ $modalRef }}" placeholder="Auto if left blank">
-                    </div>
-                    <div class="col-md-6">
+                    <div class="col-12">
                         <label class="form-label" for="cwDisbNote">Note <span class="text-muted fw-semibold">(optional)</span></label>
                         <input type="text" name="note" id="cwDisbNote" class="form-control" maxlength="2000" value="{{ $modalNote }}" placeholder="Optional note">
                     </div>

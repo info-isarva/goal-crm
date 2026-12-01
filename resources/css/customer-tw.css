@@ -390,6 +390,15 @@
         @apply border-b border-slate-200 bg-white;
     }
 
+    .cw-card-sub {
+        @apply mt-0.5 text-[11px] font-medium text-slate-400;
+    }
+
+    .cw-input.is-autofill,
+    .cw-input-group .cw-input.is-autofill {
+        @apply cursor-default bg-slate-50 text-slate-700;
+    }
+
     .cw-ico-violet {
         @apply border-violet-300 bg-violet-100 text-violet-800;
     }
