@@ -2150,8 +2150,12 @@
                     @elseif($recoStatus === 'Approved')
                         Status: <strong>Approved</strong> — bank details are available under Banking.
                     @elseif($recoStatus === 'Rejected')
-                        Status: <strong>Rejected</strong> — revise, save, then resubmit
-                        {{ ($submitRecoTarget ?? 'bm') === 'cluster' ? 'for Cluster review.' : 'for BM review.' }}
+                        @if($canSubmitReco)
+                            Status: <strong>Rejected</strong> — revise, save, then resubmit
+                            {{ ($submitRecoTarget ?? 'bm') === 'cluster' ? 'for Cluster review.' : 'for BM review.' }}
+                        @else
+                            Status: <strong>Rejected</strong> — awaiting case assignee to revise and resubmit.
+                        @endif
                         @if(!empty($brSticky['rejection_reason']))
                             <span class="cw-reco-sticky-reason">Reason: {{ $brSticky['rejection_reason'] }}</span>
                         @endif
@@ -2159,16 +2163,17 @@
                         Status: <strong>Draft</strong> — save first if you changed fields, then submit for Cluster review (BM step skipped).
                     @elseif($canSubmitReco)
                         Status: <strong>Draft</strong> — save first if you changed fields, then submit for BM review.
+                    @elseif($recoStatus === 'Draft')
+                        Status: <strong>Draft</strong> — awaiting case assignee to complete and submit.
                     @else
-                        Status: <strong>Draft</strong> — save, then submit for BM review.
+                        Status: <strong>{{ $recoStatus }}</strong>
                     @endif
                 </div>
                 <div class="cw-reco-sticky-actions">
                     @if($canApproveReco)
                         <div class="cw-reco-review-group">
                             <input type="text" id="cwBmRecoRejectReason" class="cw-reco-reject-input" placeholder="Rejection reason (required to reject)" autocomplete="off">
-                            <button type="button" class="btn-reco-reject"
-                                    onclick="var r=document.getElementById('cwBmRecoRejectReason'); var f=document.getElementById('cwBmRecoRejectForm'); if(!r||!f||!String(r.value||'').trim()){alert('Rejection reason is required.'); r && r.focus(); return;} var reasonInput=f.querySelector('[name=rejection_reason]'); if(reasonInput) reasonInput.value=String(r.value).trim(); if(window.jQuery){jQuery(f).trigger('submit');}else if(f.requestSubmit){f.requestSubmit();}else{f.submit();}">
+                            <button type="button" class="btn-reco-reject" id="cwBmRecoRejectBtn">
                                 <i class="bi bi-x-circle"></i> Reject
                             </button>
                         </div>
@@ -2179,7 +2184,7 @@
                                 <i class="bi bi-check2-circle"></i> Approve (Final)
                             @endif
                         </button>
-                    @else
+                    @elseif($canEditReco || $canSubmitReco)
                         <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'overview']) }}" class="btn btn-outline-secondary" style="height:42px;border-radius:10px;display:inline-flex;align-items:center;white-space:nowrap;">Cancel</a>
                         @if($canEditReco)
                             <button type="submit" class="btn-save"><i class="bi bi-check2"></i> Save Recommendation</button>
@@ -3223,6 +3228,42 @@
         document.querySelectorAll('button[form="cwBmRecoSubmitForm"]').forEach(function (btn) {
             btn.addEventListener('click', ensureSubmitCarriesBank);
         });
+
+        var rejectBtn = document.getElementById('cwBmRecoRejectBtn');
+        if (rejectBtn) {
+            rejectBtn.addEventListener('click', function () {
+                var reasonEl = document.getElementById('cwBmRecoRejectReason');
+                var form = document.getElementById('cwBmRecoRejectForm');
+                var reason = reasonEl ? String(reasonEl.value || '').trim() : '';
+                if (!reasonEl || !form || !reason) {
+                    var theme = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#009B80';
+                    if (window.Swal && typeof Swal.fire === 'function') {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Rejection reason required',
+                            text: 'Please enter a rejection reason before rejecting.',
+                            confirmButtonColor: theme,
+                            confirmButtonText: 'OK'
+                        }).then(function () {
+                            if (reasonEl) reasonEl.focus();
+                        });
+                    } else {
+                        window.alert('Rejection reason is required.');
+                        if (reasonEl) reasonEl.focus();
+                    }
+                    return;
+                }
+                var reasonInput = form.querySelector('[name=rejection_reason]');
+                if (reasonInput) reasonInput.value = reason;
+                if (window.jQuery) {
+                    jQuery(form).trigger('submit');
+                } else if (form.requestSubmit) {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            });
+        }
     })();
 
     (function initBtSourceRows() {

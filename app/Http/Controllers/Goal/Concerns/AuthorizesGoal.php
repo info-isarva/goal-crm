@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Goal\Concerns;
 
 use App\Models\GoalLoanCase;
+use App\Models\User;
+use App\Services\Goal\GoalDashboardService;
 use App\Services\Goal\GoalWorkflow;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -151,6 +153,35 @@ trait AuthorizesGoal
     protected function scopedOrgIds(): array
     {
         return auth()->user()->goalScopedOrgUnitIds();
+    }
+
+    /**
+     * JSM / SM / SSM only work their own assigned cases.
+     */
+    protected function userIsSalesAssignee(?User $user = null): bool
+    {
+        $user = $user ?: auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+
+        return in_array($roleKey, ['jsm', 'sm', 'ssm'], true);
+    }
+
+    protected function restrictCasesToAssigneeIfSales($query): void
+    {
+        if ($this->userIsSalesAssignee()) {
+            $query->where('owner_id', auth()->id());
+        }
+    }
+
+    protected function assertSalesOwnsCase(GoalLoanCase $case): void
+    {
+        if ($this->userIsSalesAssignee() && (int) $case->owner_id !== (int) auth()->id()) {
+            abort(403, 'You can only open cases assigned to you.');
+        }
     }
 
     /**

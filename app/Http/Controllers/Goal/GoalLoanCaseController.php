@@ -127,12 +127,14 @@ class GoalLoanCaseController extends Controller
         if ($scope !== []) {
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
+        $this->restrictCasesToAssigneeIfSales($baseQuery);
 
-        // KPI counts (org-scoped only — ignore tab/filters)
+        // KPI counts (org-scoped + sales owner scope — ignore tab/filters)
         $kpiBase = GoalLoanCase::query();
         if ($scope !== []) {
             $kpiBase->whereIn('goal_org_unit_id', $scope);
         }
+        $this->restrictCasesToAssigneeIfSales($kpiBase);
         $now = now();
         $currentPeriod = (clone $kpiBase)
             ->where('created_at', '>=', $now->copy()->subDays(30))
@@ -450,6 +452,7 @@ class GoalLoanCaseController extends Controller
         if ($scope !== []) {
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
+        $this->restrictCasesToAssigneeIfSales($baseQuery);
 
         if ($tab === 'mine') {
             $baseQuery->where('owner_id', auth()->id());
@@ -1271,8 +1274,6 @@ class GoalLoanCaseController extends Controller
             $recoStatus = $recoStatus === 'Submitted' ? 'Pending BM' : 'Draft';
         }
         $recoLocked = in_array($recoStatus, ['Pending BM', 'Pending Cluster', 'Submitted', 'Approved'], true);
-        $canEditReco = $canEdit && ! $recoLocked;
-        $canSubmitReco = $canEdit && in_array($recoStatus, ['Draft', 'Rejected'], true);
 
         $role = (int) ($user->crm_role_type ?? -1);
         $job = strtolower(trim((string) ($user->job_role ?? '')));
@@ -1281,8 +1282,22 @@ class GoalLoanCaseController extends Controller
             || $user->hasCrmPermission('bm_allocation_guard');
         // Cluster is final — RD/MD are not in this chain.
         $isClusterReviewer = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
-        // BM drafting a reco should not "submit for BM review" of themselves — send to Cluster.
-        $submitRecoTarget = ($canSubmitReco && $isBmReviewer) ? 'cluster' : 'bm';
+
+        // Only the case assignee (or admin) may revise/resubmit. BM/Cluster reviewers do not get Save/Submit after reject.
+        $isCaseAssignee = (int) ($case->owner_id ?? 0) === (int) $user->id;
+        $canAuthorReco = $canEdit && ($isCaseAssignee || $isSuperOps);
+        $canEditReco = $canAuthorReco && ! $recoLocked;
+        $canSubmitReco = $canAuthorReco && in_array($recoStatus, ['Draft', 'Rejected'], true);
+
+        // Sales assignee → BM. BM-owned case → Cluster. After Cluster rejection → resubmit to Cluster.
+        $rejectedStage = strtolower((string) ($brShow['rejected_stage'] ?? ''));
+        if ($canSubmitReco && $recoStatus === 'Rejected' && $rejectedStage === 'cluster') {
+            $submitRecoTarget = 'cluster';
+        } elseif ($canSubmitReco && $isBmReviewer && $isCaseAssignee) {
+            $submitRecoTarget = 'cluster';
+        } else {
+            $submitRecoTarget = 'bm';
+        }
 
         $recoReviewStage = null;
         if (in_array($recoStatus, ['Pending BM', 'Submitted'], true)) {
@@ -1945,6 +1960,7 @@ class GoalLoanCaseController extends Controller
         if ($scope !== [] && $case->goal_org_unit_id && !in_array((int) $case->goal_org_unit_id, array_map('intval', $scope), true)) {
             abort(403, 'Unauthorized action.');
         }
+        $this->assertSalesOwnsCase($case);
     }
 
     protected function mergeWorkspaceJson($existing, $incoming): array

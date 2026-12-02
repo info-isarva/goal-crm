@@ -456,6 +456,7 @@ class GoalBankProcessingController extends Controller
         if ($scope !== [] && $case->goal_org_unit_id && !in_array((int) $case->goal_org_unit_id, array_map('intval', $scope), true)) {
             abort(403, 'Unauthorized action.');
         }
+        $this->assertSalesOwnsCase($case);
     }
 
     /** Sales assignees for bank-query ownership (JSM / SM / SSM). */

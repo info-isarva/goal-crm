@@ -77,7 +77,7 @@ class UserController extends Controller
 
         // Admin: company Super-Admin whitelist
         if ($role === 1) {
-            $allowed = $company->adminAssignableGuards();
+        $allowed = $company->adminAssignableGuards();
 
             return array_values(array_intersect($all, $allowed));
         }
@@ -1079,7 +1079,7 @@ class UserController extends Controller
         $mailSent = true;
         $mailError = null;
         try {
-            Mail::to($user->email)->send(new UserWelcomeMail($user, $plainPassword, $verificationUrl));
+        Mail::to($user->email)->send(new UserWelcomeMail($user, $plainPassword, $verificationUrl));
         } catch (\Throwable $e) {
             $mailSent = false;
             $mailError = $e->getMessage();
@@ -1246,7 +1246,7 @@ class UserController extends Controller
         }
         // Goal: keep synced value from Targets module; classic CRM still edits sales_target here
         if (!$this->usesGoalTargets()) {
-            $user->sales_target = $validated['sales_target'] ?? ($user->sales_target ?? 0);
+        $user->sales_target = $validated['sales_target'] ?? ($user->sales_target ?? 0);
         }
         $user->crm_role_type = $validated['crm_role_type'];
         $user->crm_page_right = json_encode($pageRights);

@@ -791,7 +791,7 @@ body > .select2-container .select2-dropdown{
                             @endif
                         </td>
                         <td>{{ $last?->reason ?: ($last?->action === 'assign' ? 'Initial assignment' : '—') }}</td>
-                        <td>{{ optional($last?->created_at ?? $lead->assigned_at)->format('d M Y, h:i a') }}</td>
+                        <td data-order="{{ optional($last?->created_at ?? $lead->assigned_at)->timestamp ?? 0 }}">{{ optional($last?->created_at ?? $lead->assigned_at)->format('d M Y, h:i a') }}</td>
                         <td class="col-actions text-end">
                             <div class="ba-actions">
                                 <a class="icon-btn action-btn" href="{{ route('goal.leads.show', $lead) }}" title="View details"><i class="bi bi-eye"></i></a>

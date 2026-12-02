@@ -954,9 +954,6 @@
                                 <th>Branch Manager</th>
                                 <th>Assigned To</th>
                                 <th>BM Reco</th>
-                                @if(($tab ?? '') === 'pending_approval')
-                                    <th>Approval Stage</th>
-                                @endif
                             @endif
                             <th>Case Status</th>
                             <th>Updated On</th>
@@ -971,7 +968,7 @@
                             $bmUser = $bmId ? ($branchManagersById[$bmId] ?? null) : null;
                             $owner = $case->owner;
                             $mStats = $caseModuleStats[$case->id] ?? [];
-                            $colspan = $isModuleHub ? 10 : ((($tab ?? '') === 'pending_approval') ? 13 : 12);
+                            $colspan = $isModuleHub ? 10 : 12;
                         @endphp
                         <tr>
                             <td data-label="Case No.">
@@ -1068,11 +1065,6 @@
                                 <td data-label="BM Reco" class="reco-cell">
                                     {{ $reco !== null ? '₹ ' . number_format($reco, 0) : '—' }}
                                 </td>
-                                @if(($tab ?? '') === 'pending_approval')
-                                    <td data-label="Approval Stage">
-                                        <span class="status-pill pending-approval">{{ $recoStageLabel($case) }}</span>
-                                    </td>
-                                @endif
                             @endif
                             <td data-label="Case Status">
                                 @php $listStatus = $displayCaseStatus($case); @endphp
@@ -1114,7 +1106,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $isModuleHub ? 10 : ((($tab ?? '') === 'pending_approval') ? 13 : 12) }}" class="col-empty">
+                            <td colspan="{{ $isModuleHub ? 10 : 12 }}" class="col-empty">
                                 <div class="empty-state">
                                     <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ((($tab ?? '') === 'rejected') ? 'bi-x-circle' : ($moduleView['icon'] ?? 'bi-briefcase')) }}"></i></div>
                                     <div>

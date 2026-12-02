@@ -52,7 +52,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
             <div class="flex items-center gap-3">
                 <span class="cw-ico cw-ico-blue"><i class="bi bi-grid-1x2"></i></span>
-                <div>
+                        <div>
                     <h6 class="cw-card-title">Customer Details</h6>
                     <div class="mt-1 text-xs text-slate-500">Applicant · Co-Applicant · Collateral · References</div>
                 </div>
@@ -365,15 +365,15 @@
                         <select class="cw-select js-select2" name="customer_details[employment][type_applicant]" data-search="false" data-allow-clear="false" {{ $dis }} {{ $reqAttr('employment.type_applicant') }}>
                             @foreach($empTypeOpts as $val => $label)
                                 <option value="{{ $val }}" @selected($empTypeApp === $val)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                                        @endforeach
+                                    </select>
                     </div>
                     <div data-party-field="co_applicant">
                         <select class="cw-select js-select2" name="customer_details[employment][type_co]" data-search="false" data-allow-clear="false" {{ $dis }} {{ $reqAttr('employment.type_co') }}>
                             @foreach(['' => 'Select', 'Salaried' => 'Salaried', 'Self Employed' => 'Self Employed', 'Business' => 'Business', 'Professional' => 'Professional', 'Other' => 'Other'] as $val => $label)
                                 <option value="{{ $val }}" @selected($empTypeCo === $val)>{{ $label }}</option>
-                            @endforeach
-                        </select>
+                                        @endforeach
+                                    </select>
                     </div>
                 </div>
 

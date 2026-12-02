@@ -1403,9 +1403,23 @@ class GoalCaseWorkspaceController extends Controller
         $user = auth()->user();
         $role = (int) ($user->crm_role_type ?? -1);
         $job = strtolower(trim((string) ($user->job_role ?? '')));
-        $bmSelfSubmit = $role === 8
+        $isSuper = $user->isSuperAdmin() || $user->hasCrmPermission('manage_permissions_guard');
+        $isBm = $role === 8
             || in_array($job, ['bm', 'branch_manager'], true)
             || $user->hasCrmPermission('bm_allocation_guard');
+        $isCaseAssignee = (int) ($case->owner_id ?? 0) === (int) $user->id;
+
+        // Only the assignee (or admin) may submit / resubmit. Reviewers cannot.
+        if (! $isCaseAssignee && ! $isSuper) {
+            return $this->ajaxFail([
+                'bm_reco' => 'Only the case assignee can submit or resubmit the recommendation.',
+            ], 'recommendation');
+        }
+
+        // BM-owned case → Cluster. After Cluster rejection → Cluster again. Else → BM.
+        $rejectedStage = strtolower((string) ($br['rejected_stage'] ?? ''));
+        $sendToCluster = ($isBm && $isCaseAssignee)
+            || ($status === 'Rejected' && $rejectedStage === 'cluster');
 
         $br['by'] = (string) ($user->name ?? '');
         $br['by_user_id'] = (int) $user->id;
@@ -1420,19 +1434,22 @@ class GoalCaseWorkspaceController extends Controller
             $br['rejected_at'],
             $br['rejected_by'],
             $br['rejected_by_id'],
+            $br['rejected_stage'],
             $br['approved_at'],
             $br['approved_by'],
             $br['approved_by_id']
         );
 
-        if ($bmSelfSubmit) {
-            // BM authored the draft — skip self-review and send straight to Cluster.
+        if ($sendToCluster) {
+            // BM-owned draft / resubmit after Cluster reject — Cluster review.
             $br['approval_status'] = 'Pending Cluster';
             $br['status'] = 'Pending Cluster';
-            $br['bm_reviewed_at'] = now()->toDateTimeString();
-            $br['bm_reviewed_by'] = (string) ($user->name ?? '');
-            $br['bm_reviewed_by_id'] = (int) $user->id;
-            $auditMsg = 'Recommendation submitted for Cluster review (BM step skipped)';
+            if ($isBm && $isCaseAssignee) {
+                $br['bm_reviewed_at'] = now()->toDateTimeString();
+                $br['bm_reviewed_by'] = (string) ($user->name ?? '');
+                $br['bm_reviewed_by_id'] = (int) $user->id;
+            }
+            $auditMsg = 'Recommendation submitted for Cluster review';
             $okMsg = 'Recommendation submitted for Cluster review.';
         } else {
             unset($br['bm_reviewed_at'], $br['bm_reviewed_by'], $br['bm_reviewed_by_id']);
@@ -1598,6 +1615,25 @@ class GoalCaseWorkspaceController extends Controller
                 ],
             ]
         );
+
+        // Notify case assignee (SM/JSM/SSM) when BM or Cluster rejects.
+        if ($reviewAction === 'Rejected' && $case->owner_id && (int) $case->owner_id !== (int) $user->id) {
+            $stageLabel = $stage === 'bm' ? 'BM' : 'Cluster';
+            $reason = trim((string) ($br['rejection_reason'] ?? ''));
+            $body = $case->case_no.' · '.$case->customer_name
+                .' — rejected by '.$stageLabel
+                .($reason !== '' ? ' · Reason: '.$reason : '')
+                .' · Revise and resubmit.';
+            $this->notifyUser(
+                User::query()->find($case->owner_id),
+                'Recommendation rejected by '.$stageLabel,
+                $body,
+                route('goal.cases.show', ['case' => $case, 'tab' => 'recommendation']),
+                'bm-reco-rejected-'.$case->id.'-'.$stage.'-'.now()->timestamp,
+                'task',
+                $case->case_no
+            );
+        }
 
         return $this->ajaxOk($msg, $tab);
     }
@@ -1773,6 +1809,7 @@ class GoalCaseWorkspaceController extends Controller
         if ($scope !== [] && $case->goal_org_unit_id && !in_array((int) $case->goal_org_unit_id, array_map('intval', $scope), true)) {
             abort(403, 'Unauthorized action.');
         }
+        $this->assertSalesOwnsCase($case);
     }
 
     protected function notifyUser(?User $user, string $title, string $message, string $url, string $eventKey, string $type = 'task', ?string $ref = null): void

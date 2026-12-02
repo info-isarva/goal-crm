@@ -40,7 +40,7 @@ class GoalAllocationController extends Controller
             }])
             ->whereNotNull('assigned_to')
             ->when($scope !== [], fn ($q) => $q->whereIn('goal_org_unit_id', $scope))
-            ->latest('assigned_at')
+            ->orderByDesc('assigned_at')
             ->limit(100)
             ->get();
 
