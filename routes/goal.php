@@ -177,8 +177,10 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('pms/export', [GoalPmsController::class, 'export'])->name('pms.export');
     Route::get('pms/{item}', [GoalPmsController::class, 'show'])->name('pms.show');
     Route::get('pms/{item}/mail-to-bank', [GoalPmsController::class, 'exportBankMail'])->name('pms.mail-to-bank');
+    Route::post('pms/{item}/mail-banker', [GoalPmsController::class, 'mailBanker'])->name('pms.mail-banker');
     Route::post('pms/{item}/start', [GoalPmsController::class, 'start'])->name('pms.start');
     Route::post('pms/{item}/verify', [GoalPmsController::class, 'verify'])->name('pms.verify');
+    Route::post('pms/{item}/resubmit', [GoalCaseWorkspaceController::class, 'resubmitPms'])->name('pms.resubmit');
     Route::post('pms/{item}/reassign', [GoalPmsController::class, 'reassign'])->name('pms.reassign');
     Route::post('pms/{item}/followups', [GoalPmsController::class, 'storeFollowup'])->name('pms.followups.store');
     Route::post('pms/followups/{followup}/complete', [GoalPmsController::class, 'completeFollowup'])->name('pms.followups.complete');

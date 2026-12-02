@@ -4,7 +4,7 @@
         $s = (string) $status;
         return match (true) {
             in_array($s, ['Verified', 'Completed'], true) => 'ok',
-            in_array($s, ['Pending Verification', 'Pending', 'In Progress', 'On Hold', 'Due', 'Scheduled'], true) => 'warn',
+            in_array($s, ['Pending Verification', 'Pending', 'In Progress', 'On Hold', 'Due', 'Scheduled', 'Awaiting Bank Reply'], true) => 'warn',
             in_array($s, ['Rejected', 'Overdue', 'Closed', 'Cancelled'], true) => 'bad',
             in_array($s, ['Follow-up Due'], true) => 'info',
             default => 'info',
@@ -35,6 +35,13 @@
                     <p class="pms-kpi-value">{{ number_format($kpis['pending'] ?? 0) }}</p>
                 </div>
             </a>
+            <a class="pms-kpi tone-amber {{ $tab === 'awaiting_bank' ? 'is-active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'awaiting_bank'])) }}" data-pms-nav data-tab="awaiting_bank">
+                <span class="pms-kpi-ico"><i class="bi bi-hourglass-split"></i></span>
+                <div class="pms-kpi-body">
+                    <p class="pms-kpi-label"><span class="full">Awaiting Bank Reply</span><span class="short">Awaiting</span></p>
+                    <p class="pms-kpi-value">{{ number_format($kpis['awaiting_bank'] ?? 0) }}</p>
+                </div>
+            </a>
             <a class="pms-kpi tone-green {{ $tab === 'verified' ? 'is-active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'verified'])) }}" data-pms-nav data-tab="verified">
                 <span class="pms-kpi-ico"><i class="bi bi-shield-check"></i></span>
                 <div class="pms-kpi-body">
@@ -42,18 +49,11 @@
                     <p class="pms-kpi-value">{{ number_format($kpis['verified_month'] ?? 0) }}</p>
                 </div>
             </a>
-            <a class="pms-kpi tone-amber {{ $tab === 'followups_due' ? 'is-active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'followups_due'])) }}" data-pms-nav data-tab="followups_due">
-                <span class="pms-kpi-ico"><i class="bi bi-calendar3"></i></span>
+            <a class="pms-kpi tone-red {{ $tab === 'rejected' ? 'is-active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'rejected'])) }}" data-pms-nav data-tab="rejected">
+                <span class="pms-kpi-ico"><i class="bi bi-x-octagon"></i></span>
                 <div class="pms-kpi-body">
-                    <p class="pms-kpi-label"><span class="full">Follow-ups Due</span><span class="short">Follow-ups</span></p>
-                    <p class="pms-kpi-value">{{ number_format($kpis['followups_due'] ?? 0) }}</p>
-                </div>
-            </a>
-            <a class="pms-kpi tone-red {{ $tab === 'overdue' ? 'is-active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'overdue'])) }}" data-pms-nav data-tab="overdue">
-                <span class="pms-kpi-ico"><i class="bi bi-exclamation-triangle"></i></span>
-                <div class="pms-kpi-body">
-                    <p class="pms-kpi-label"><span class="full">Overdue Follow-ups</span><span class="short">Overdue</span></p>
-                    <p class="pms-kpi-value">{{ number_format($kpis['overdue'] ?? 0) }}</p>
+                    <p class="pms-kpi-label"><span class="full">Rejected</span><span class="short">Rejected</span></p>
+                    <p class="pms-kpi-value">{{ number_format($kpis['rejected'] ?? 0) }}</p>
                 </div>
             </a>
         </div>
@@ -69,10 +69,20 @@
                 <span class="full">Pending Verification</span><span class="short">Pending</span>
                 <span class="cnt">({{ $tabCounts['pending'] ?? 0 }})</span>
             </a>
+            <a class="pms-tab {{ $tab === 'awaiting_bank' ? 'active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'awaiting_bank'])) }}" data-pms-nav data-tab="awaiting_bank">
+                <i class="bi bi-hourglass-split"></i>
+                <span class="full">Awaiting Bank</span><span class="short">Awaiting</span>
+                <span class="cnt">({{ $tabCounts['awaiting_bank'] ?? 0 }})</span>
+            </a>
             <a class="pms-tab tab-verified {{ $tab === 'verified' ? 'active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'verified'])) }}" data-pms-nav data-tab="verified">
                 <i class="bi bi-check-circle"></i>
                 <span class="full">Verified</span><span class="short">Verified</span>
                 <span class="cnt">({{ $tabCounts['verified'] ?? 0 }})</span>
+            </a>
+            <a class="pms-tab {{ $tab === 'rejected' ? 'active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'rejected'])) }}" data-pms-nav data-tab="rejected">
+                <i class="bi bi-x-octagon"></i>
+                <span class="full">Rejected</span><span class="short">Rejected</span>
+                <span class="cnt">({{ $tabCounts['rejected'] ?? 0 }})</span>
             </a>
             <a class="pms-tab tab-due {{ $tab === 'followups_due' ? 'active' : '' }}" href="{{ route('goal.pms.index', $qs(['tab' => 'followups_due'])) }}" data-pms-nav data-tab="followups_due">
                 <i class="bi bi-calendar3"></i>
@@ -135,7 +145,7 @@
                     <label for="pms-vstatus">Verification Status</label>
                     <select id="pms-vstatus" name="verification_status" class="form-select">
                         <option value="">All Status</option>
-                        @foreach(['Pending Verification','In Progress','Verified','Rejected','On Hold','Follow-up Due','Closed'] as $st)
+                        @foreach(['Pending Verification','In Progress','Awaiting Bank Reply','Verified','Rejected','On Hold','Follow-up Due','Closed'] as $st)
                             <option value="{{ $st }}" @selected(($filters['verification_status'] ?? '') === $st)>{{ $st }}</option>
                         @endforeach
                     </select>
@@ -220,9 +230,13 @@
                                     <a href="{{ route('goal.pms.show', $item) }}" class="pms-abtn view" title="View">
                                         <i class="bi bi-eye"></i> View
                                     </a>
-                                    @if($item->canCompleteVerification())
-                                        <a href="{{ route('goal.pms.show', $item) }}#verify" class="pms-abtn verify" title="Verify">
-                                            <i class="bi bi-check2"></i> Verify
+                                    @if($item->canMailBanker() && ! $item->hasBankMailBeenSent())
+                                        <a href="{{ route('goal.pms.show', $item) }}#mail-banker" class="pms-abtn verify" title="Send to banker">
+                                            <i class="bi bi-send"></i> Mail
+                                        </a>
+                                    @elseif($item->canCompleteVerification())
+                                        <a href="{{ route('goal.pms.show', $item) }}#verify" class="pms-abtn verify" title="Record bank reply">
+                                            <i class="bi bi-check2"></i> Reply
                                         </a>
                                     @endif
                                     <div class="dropdown">

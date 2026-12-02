@@ -2,6 +2,8 @@
 
 namespace App\Services\Goal;
 
+use App\Exports\GoalPmsBankMailExport;
+use App\Mail\GoalPmsBankMail;
 use App\Models\GoalPmsActivityLog;
 use App\Models\GoalPmsAssignmentHistory;
 use App\Models\GoalPmsFollowup;
@@ -11,7 +13,11 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Maatwebsite\Excel\Excel as ExcelWriter;
+use Maatwebsite\Excel\Facades\Excel;
 use RuntimeException;
 
 class GoalPmsQueueService
@@ -20,7 +26,7 @@ class GoalPmsQueueService
     {
         return $request->validate([
             'q' => 'nullable|string|max:120',
-            'tab' => 'nullable|in:all,pending,verified,followups_due,overdue',
+            'tab' => 'nullable|in:all,pending,awaiting_bank,verified,rejected,followups_due,overdue',
             'status' => 'nullable|string|max:40',
             'branch_id' => 'nullable|integer',
             'assigned_to' => 'nullable|integer',
@@ -95,8 +101,12 @@ class GoalPmsQueueService
         $tab = $tab ?: 'all';
         if ($tab === 'pending') {
             $query->whereIn('status', ['Pending', 'Pending Verification', 'In Progress']);
+        } elseif ($tab === 'awaiting_bank') {
+            $query->where('status', 'Awaiting Bank Reply');
         } elseif ($tab === 'verified') {
             $query->where('status', 'Verified');
+        } elseif ($tab === 'rejected') {
+            $query->where('status', 'Rejected');
         } elseif ($tab === 'followups_due') {
             $query->where(function (Builder $q) {
                 $q->where('status', 'Follow-up Due')
@@ -165,11 +175,13 @@ class GoalPmsQueueService
     }
 
     /**
-     * @return array{pending:int,verified_month:int,followups_due:int,overdue:int,all:int,verified:int}
+     * @return array{pending:int,awaiting_bank:int,rejected:int,verified_month:int,followups_due:int,overdue:int,all:int,verified:int}
      */
     public function kpis(Builder $scopedBase): array
     {
         $pending = (clone $scopedBase)->whereIn('status', ['Pending', 'Pending Verification', 'In Progress'])->count();
+        $awaitingBank = (clone $scopedBase)->where('status', 'Awaiting Bank Reply')->count();
+        $rejected = (clone $scopedBase)->where('status', 'Rejected')->count();
         $verified = (clone $scopedBase)->where('status', 'Verified')->count();
         $verifiedMonth = (clone $scopedBase)
             ->where('status', 'Verified')
@@ -199,6 +211,8 @@ class GoalPmsQueueService
         return [
             'all' => $all,
             'pending' => $pending,
+            'awaiting_bank' => $awaitingBank,
+            'rejected' => $rejected,
             'verified' => $verified,
             'verified_month' => $verifiedMonth,
             'followups_due' => max($followupsDue, $legacyDue),
@@ -224,6 +238,8 @@ class GoalPmsQueueService
         return [
             'all' => $kpis['all'],
             'pending' => $kpis['pending'],
+            'awaiting_bank' => $kpis['awaiting_bank'],
+            'rejected' => $kpis['rejected'],
             'verified' => $kpis['verified'],
             'followups_due' => $followupsDueItems,
             'overdue' => $overdueItems,
@@ -284,7 +300,11 @@ class GoalPmsQueueService
     public function completeVerification(GoalPmsItem $item, User $actor, array $data, Pd01Service $pd01): GoalPmsItem
     {
         if (! $item->canCompleteVerification()) {
-            throw new RuntimeException('This PMS item cannot be verified in its current status.');
+            throw new RuntimeException(
+                $item->hasBankMailBeenSent()
+                    ? 'This PMS item cannot be verified in its current status.'
+                    : 'Send the Excel pack to the banker before recording Verified or Rejected.'
+            );
         }
 
         $result = $data['verification_result'] ?? 'Verified';
@@ -310,16 +330,21 @@ class GoalPmsQueueService
                 $updates['verified_by'] = $actor->id;
                 $updates['verified_at'] = now();
                 $updates['verification_started_at'] = $item->verification_started_at ?: now();
+                $updates['bank_reject_reason'] = null;
+            }
+
+            if ($result === 'Rejected') {
+                $updates['bank_reject_reason'] = $remarks;
+                $updates['verified_by'] = null;
+                $updates['verified_at'] = null;
             }
 
             if ($result === 'Verified' && ! empty($data['follow_up_at'])) {
-                $updates['status'] = 'Follow-up Due';
                 $updates['follow_up_at'] = $data['follow_up_at'];
                 // Still mark verified fields so payout eligibility can unlock.
                 $updates['verified_by'] = $actor->id;
                 $updates['verified_at'] = now();
-                // Keep payout gate on Verified — temporarily set Verified then Follow-up Due would break payout.
-                // Prefer status Verified and schedule follow-up separately.
+                // Keep payout gate on Verified — prefer status Verified and schedule follow-up separately.
                 $updates['status'] = 'Verified';
             }
 
@@ -359,8 +384,223 @@ class GoalPmsQueueService
                 );
             }
 
+            if ($case && $result === 'Rejected') {
+                $this->notifyHandlersOfRejection($item->fresh(), $actor, $remarks);
+            }
+
             return $item->fresh();
         });
+    }
+
+    /**
+     * Email Mail-to-Bank Excel to banker via Laravel Mail / SMTP.
+     *
+     * @param  array{to:string,cc?:string|null,subject?:string|null,body?:string|null}  $data
+     */
+    public function mailBanker(GoalPmsItem $item, User $actor, array $data): GoalPmsItem
+    {
+        if (! $item->canMailBanker()) {
+            throw new RuntimeException('Banker mail is not available for this PMS status.');
+        }
+
+        $item->loadMissing(['loanCase.orgUnit', 'loanCase.owner', 'loanCase.disbursements']);
+        $case = $item->loanCase;
+        if (! $case) {
+            throw new RuntimeException('No loan case linked to this PMS item.');
+        }
+
+        $to = strtolower(trim((string) ($data['to'] ?? '')));
+        if ($to === '' || ! filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('A valid banker email is required.');
+        }
+
+        $ccRaw = trim((string) ($data['cc'] ?? ''));
+        $ccList = [];
+        if ($ccRaw !== '') {
+            foreach (preg_split('/[,;]+/', $ccRaw) ?: [] as $part) {
+                $email = strtolower(trim($part));
+                if ($email === '') {
+                    continue;
+                }
+                if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    throw new RuntimeException('CC contains an invalid email: '.$email);
+                }
+                $ccList[] = $email;
+            }
+        }
+
+        $excelBinary = Excel::raw(
+            new GoalPmsBankMailExport($case),
+            ExcelWriter::XLSX
+        );
+
+        $caseNo = (string) ($case->case_no ?: 'Case');
+        $subject = trim((string) ($data['subject'] ?? ''));
+        if ($subject === '') {
+            $subject = 'Mail to Bank — '.$caseNo.' — '.($case->customer_name ?: 'Customer');
+        }
+        $body = trim((string) ($data['body'] ?? ''));
+        if ($body === '') {
+            $body = 'Please find attached the Mail-to-Bank pack for '.$caseNo
+                .' ('.($case->customer_name ?: 'Customer').'). Kindly confirm or reject with remarks.';
+        }
+
+        $filename = 'pms-mail-to-bank-'.preg_replace('/[^A-Za-z0-9\-]+/', '-', $caseNo).'-'.now()->format('Ymd-His').'.xlsx';
+
+        $mailable = new GoalPmsBankMail($item, $case, $subject, $body, $excelBinary, $filename);
+        $pending = Mail::to($to);
+        if ($ccList !== []) {
+            $pending->cc($ccList);
+        }
+        $pending->send($mailable);
+
+        $old = $item->status;
+        $item->update([
+            'status' => 'Awaiting Bank Reply',
+            'bank_mail_sent_at' => now(),
+            'bank_mail_sent_by' => $actor->id,
+            'bank_mail_to' => $to.($ccList !== [] ? ' (cc: '.implode(', ', $ccList).')' : ''),
+            'assigned_to' => $item->assigned_to ?: $actor->id,
+            'verification_started_at' => $item->verification_started_at ?: now(),
+        ]);
+
+        $this->log($item, 'bank_mail_sent', 'Excel mailed to banker '.$to, $actor, $old, 'Awaiting Bank Reply');
+        $this->auditCase($item, 'PMS mailed banker', $actor, [
+            'to' => 'Awaiting Bank Reply',
+            'body' => $to,
+            'meta' => ['cc' => $ccList, 'subject' => $subject],
+        ]);
+
+        return $item->fresh();
+    }
+
+    /**
+     * Sales owner / BM resubmit after bank reject — returns item to PMS queue for another mail cycle.
+     */
+    public function resubmitToPms(GoalPmsItem $item, User $actor): GoalPmsItem
+    {
+        if (! $item->canResubmitToPms()) {
+            throw new RuntimeException('Only Rejected PMS items can be resubmitted.');
+        }
+
+        $old = $item->status;
+        $nextStatus = $item->assigned_to ? 'In Progress' : 'Pending Verification';
+
+        $item->update([
+            'status' => $nextStatus,
+            'verified_by' => null,
+            'verified_at' => null,
+            'verification_remarks' => null,
+            'resubmitted_at' => now(),
+            // Keep bank_reject_reason visible until next reject/verify clears it.
+        ]);
+
+        GoalPmsVerification::create([
+            'goal_pms_item_id' => $item->id,
+            'verification_result' => 'Resubmitted',
+            'verification_remarks' => 'Resubmitted to PMS by '.$actor->name,
+            'verified_by' => $actor->id,
+            'verified_at' => now(),
+        ]);
+
+        $this->log($item, 'resubmitted', 'Resubmitted to PMS after bank reject', $actor, $old, $nextStatus);
+        $this->auditCase($item, 'PMS resubmitted', $actor, [
+            'from' => $old,
+            'to' => $nextStatus,
+            'body' => $item->bank_reject_reason,
+        ]);
+
+        $case = $item->loanCase;
+        if ($item->assigned_to) {
+            GoalNotify::send(
+                User::find($item->assigned_to),
+                'PMS case resubmitted',
+                ($case?->case_no ?: 'Case').' corrected and resubmitted — review and mail banker again',
+                route('goal.pms.show', $item),
+                'pms-resubmit-'.$item->id.'-'.now()->timestamp,
+                'pd01',
+                $case?->case_no
+            );
+        }
+
+        return $item->fresh();
+    }
+
+    /**
+     * Notify case Sales owner + case BM when bank/PMS rejects.
+     */
+    public function notifyHandlersOfRejection(GoalPmsItem $item, User $actor, string $reason): void
+    {
+        $case = $item->relationLoaded('loanCase') ? $item->loanCase : $item->loanCase()->with('owner')->first();
+        if (! $case) {
+            return;
+        }
+
+        $url = route('goal.cases.show', ['case' => $case, 'tab' => 'banking']);
+        $title = 'PMS bank reject — action needed';
+        $message = ($case->case_no ?: 'Case').' rejected'
+            .($reason !== '' ? ': '.mb_substr($reason, 0, 180) : '')
+            .' — correct Banking fields and resubmit to PMS.';
+
+        foreach ($this->handlerRecipients($case) as $user) {
+            if ((int) $user->id === (int) $actor->id) {
+                continue;
+            }
+            GoalNotify::send(
+                $user,
+                $title,
+                $message,
+                $url,
+                'pms-reject-'.$item->id.'-'.$user->id,
+                'pd01',
+                $case->case_no
+            );
+        }
+    }
+
+    /**
+     * Case Sales owner + branch BM recipients for reject/resubmit handling.
+     *
+     * @return Collection<int, User>
+     */
+    public function handlerRecipients(\App\Models\GoalLoanCase $case): Collection
+    {
+        $ids = [];
+
+        if ($case->owner_id) {
+            $ids[] = (int) $case->owner_id;
+        }
+
+        $storedBm = (int) data_get($case->customer_details, 'branch_manager_id');
+        if ($storedBm > 0) {
+            $ids[] = $storedBm;
+        }
+
+        $ownerReportsTo = (int) ($case->owner?->reports_to_user_id ?? 0);
+        if ($ownerReportsTo > 0) {
+            $ids[] = $ownerReportsTo;
+        }
+
+        $branchId = (int) ($case->goal_org_unit_id ?? 0);
+        if ($branchId > 0) {
+            $bmIds = User::query()
+                ->where('goal_org_unit_id', $branchId)
+                ->where(function ($q) {
+                    $q->where('crm_role_type', 8)
+                        ->orWhereIn('job_role', ['bm', 'branch_manager']);
+                })
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $ids = array_merge($ids, $bmIds);
+        }
+
+        $ids = array_values(array_unique(array_filter($ids)));
+        if ($ids === []) {
+            return collect();
+        }
+
+        return User::query()->whereIn('id', $ids)->get();
     }
 
     public function reassign(GoalPmsItem $item, User $actor, int $newUserId, ?string $reason = null): GoalPmsItem
@@ -516,6 +756,16 @@ class GoalPmsQueueService
                 'done' => true,
                 'state' => 'done',
                 'badge' => null,
+            ],
+            [
+                'label' => 'Excel mailed to banker',
+                'detail' => $item->bank_mail_to ?: 'Awaiting send',
+                'at' => $item->bank_mail_sent_at,
+                'done' => (bool) $item->bank_mail_sent_at,
+                'state' => $item->bank_mail_sent_at
+                    ? ($item->status === 'Awaiting Bank Reply' ? 'hold' : 'done')
+                    : 'pending',
+                'badge' => $item->bank_mail_sent_at ? ($item->status === 'Awaiting Bank Reply' ? 'Awaiting reply' : null) : null,
             ],
             [
                 'label' => 'Accounts Queue Created',

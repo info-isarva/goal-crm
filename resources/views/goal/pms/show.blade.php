@@ -242,7 +242,7 @@
         $s = (string) $status;
         return match (true) {
             in_array($s, ['Verified', 'Completed'], true) => 'ok',
-            in_array($s, ['Pending Verification', 'Pending', 'In Progress', 'On Hold', 'Due', 'Scheduled'], true) => 'warn',
+            in_array($s, ['Pending Verification', 'Pending', 'In Progress', 'On Hold', 'Due', 'Scheduled', 'Awaiting Bank Reply'], true) => 'warn',
             in_array($s, ['Rejected', 'Overdue', 'Closed', 'Cancelled'], true) => 'bad',
             in_array($s, ['Follow-up Due'], true) => 'info',
             default => 'info',
@@ -256,7 +256,11 @@
         ?: data_get($case?->customer_details, 'applicant.address')
         ?: null;
     $oldResult = old('verification_result', 'Verified');
-    $remarksRequired = in_array($oldResult, ['Rejected', 'On Hold'], true);
+    $remarksRequired = $oldResult === 'Rejected';
+    $bankerEmailDefault = $bankerEmailDefault ?? '';
+    $defaultMailSubject = 'Mail to Bank — '.($case?->case_no ?: 'Case').' — '.($case?->customer_name ?: 'Customer');
+    $defaultMailBody = 'Please find attached the Mail-to-Bank pack for '.($case?->case_no ?: 'this case')
+        .' ('.($case?->customer_name ?: 'Customer').'). Kindly confirm or reject with remarks.';
 @endphp
 <div class="container-fluid p-4 pd-page pms-show">
     <div class="pd-hero">
@@ -280,15 +284,18 @@
                 <i class="bi bi-arrow-left"></i> Back to Queue
             </a>
             @if($case)
-                <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'csv']) }}" class="pd-link-btn">
-                    <i class="bi bi-envelope-paper"></i> Mail to Bank CSV
-                </a>
                 <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) }}" class="pd-link-btn">
-                    <i class="bi bi-file-earmark-excel"></i> Excel
+                    <i class="bi bi-file-earmark-excel"></i> Download Excel
                 </a>
-                <a href="{{ route('goal.cases.show', $case) }}" class="pd-link-btn primary">
-                    <i class="bi bi-folder2-open"></i> Loan Case
-                </a>
+                @if($item->canMailBanker())
+                    <a href="#mail-banker" class="pd-link-btn primary">
+                        <i class="bi bi-send"></i> Send to banker
+                    </a>
+                @else
+                    <a href="{{ route('goal.cases.show', $case) }}" class="pd-link-btn primary">
+                        <i class="bi bi-folder2-open"></i> Loan Case
+                    </a>
+                @endif
             @endif
         </div>
     </div>
@@ -550,7 +557,7 @@
                 </div>
             </section>
 
-            {{-- Mail to Bank (sheet parity; filled on Branch MIS) --}}
+            {{-- Step 1: Review pack --}}
             @php
                 $bankMailPairs = $bankMailPairs ?? [];
             @endphp
@@ -559,8 +566,8 @@
                     <div class="sec-head-left">
                         <span class="sec-ico ico-amber"><i class="bi bi-envelope-paper"></i></span>
                         <div>
-                            <h5>Mail to Bank fields</h5>
-                            <p>Read-only pack for bank mail — enter missing values on Case → Branch MIS</p>
+                            <h5>1. Review pack</h5>
+                            <p>Read-only Mail-to-Bank fields — correct missing values on Case → Banking, then resubmit if rejected</p>
                         </div>
                     </div>
                     @if($case)
@@ -568,8 +575,8 @@
                             <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'banking']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
                                 <i class="bi bi-bank"></i> Open Banking
                             </a>
-                            <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'csv']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
-                                <i class="bi bi-download"></i> CSV
+                            <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
+                                <i class="bi bi-download"></i> Excel
                             </a>
                         </div>
                     @endif
@@ -593,25 +600,112 @@
                 </div>
             </section>
 
-            {{-- Verification --}}
+            {{-- Step 2: Mail to banker --}}
+            <section class="sec-card" id="mail-banker">
+                <div class="sec-head">
+                    <div class="sec-head-left">
+                        <span class="sec-ico ico-blue"><i class="bi bi-send"></i></span>
+                        <div>
+                            <h5>2. Mail to banker</h5>
+                            <p>CRM emails the Excel pack to the banker via SMTP</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="sec-body">
+                    @if($item->hasBankMailBeenSent())
+                        <div class="sec-ok mb-3">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <div>
+                                <strong>Last mailed</strong>
+                                {{ optional($item->bank_mail_sent_at)->format('d M Y, h:i A') }}
+                                by {{ $item->bankMailSender?->name ?: '—' }}
+                                @if($item->bank_mail_to)
+                                    <div class="mt-1" style="font-weight:600;opacity:.9">To: {{ $item->bank_mail_to }}</div>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
+                    @if($item->canMailBanker())
+                        @if($bankerEmailDefault === '')
+                            <div class="sec-warn mb-3">
+                                <i class="bi bi-exclamation-triangle-fill"></i>
+                                <div>Banker Mail ID is empty on Banking Confirm Report. Enter it there, or type the To address below.</div>
+                            </div>
+                        @endif
+                        <form method="POST" action="{{ route('goal.pms.mail-banker', $item) }}" class="row g-3" id="pmsMailBankerForm">
+                            @csrf
+                            <div class="col-md-6">
+                                <label class="form-label" for="mail_to">To (Banker email) <span class="req">*</span></label>
+                                <input type="email" name="to" id="mail_to" required
+                                       class="form-control @error('to') is-invalid @enderror"
+                                       value="{{ old('to', $bankerEmailDefault) }}"
+                                       placeholder="banker@bank.com" autocomplete="off">
+                                @error('to')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label" for="mail_cc">CC (optional)</label>
+                                <input type="text" name="cc" id="mail_cc"
+                                       class="form-control @error('cc') is-invalid @enderror"
+                                       value="{{ old('cc') }}"
+                                       placeholder="comma-separated emails" autocomplete="off">
+                                @error('cc')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="mail_subject">Subject</label>
+                                <input type="text" name="subject" id="mail_subject" maxlength="255"
+                                       class="form-control @error('subject') is-invalid @enderror"
+                                       value="{{ old('subject', $defaultMailSubject) }}">
+                                @error('subject')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label" for="mail_body">Message</label>
+                                <textarea name="body" id="mail_body" rows="3" maxlength="4000"
+                                          class="form-control @error('body') is-invalid @enderror">{{ old('body', $defaultMailBody) }}</textarea>
+                                @error('body')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                            </div>
+                            <div class="col-12 pms-actions">
+                                <button type="submit" class="pd-btn">
+                                    <i class="bi bi-send-fill me-1"></i>
+                                    {{ $item->hasBankMailBeenSent() ? 'Re-send Excel to banker' : 'Send Excel to banker' }}
+                                </button>
+                            </div>
+                        </form>
+                    @else
+                        <div class="sec-note mb-0">
+                            <i class="bi bi-lock-fill"></i>
+                            <div>Mail to banker is locked for status <strong>{{ $item->statusLabel() }}</strong>.</div>
+                        </div>
+                    @endif
+                </div>
+            </section>
+
+            {{-- Step 3: Bank reply --}}
             <section class="sec-card" id="verify">
                 <div class="sec-head">
                     <div class="sec-head-left">
                         <span class="sec-ico ico-teal"><i class="bi bi-shield-check"></i></span>
                         <div>
-                            <h5>PMS Verification</h5>
-                            <p>Confirm post-disbursement details before portfolio follow-up</p>
+                            <h5>3. Bank reply</h5>
+                            <p>Record Verified or Rejected after the banker responds</p>
                         </div>
                     </div>
-                    @if($item->canStartVerification())
+                    @if($item->canStartVerification() && ! $item->hasBankMailBeenSent())
                         <form method="POST" action="{{ route('goal.pms.start', $item) }}">
                             @csrf
-                            <button class="pd-btn" type="submit"><i class="bi bi-play-fill me-1"></i> Start Verification</button>
+                            <button class="pd-btn" type="submit"><i class="bi bi-play-fill me-1"></i> Start review</button>
                         </form>
                     @endif
                 </div>
                 <div class="sec-body">
-                    @if($item->status === 'Verified' || $item->verified_at)
+                    @if($item->status === 'Awaiting Bank Reply')
+                        <div class="sec-note mb-3">
+                            <i class="bi bi-hourglass-split"></i>
+                            <div>Awaiting bank reply. When the banker confirms or rejects, record the outcome below.</div>
+                        </div>
+                    @endif
+
+                    @if($item->status === 'Verified' || ($item->verified_at && $item->status !== 'Rejected'))
                         <div class="sec-ok">
                             <i class="bi bi-check-circle-fill"></i>
                             <div>
@@ -627,9 +721,10 @@
                             <i class="bi bi-x-octagon-fill"></i>
                             <div>
                                 <strong>Rejected</strong>
-                                @if($item->verification_remarks)
-                                    — {{ $item->verification_remarks }}
+                                @if($item->bank_reject_reason ?: $item->verification_remarks)
+                                    — {{ $item->bank_reject_reason ?: $item->verification_remarks }}
                                 @endif
+                                <div class="mt-1" style="opacity:.85">Sales owner and BM can correct Banking fields and resubmit to PMS.</div>
                             </div>
                         </div>
                     @endif
@@ -637,15 +732,15 @@
                     @if($item->canCompleteVerification())
                         <div class="sec-note">
                             <i class="bi bi-info-circle-fill"></i>
-                            <div>Remarks are <strong>required</strong> when result is Rejected or On Hold. Verified cases can unlock payout only after Accounts clearance.</div>
+                            <div>Reject reason is <strong>required</strong> when result is Rejected. Sales owner + BM are notified. Verified unlocks payout only after Accounts clearance.</div>
                         </div>
 
                         <form method="POST" action="{{ route('goal.pms.verify', $item) }}" class="row g-3" id="pmsVerifyForm" novalidate>
                             @csrf
                             <div class="col-md-4">
-                                <label class="form-label" for="verification_result">Verification Result <span class="req">*</span></label>
+                                <label class="form-label" for="verification_result">Bank reply <span class="req">*</span></label>
                                 <select name="verification_result" id="verification_result" class="form-select @error('verification_result') is-invalid @enderror" required>
-                                    @foreach(['Verified','Rejected','On Hold'] as $opt)
+                                    @foreach(['Verified','Rejected'] as $opt)
                                         <option value="{{ $opt }}" @selected(old('verification_result', 'Verified') === $opt)>{{ $opt }}</option>
                                     @endforeach
                                 </select>
@@ -687,25 +782,30 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="verification_remarks">
-                                    Remarks
+                                    Remarks / reject reason
                                     <span class="req" id="remarksReqMark" style="{{ $remarksRequired ? '' : 'display:none' }}">*</span>
                                 </label>
                                 <textarea name="verification_remarks" id="verification_remarks" rows="3"
                                           class="form-control @error('verification_remarks') is-invalid @enderror"
-                                          placeholder="Add notes. Required for Rejected / On Hold."
+                                          placeholder="Required when Rejected — shown to Sales + BM."
                                           maxlength="2000"
                                           @if($remarksRequired) required @endif>{{ old('verification_remarks', $item->verification_remarks) }}</textarea>
                                 <div class="field-hint"><span id="remarksCount">0</span>/2000 characters</div>
                                 @error('verification_remarks')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-12 pms-actions">
-                                <button type="submit" class="pd-btn"><i class="bi bi-check2-circle me-1"></i> Complete Verification</button>
+                                <button type="submit" class="pd-btn"><i class="bi bi-check2-circle me-1"></i> Save bank reply</button>
                             </div>
                         </form>
-                    @else
+                    @elseif(! $item->hasBankMailBeenSent() && ! in_array($item->status, ['Verified', 'Closed'], true))
                         <div class="sec-note mb-0">
                             <i class="bi bi-lock-fill"></i>
-                            <div>Verification is locked for status <strong>{{ $item->statusLabel() }}</strong>.</div>
+                            <div>Send the Excel pack to the banker first, then record Verified or Rejected here.</div>
+                        </div>
+                    @elseif(! $item->canCompleteVerification())
+                        <div class="sec-note mb-0">
+                            <i class="bi bi-lock-fill"></i>
+                            <div>Bank reply is locked for status <strong>{{ $item->statusLabel() }}</strong>.</div>
                         </div>
                     @endif
 
@@ -1012,7 +1112,7 @@
 
     function syncRemarksRequired() {
         if (!resultEl || !remarksEl) return;
-        const needs = ['Rejected', 'On Hold'].includes(resultEl.value);
+        const needs = resultEl.value === 'Rejected';
         remarksEl.required = needs;
         if (remarksMark) remarksMark.style.display = needs ? '' : 'none';
         if (!needs) remarksEl.classList.remove('is-invalid');
@@ -1044,7 +1144,7 @@
 
     verifyForm?.addEventListener('submit', function (e) {
         let ok = true;
-        const needsRemarks = ['Rejected', 'On Hold'].includes(resultEl?.value || '');
+        const needsRemarks = (resultEl?.value || '') === 'Rejected';
         if (needsRemarks && !(remarksEl?.value || '').trim()) {
             remarksEl?.classList.add('is-invalid');
             ok = false;

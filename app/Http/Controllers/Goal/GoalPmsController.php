@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Goal;
 
-use App\Exports\GoalSheetExport;
+use App\Exports\GoalPmsBankMailExport;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Goal\Concerns\AuthorizesGoal;
 use App\Library\MpdfDocument;
@@ -89,6 +89,7 @@ class GoalPmsController extends Controller
             'disbursement.verifier',
             'assignee',
             'verifier',
+            'bankMailSender',
             'verifications.verifier',
             'followups.assignee',
             'followups.completer',
@@ -106,7 +107,10 @@ class GoalPmsController extends Controller
         $bankMailHeadings = GoalBranchMisService::bankMailHeadings();
         $bankMailRow = [];
         $bankMailPairs = [];
+        $bankerEmailDefault = '';
         if ($item->loanCase) {
+            $mis = is_array($item->loanCase->branch_mis) ? $item->loanCase->branch_mis : [];
+            $bankerEmailDefault = trim((string) ($mis['banker_mail'] ?? $mis['banker_email'] ?? ''));
             $bankMailRow = app(GoalBranchMisService::class)->bankMailRow($item->loanCase);
             foreach ($bankMailHeadings as $i => $label) {
                 $bankMailPairs[] = [
@@ -124,7 +128,8 @@ class GoalPmsController extends Controller
             'missingOrgScope',
             'bankMailHeadings',
             'bankMailRow',
-            'bankMailPairs'
+            'bankMailPairs',
+            'bankerEmailDefault'
         ));
     }
 
@@ -141,14 +146,12 @@ class GoalPmsController extends Controller
             return back()->with('error', 'No loan case linked to this PMS item.');
         }
 
-        $misSvc = app(GoalBranchMisService::class);
-        $headings = GoalBranchMisService::bankMailHeadings();
-        $row = $misSvc->bankMailRow($item->loanCase);
+        $pairs = app(GoalBranchMisService::class)->bankMailVerticalPairs($item->loanCase);
         $stamp = now()->format('Ymd-His');
         $caseNo = preg_replace('/[^A-Za-z0-9\-]+/', '-', (string) ($item->loanCase->case_no ?: 'case'));
-        $format = strtolower((string) $request->input('format', 'csv'));
+        $format = strtolower((string) $request->input('format', 'xlsx'));
         if (! in_array($format, ['csv', 'xlsx', 'excel'], true)) {
-            $format = 'csv';
+            $format = 'xlsx';
         }
         if ($format === 'excel') {
             $format = 'xlsx';
@@ -156,17 +159,18 @@ class GoalPmsController extends Controller
 
         if ($format === 'xlsx') {
             return Excel::download(
-                new GoalSheetExport([$row], $headings, 'Mail to Bank'),
+                new GoalPmsBankMailExport($item->loanCase),
                 'pms-mail-to-bank-'.$caseNo.'-'.$stamp.'.xlsx',
                 ExcelWriter::XLSX
             );
         }
 
-        return response()->streamDownload(function () use ($headings, $row) {
+        return response()->streamDownload(function () use ($pairs) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, $headings);
-            fputcsv($out, $row);
+            foreach ($pairs as $pair) {
+                fputcsv($out, $pair);
+            }
             fclose($out);
         }, 'pms-mail-to-bank-'.$caseNo.'-'.$stamp.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
@@ -235,14 +239,38 @@ class GoalPmsController extends Controller
         return back()->with('success', 'Verification started.');
     }
 
+    public function mailBanker(Request $request, GoalPmsItem $item)
+    {
+        $this->requireGoalPermission('pms_verification_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'to' => 'required|email|max:255',
+            'cc' => 'nullable|string|max:500',
+            'subject' => 'nullable|string|max:255',
+            'body' => 'nullable|string|max:4000',
+        ], [
+            'to.required' => 'Banker email (To) is required.',
+            'to.email' => 'Enter a valid banker email address.',
+        ]);
+
+        try {
+            $this->pms->mailBanker($item, auth()->user(), $data);
+        } catch (Throwable $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Excel mailed to banker. Status set to Awaiting Bank Reply.');
+    }
+
     public function verify(Request $request, GoalPmsItem $item, Pd01Service $pd01)
     {
         $this->requireGoalPermission('pms_verification_guard');
         $this->assertItemInScope($item);
 
         $data = $request->validate([
-            'verification_result' => 'required|in:Verified,Rejected,On Hold',
-            'verification_remarks' => 'nullable|required_if:verification_result,Rejected,On Hold|string|max:2000',
+            'verification_result' => 'required|in:Verified,Rejected',
+            'verification_remarks' => 'nullable|required_if:verification_result,Rejected|string|max:2000',
             'notes' => 'nullable|string|max:2000',
             'follow_up_at' => 'nullable|date',
             'activity_type' => 'nullable|in:portfolio,follow_up,repeat_opportunity,branch_referral',
@@ -252,7 +280,7 @@ class GoalPmsController extends Controller
                 Rule::in($this->scopedBranchIds()),
             ],
         ], [
-            'verification_remarks.required_if' => 'Remarks are required when result is Rejected or On Hold.',
+            'verification_remarks.required_if' => 'Reject reason is required when result is Rejected.',
             'referral_org_unit_id.required_if' => 'Select a referral branch for branch referral activity.',
             'referral_org_unit_id.in' => 'Selected referral branch is outside your organizational scope.',
         ]);
@@ -263,7 +291,14 @@ class GoalPmsController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'PMS verification saved.');
+        $result = $data['verification_result'];
+
+        return back()->with(
+            'success',
+            $result === 'Rejected'
+                ? 'Marked Rejected. Sales owner and BM have been notified.'
+                : 'PMS verification saved.'
+        );
     }
 
     public function reassign(Request $request, GoalPmsItem $item)

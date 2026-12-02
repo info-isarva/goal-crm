@@ -9,6 +9,7 @@ class GoalPmsItem extends Model
     public const STATUSES = [
         'Pending Verification',
         'In Progress',
+        'Awaiting Bank Reply',
         'Verified',
         'Rejected',
         'On Hold',
@@ -16,7 +17,14 @@ class GoalPmsItem extends Model
         'Closed',
     ];
 
-    public const PENDING_STATUSES = ['Pending', 'Pending Verification', 'In Progress', 'On Hold', 'Rejected'];
+    public const PENDING_STATUSES = [
+        'Pending',
+        'Pending Verification',
+        'In Progress',
+        'Awaiting Bank Reply',
+        'On Hold',
+        'Rejected',
+    ];
 
     protected $table = 'goal_pms_items';
 
@@ -25,12 +33,16 @@ class GoalPmsItem extends Model
         'assigned_to', 'verification_started_at', 'verification_remarks',
         'notes', 'follow_up_at', 'activity_type', 'referral_org_unit_id',
         'verified_by', 'verified_at',
+        'bank_mail_sent_at', 'bank_mail_sent_by', 'bank_mail_to',
+        'bank_reject_reason', 'resubmitted_at',
     ];
 
     protected $casts = [
         'verified_at' => 'datetime',
         'follow_up_at' => 'datetime',
         'verification_started_at' => 'datetime',
+        'bank_mail_sent_at' => 'datetime',
+        'resubmitted_at' => 'datetime',
     ];
 
     public function loanCase()
@@ -51,6 +63,11 @@ class GoalPmsItem extends Model
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to');
+    }
+
+    public function bankMailSender()
+    {
+        return $this->belongsTo(User::class, 'bank_mail_sent_by');
     }
 
     public function referralOrgUnit()
@@ -88,13 +105,57 @@ class GoalPmsItem extends Model
         return in_array($this->status, ['Pending', 'Pending Verification'], true);
     }
 
+    public function hasBankMailBeenSent(): bool
+    {
+        return $this->bank_mail_sent_at !== null;
+    }
+
     public function canStartVerification(): bool
     {
         return in_array($this->status, ['Pending', 'Pending Verification', 'Rejected', 'On Hold'], true);
     }
 
+    /**
+     * Mail Excel to banker before recording Verified/Rejected.
+     * Allowed on open queue statuses and after reject/resubmit.
+     */
+    public function canMailBanker(): bool
+    {
+        return in_array($this->status, [
+            'Pending',
+            'Pending Verification',
+            'In Progress',
+            'Awaiting Bank Reply',
+            'Rejected',
+            'On Hold',
+        ], true);
+    }
+
+    /**
+     * Record bank reply (Verified / Rejected) only after mail was sent.
+     */
+    public function canRecordBankReply(): bool
+    {
+        if (! $this->hasBankMailBeenSent()) {
+            return false;
+        }
+
+        return in_array($this->status, ['Awaiting Bank Reply', 'In Progress'], true);
+    }
+
     public function canCompleteVerification(): bool
     {
-        return in_array($this->status, ['Pending', 'Pending Verification', 'In Progress', 'On Hold', 'Rejected'], true);
+        // New path: reply after mail.
+        if ($this->canRecordBankReply()) {
+            return true;
+        }
+
+        // Legacy: allow complete without mail only for On Hold / Rejected reopen until migrated.
+        return in_array($this->status, ['On Hold'], true) && $this->hasBankMailBeenSent();
+    }
+
+    public function canResubmitToPms(): bool
+    {
+        return $this->status === 'Rejected';
     }
 }

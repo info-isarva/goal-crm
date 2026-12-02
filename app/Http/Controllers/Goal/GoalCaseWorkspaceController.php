@@ -8,17 +8,20 @@ use App\Models\GoalBankApplication;
 use App\Models\GoalBankQuery;
 use App\Models\GoalDisbursement;
 use App\Models\GoalLoanCase;
+use App\Models\GoalPmsItem;
 use App\Models\GoalSanction;
 use App\Models\User;
 use App\Services\Goal\GoalNotify;
 use App\Library\MpdfDocument;
 use App\Services\Goal\GoalCaseAudit;
+use App\Services\Goal\GoalPmsQueueService;
 use App\Services\Goal\GoalWorkflow;
 use App\Services\Goal\Pd01Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Throwable;
 
 class GoalCaseWorkspaceController extends Controller
 {
@@ -1257,6 +1260,37 @@ class GoalCaseWorkspaceController extends Controller
         $case->save();
 
         return $this->ajaxOk('Document '.$data['action'].'.', 'documents');
+    }
+
+    /**
+     * Sales owner or BM with banking edit: resubmit a Rejected PMS item after correcting Banking fields.
+     */
+    public function resubmitPms(Request $request, GoalPmsItem $item, GoalPmsQueueService $pms)
+    {
+        $item->loadMissing('loanCase.owner');
+        $case = $item->loanCase;
+        if (! $case) {
+            return $this->ajaxFail(['pms' => 'No loan case linked to this PMS item.'], 'banking');
+        }
+
+        $this->assertCaseInScope($case);
+
+        $user = auth()->user();
+        $isOwner = (int) ($case->owner_id ?? 0) === (int) $user->id;
+        $canBanking = $this->userCanEditCaseBanking($case, $user);
+        if (! $isOwner && ! $canBanking) {
+            abort(403, 'Only the case Sales owner or a Banking editor (BM) can resubmit to PMS.');
+        }
+
+        try {
+            $pms->resubmitToPms($item, $user);
+        } catch (Throwable $e) {
+            return $this->ajaxFail(['pms' => $e->getMessage()], 'banking');
+        }
+
+        return $this->ajaxOk('Resubmitted to PMS. PMS will review and mail the banker again.', 'banking', true, [
+            'redirect' => route('goal.cases.show', ['case' => $case, 'tab' => 'banking']),
+        ]);
     }
 
     public function transferPms(Request $request, GoalLoanCase $case)

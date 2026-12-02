@@ -2246,6 +2246,40 @@
 
     {{-- ===================== BANKING (Lender Applications) ===================== --}}
     <div class="cw-pane {{ $activeTab === 'banking' ? 'active' : '' }}" data-pane="banking">
+        @php
+            $rejectedPmsItems = $case->pmsItems
+                ->filter(fn ($p) => $p->status === 'Rejected')
+                ->values();
+            $canResubmitPms = $canEditBanking
+                || ((int) ($case->owner_id ?? 0) === (int) auth()->id());
+        @endphp
+        @foreach($rejectedPmsItems as $rejPms)
+            <div class="alert alert-warning border-0 shadow-sm d-flex flex-wrap align-items-start gap-3 mb-3" style="background:#fff7ed;border:1px solid #fdba74 !important;">
+                <i class="bi bi-exclamation-triangle-fill text-warning mt-1" style="font-size:1.1rem"></i>
+                <div class="flex-grow-1" style="min-width:220px">
+                    <div class="fw-bold" style="color:#9a3412">PMS bank reject</div>
+                    <div class="small text-muted mb-1">
+                        Correct Banking / Mail-to-Bank fields, then resubmit so PMS can mail the banker again.
+                        @if(auth()->user()?->hasCrmPermission('pms_verification_guard'))
+                            <a href="{{ route('goal.pms.show', $rejPms) }}">Open PMS item</a>
+                        @endif
+                    </div>
+                    @if($rejPms->bank_reject_reason ?: $rejPms->verification_remarks)
+                        <div style="font-size:.9rem;color:#7c2d12">
+                            <strong>Reason:</strong> {{ $rejPms->bank_reject_reason ?: $rejPms->verification_remarks }}
+                        </div>
+                    @endif
+                </div>
+                @if($canResubmitPms)
+                    <form method="POST" action="{{ route('goal.pms.resubmit', $rejPms) }}" class="ms-auto">
+                        @csrf
+                        <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold">
+                            <i class="bi bi-arrow-repeat me-1"></i> Resubmit to PMS
+                        </button>
+                    </form>
+                @endif
+            </div>
+        @endforeach
         <div class="cw-section is-active" data-section="lenders">
             @include('goal.cases.partials.tab_lenders', ['canEdit' => $canEditBanking])
             @include('goal.cases.partials.tab_disbursement_details', ['canEdit' => $canEditBanking])

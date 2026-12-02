@@ -16,7 +16,8 @@ use App\Models\GoalLoanCase;
 class GoalBranchMisService
 {
     /**
-     * PMS "Mail to Bank" sheet column labels (order locked to ops template).
+     * PMS "Mail to Bank" sheet labels (order locked to ops vertical template).
+     * First label "Code" is the red header row; value is company title.
      *
      * @return list<string>
      */
@@ -26,15 +27,15 @@ class GoalBranchMisService
             'Code',
             'GCPL Branch',
             'Application Number',
-            'Loan A/c / LOS ID / CBS NO',
-            'OTC / PDD',
+            'Loan A/c /LOS ID/CBS NO',
+            'OTC/PDD',
             'Client Name',
             'Sanction Amount',
             'Disbursed Amount',
             'Product (HL/BL/PL/LAP)',
             'Insurance Amt if any',
             'PF Collected %',
-            'DSA Payout %',
+            'DSA Payout%',
             'DSA Payout Amount',
             'Date of Disb',
             'Sales Manager Name',
@@ -248,11 +249,9 @@ class GoalBranchMisService
             }
         };
 
-        $gcplBranch = $case->orgUnit?->name
-            ?: (string) ($mis['location'] ?? '');
-        if ($case->orgUnit?->code) {
-            $gcplBranch = trim($gcplBranch.' ('.$case->orgUnit->code.')');
-        }
+        $gcplBranch = (string) ($case->orgUnit?->code
+            ?: $case->orgUnit?->name
+            ?: ($mis['location'] ?? ''));
 
         $smName = (string) ($case->owner?->name
             ?: ($mis['gsm_name'] ?? ''));
@@ -274,8 +273,11 @@ class GoalBranchMisService
             $bankBranch = trim((string) ($master?->branch ?? ''));
         }
 
+        // Index 0 "Code" header value = company title (ops template).
+        $companyTitle = \App\Exports\GoalPmsBankMailExport::companyHeaderTitle();
+
         return [
-            (string) ($mis['code'] ?? ''),
+            $companyTitle,
             $gcplBranch,
             (string) ($mis['application_number'] ?? ''),
             (string) ($mis['lan_number'] ?? ''),
@@ -296,6 +298,23 @@ class GoalBranchMisService
             $utr,
             (string) ($mis['subvention'] ?? ''),
         ];
+    }
+
+    /**
+     * Vertical form pairs for banker Excel: [label, value] per row.
+     *
+     * @return list<array{0:string,1:string}>
+     */
+    public function bankMailVerticalPairs(GoalLoanCase $case): array
+    {
+        $labels = self::bankMailHeadings();
+        $values = $this->bankMailRow($case);
+        $pairs = [];
+        foreach ($labels as $i => $label) {
+            $pairs[] = [(string) $label, (string) ($values[$i] ?? '')];
+        }
+
+        return $pairs;
     }
 
     protected function clean(mixed $v): mixed
