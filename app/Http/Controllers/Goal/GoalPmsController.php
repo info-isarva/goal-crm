@@ -270,7 +270,12 @@ class GoalPmsController extends Controller
 
         $data = $request->validate([
             'verification_result' => 'required|in:Verified,Rejected',
-            'verification_remarks' => 'nullable|required_if:verification_result,Rejected|string|max:2000',
+            'verification_remarks' => [
+                Rule::requiredIf(fn () => $request->input('verification_result') === 'Rejected'),
+                'nullable',
+                'string',
+                'max:2000',
+            ],
             'notes' => 'nullable|string|max:2000',
             'follow_up_at' => 'nullable|date',
             'activity_type' => 'nullable|in:portfolio,follow_up,repeat_opportunity,branch_referral',
@@ -280,7 +285,7 @@ class GoalPmsController extends Controller
                 Rule::in($this->scopedBranchIds()),
             ],
         ], [
-            'verification_remarks.required_if' => 'Reject reason is required when result is Rejected.',
+            'verification_remarks.required' => 'Reject reason is required when result is Rejected.',
             'referral_org_unit_id.required_if' => 'Select a referral branch for branch referral activity.',
             'referral_org_unit_id.in' => 'Selected referral branch is outside your organizational scope.',
         ]);

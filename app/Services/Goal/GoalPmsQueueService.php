@@ -310,8 +310,11 @@ class GoalPmsQueueService
         $result = $data['verification_result'] ?? 'Verified';
         $remarks = trim((string) ($data['verification_remarks'] ?? $data['notes'] ?? ''));
 
-        if (in_array($result, ['Rejected', 'On Hold'], true) && $remarks === '') {
-            throw new RuntimeException('Remarks are required for Rejected and On Hold.');
+        if ($result === 'Rejected' && $remarks === '') {
+            throw new RuntimeException('Reject reason is required when result is Rejected.');
+        }
+        if ($result === 'On Hold' && $remarks === '') {
+            throw new RuntimeException('Remarks are required for On Hold.');
         }
 
         return DB::transaction(function () use ($item, $actor, $result, $remarks, $data, $pd01) {

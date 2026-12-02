@@ -571,14 +571,9 @@
                         </div>
                     </div>
                     @if($case)
-                        <div class="d-flex flex-wrap gap-2">
-                            <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'banking']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
-                                <i class="bi bi-bank"></i> Open Banking
-                            </a>
-                            <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
-                                <i class="bi bi-download"></i> Excel
-                            </a>
-                        </div>
+                        <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
+                            <i class="bi bi-download"></i> Excel
+                        </a>
                     @endif
                 </div>
                 <div class="sec-body">
@@ -782,15 +777,20 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label" for="verification_remarks">
-                                    Remarks / reject reason
+                                    <span id="remarksLabelText">{{ $remarksRequired ? 'Reject reason' : 'Remarks' }}</span>
                                     <span class="req" id="remarksReqMark" style="{{ $remarksRequired ? '' : 'display:none' }}">*</span>
                                 </label>
                                 <textarea name="verification_remarks" id="verification_remarks" rows="3"
                                           class="form-control @error('verification_remarks') is-invalid @enderror"
-                                          placeholder="Required when Rejected — shown to Sales + BM."
+                                          placeholder="{{ $remarksRequired ? 'Enter reject reason (required) — shown to Sales + BM.' : 'Optional notes. Required when Rejected.' }}"
                                           maxlength="2000"
                                           @if($remarksRequired) required @endif>{{ old('verification_remarks', $item->verification_remarks) }}</textarea>
-                                <div class="field-hint"><span id="remarksCount">0</span>/2000 characters</div>
+                                <div class="field-hint" id="remarksHint">
+                                    @if($remarksRequired)
+                                        Reject reason is required.
+                                    @endif
+                                    <span id="remarksCount">0</span>/2000 characters
+                                </div>
                                 @error('verification_remarks')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                             </div>
                             <div class="col-12 pms-actions">
@@ -1115,6 +1115,11 @@
         const needs = resultEl.value === 'Rejected';
         remarksEl.required = needs;
         if (remarksMark) remarksMark.style.display = needs ? '' : 'none';
+        const labelText = document.getElementById('remarksLabelText');
+        if (labelText) labelText.textContent = needs ? 'Reject reason' : 'Remarks';
+        remarksEl.placeholder = needs
+            ? 'Enter reject reason (required) — shown to Sales + BM.'
+            : 'Optional notes. Required when Rejected.';
         if (!needs) remarksEl.classList.remove('is-invalid');
     }
 
