@@ -41,6 +41,7 @@ class GoalBankController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:150',
             'code' => 'required|string|max:40',
+            'branch' => 'nullable|string|max:150',
             'description' => 'nullable|string|max:255',
             'sort_order' => 'nullable|integer|min:0|max:9999',
             'is_active' => 'nullable|boolean',
@@ -48,6 +49,7 @@ class GoalBankController extends Controller
 
         $name = trim($data['name']);
         $code = Str::upper(trim($data['code']));
+        $branch = trim((string) ($data['branch'] ?? ''));
 
         $existing = GoalBank::withTrashed()
             ->where(function ($q) use ($name, $code) {
@@ -63,6 +65,7 @@ class GoalBankController extends Controller
             $existing->fill([
                 'name' => $name,
                 'code' => $code,
+                'branch' => $branch !== '' ? $branch : $existing->branch,
                 'description' => $data['description'] ?? $existing->description,
                 'sort_order' => $data['sort_order'] ?? $existing->sort_order,
                 'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : true,
@@ -77,6 +80,7 @@ class GoalBankController extends Controller
         GoalBank::create([
             'name' => $name,
             'code' => $code,
+            'branch' => $branch !== '' ? $branch : null,
             'slug' => Str::slug($name),
             'description' => $data['description'] ?? null,
             'sort_order' => $data['sort_order'] ?? ($maxSort + 10),
@@ -105,14 +109,17 @@ class GoalBankController extends Controller
                 'max:40',
                 Rule::unique('goal_banks', 'code')->ignore($bank->id),
             ],
+            'branch' => 'nullable|string|max:150',
             'description' => 'nullable|string|max:255',
             'sort_order' => 'nullable|integer|min:0|max:9999',
             'is_active' => 'nullable|boolean',
         ]);
 
+        $branch = trim((string) ($data['branch'] ?? ''));
         $bank->fill([
             'name' => trim($data['name']),
             'code' => Str::upper(trim($data['code'])),
+            'branch' => $branch !== '' ? $branch : null,
             'description' => $data['description'] ?? null,
             'sort_order' => $data['sort_order'] ?? $bank->sort_order,
             'is_active' => array_key_exists('is_active', $data) ? (bool) $data['is_active'] : $bank->is_active,

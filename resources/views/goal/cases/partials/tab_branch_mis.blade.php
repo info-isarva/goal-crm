@@ -268,6 +268,44 @@
                     <label class="form-label">Banker Mail ID</label>
                     <input type="email" class="form-control" name="branch_mis[banker_mail]" value="{{ $mis['banker_mail'] ?? $mis['banker_email'] ?? '' }}" {{ $ro }} placeholder="name@bank.com">
                 </div>
+                <div class="col-md-4">
+                    <label class="form-label">Bank Branch <span class="text-muted fw-normal">(lender)</span></label>
+                    <input class="form-control" name="branch_mis[bank_branch]" value="{{ $mis['bank_branch'] ?? '' }}" {{ $ro }} placeholder="Lender branch for bank mail">
+                </div>
+            </div>
+        </div>
+
+        {{-- PMS mail-to-bank extras --}}
+        <div class="ws-section-title">Bank mail · Insurance · DSA · PF</div>
+        <div class="sec-body">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Insurance Amt if any</label>
+                    <div class="input-group">
+                        <span class="input-group-text">₹</span>
+                        <input class="form-control js-mis-num" name="branch_mis[insurance_amt]" value="{{ $dispAmt($mis['insurance_amt'] ?? null) }}" {{ $ro }} inputmode="decimal" placeholder="0.00">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">PF Collected %</label>
+                    <input class="form-control js-mis-rate" name="branch_mis[pf_collected_pct]" value="{{ $pct('pf_collected_pct') }}" {{ $ro }} inputmode="decimal" placeholder="0.00">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">DSA Payout %</label>
+                    <input class="form-control js-mis-rate" id="mis_dsa_payout_pct" name="branch_mis[dsa_payout_pct]" value="{{ $pct('dsa_payout_pct') }}" {{ $ro }} inputmode="decimal" placeholder="0.00">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">DSA Payout Amount</label>
+                    <div class="input-group">
+                        <span class="input-group-text">₹</span>
+                        <input class="form-control" id="mis_dsa_payout_amount" name="branch_mis[dsa_payout_amount]" value="{{ $dispAmt($pct('dsa_payout_amount')) }}" readonly tabindex="-1">
+                    </div>
+                    <div class="mis-readonly-hint">Disb × DSA %</div>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">Any Subvention</label>
+                    <input class="form-control" name="branch_mis[subvention]" value="{{ $mis['subvention'] ?? '' }}" {{ $ro }} placeholder="Subvention note or amount">
+                </div>
             </div>
         </div>
 
@@ -366,7 +404,7 @@
 
     @if($canEdit)
     <div class="cw-footer">
-        <div class="hint mb-0">Pay-in, payout and net update when you change rates or when disbursement is verified.</div>
+        <div class="hint mb-0">Pay-in, payout, DSA amount and net update when you change rates or when disbursement is verified.</div>
         <div class="d-flex align-items-center gap-2">
             <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'overview']) }}" class="btn btn-outline-secondary" style="height:42px;border-radius:10px;display:inline-flex;align-items:center;">Cancel</a>
             <button type="submit" class="btn-save"><i class="bi bi-check2"></i> Save Branch MIS</button>
@@ -394,15 +432,19 @@
         var disb = num(document.getElementById('mis_disb_amount') && document.getElementById('mis_disb_amount').value);
         var payinPct = num(document.getElementById('mis_payin_pct') && document.getElementById('mis_payin_pct').value);
         var payoutPct = num(document.getElementById('mis_payout_pct') && document.getElementById('mis_payout_pct').value);
+        var dsaPct = num(document.getElementById('mis_dsa_payout_pct') && document.getElementById('mis_dsa_payout_pct').value);
         var payin = (disb !== null && payinPct !== null) ? disb * (payinPct / 100) : null;
         var payout = (disb !== null && payoutPct !== null) ? disb * (payoutPct / 100) : null;
+        var dsaAmt = (disb !== null && dsaPct !== null) ? disb * (dsaPct / 100) : null;
         var net = (payin !== null && payout !== null) ? payin - payout : null;
         var a = document.getElementById('mis_payin_amt');
         var b = document.getElementById('mis_payout_amount');
         var c = document.getElementById('mis_net_revenue');
+        var d = document.getElementById('mis_dsa_payout_amount');
         if (a) a.value = money(payin);
         if (b) b.value = money(payout);
         if (c) c.value = money(net);
+        if (d) d.value = money(dsaAmt);
     }
     document.querySelectorAll('#cwBranchMisForm .js-mis-rate').forEach(function (el) {
         el.addEventListener('input', recalcMis);

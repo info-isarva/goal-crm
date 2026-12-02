@@ -311,9 +311,14 @@
                         <th>Source Name</th>
                         <th>GSM Name</th>
                         <th>Bank Name</th>
+                        <th>Bank Branch</th>
                         <th>Banker Name</th>
                         <th>Banker Contact</th>
                         <th>Banker Mail ID</th>
+                        <th>Insurance Amt</th>
+                        <th>PF Collected %</th>
+                        <th>DSA Payout %</th>
+                        <th>DSA Payout Amount</th>
                         <th>PayIn%</th>
                         <th>Payin Amt</th>
                         <th>Payout %</th>
@@ -321,6 +326,7 @@
                         <th>Net Revenue</th>
                         <th>SM Remark</th>
                         <th>Payout Month</th>
+                        <th>Any Subvention</th>
                         <th>Ref - 1 Name</th>
                         <th>Ref - 1 Contact</th>
                         <th>Ref - 2 Name</th>
@@ -341,6 +347,8 @@
                             : null;
                         $payinPct = $mis($m, ['payin_pct', 'pay_in_pct']);
                         $payoutPct = $mis($m, ['payout_pct']);
+                        $dsaPct = $mis($m, ['dsa_payout_pct']);
+                        $pfPct = $mis($m, ['pf_collected_pct']);
                         $fmtPct = function ($v) {
                             if ($v === null || $v === '' || $v === '—') return '—';
                             if (!is_numeric($v)) return $v;
@@ -379,9 +387,14 @@
                         <td>{{ $mis($m, ['source_name']) }}</td>
                         <td>{{ $mis($m, ['gsm_name']) !== '—' ? $mis($m, ['gsm_name']) : ($case->owner?->name ?: '—') }}</td>
                         <td>{{ $mis($m, ['bank_name']) !== '—' ? $mis($m, ['bank_name']) : ($case->lender_name ?: '—') }}</td>
+                        <td>{{ $mis($m, ['bank_branch']) }}</td>
                         <td>{{ $mis($m, ['banker_name']) }}</td>
                         <td>{{ $mis($m, ['banker_contact']) }}</td>
                         <td>{{ $mis($m, ['banker_mail', 'banker_email']) }}</td>
+                        <td class="amt">{{ $fmtInr($mis($m, ['insurance_amt'])) }}</td>
+                        <td>{{ $fmtPct($pfPct) }}</td>
+                        <td>{{ $fmtPct($dsaPct) }}</td>
+                        <td class="amt">{{ $fmtInr($mis($m, ['dsa_payout_amount'])) }}</td>
                         <td>{{ $fmtPct($payinPct) }}</td>
                         <td class="amt">{{ $fmtInr($mis($m, ['payin_amt', 'pay_in_amt'])) }}</td>
                         <td>{{ $fmtPct($payoutPct) }}</td>
@@ -389,6 +402,7 @@
                         <td class="amt {{ ($netNum !== null && $netNum > 0) ? 'net-pos' : '' }}">{{ $fmtInr($net) }}</td>
                         <td>{{ $mis($m, ['sm_remark']) }}</td>
                         <td>{{ $mis($m, ['payout_month']) }}</td>
+                        <td>{{ $mis($m, ['subvention']) }}</td>
                         <td>{{ $mis($m, ['ref1_name']) }}</td>
                         <td>{{ $mis($m, ['ref1_contact']) }}</td>
                         <td>{{ $mis($m, ['ref2_name']) }}</td>
@@ -397,12 +411,12 @@
                         <td>{{ $mis($m, ['co_applicant']) }}</td>
                         <td>
                             <a class="mis-ws-btn primary" href="{{ route('goal.branch-mis.show', $case) }}"><i class="bi bi-eye"></i> View</a>
-                            <a class="mis-ws-btn" href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'mis']) }}"><i class="bi bi-pencil"></i> Edit</a>
+                            <a class="mis-ws-btn" href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'banking']) }}"><i class="bi bi-pencil"></i> Edit</a>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="38" class="pd-col-empty">
+                        <td colspan="44" class="pd-col-empty">
                             <div class="pd-empty">
                                 <i class="bi bi-clipboard-data"></i>
                                 <div style="font-weight:700;color:#334155;margin-bottom:4px">No Branch MIS rows for this filter</div>

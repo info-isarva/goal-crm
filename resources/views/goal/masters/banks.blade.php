@@ -378,6 +378,7 @@
                             <th class="col-num">#</th>
                             <th>Bank</th>
                             <th class="col-code">Code</th>
+                            <th>Branch</th>
                             <th class="col-sort">Sort</th>
                             <th class="col-status">Status</th>
                             <th class="col-actions">Actions</th>
@@ -401,6 +402,7 @@
                             <td>
                                 <span class="code-pill">{{ $b->code }}</span>
                             </td>
+                            <td>{{ filled($b->branch) ? $b->branch : '—' }}</td>
                             <td data-order="{{ (int) $b->sort_order }}">
                                 <span class="sort-chip">{{ $b->sort_order }}</span>
                             </td>
@@ -421,6 +423,7 @@
                                         data-id="{{ $b->id }}"
                                         data-name="{{ $b->name }}"
                                         data-code="{{ $b->code }}"
+                                        data-branch="{{ $b->branch }}"
                                         data-description="{{ $b->description }}"
                                         data-sort-order="{{ $b->sort_order }}"
                                         data-is-active="{{ $b->is_active ? '1' : '0' }}"
@@ -434,7 +437,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6">
+                            <td colspan="7">
                                 <div class="empty-state">
                                     <i class="bi bi-bank"></i>
                                     No banks found. Add your first bank to use on BM Recommendation.
@@ -481,6 +484,14 @@
                         </div>
                     </div>
                     <div class="col-sm-6">
+                        <label class="form-label" for="bank_form_branch">Bank branch</label>
+                        <div class="field-icon">
+                            <i class="bi bi-geo-alt"></i>
+                            <input type="text" name="branch" id="bank_form_branch" class="form-control" maxlength="150" placeholder="e.g. HSR Layout / Indiranagar">
+                        </div>
+                        <div class="form-text">Used to auto-fill Mail to Bank report.</div>
+                    </div>
+                    <div class="col-sm-6">
                         <label class="form-label" for="bank_form_desc">Description</label>
                         <div class="field-icon">
                             <i class="bi bi-text-left"></i>
@@ -523,6 +534,7 @@
         var submitEl = document.getElementById('bankFormSubmit');
         var nameEl = document.getElementById('bank_form_name');
         var codeEl = document.getElementById('bank_form_code');
+        var branchEl = document.getElementById('bank_form_branch');
         var descEl = document.getElementById('bank_form_desc');
         var sortEl = document.getElementById('bank_form_sort');
         var activeEl = document.getElementById('bank_form_active');
@@ -536,6 +548,7 @@
             form.reset();
             if (nameEl) nameEl.value = '';
             if (codeEl) codeEl.value = '';
+            if (branchEl) branchEl.value = '';
             if (descEl) descEl.value = '';
             if (sortEl) sortEl.value = '';
             if (activeEl) activeEl.checked = true;
@@ -549,6 +562,7 @@
             submitEl.innerHTML = '<i class="bi bi-check2"></i> Update Bank';
             if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
             if (codeEl) codeEl.value = btn.getAttribute('data-code') || '';
+            if (branchEl) branchEl.value = btn.getAttribute('data-branch') || '';
             if (descEl) descEl.value = btn.getAttribute('data-description') || '';
             if (sortEl) sortEl.value = btn.getAttribute('data-sort-order') || '';
             if (activeEl) activeEl.checked = btn.getAttribute('data-is-active') === '1';

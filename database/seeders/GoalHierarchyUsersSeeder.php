@@ -67,6 +67,13 @@ class GoalHierarchyUsersSeeder extends Seeder
             return $role->permissions()->pluck('guard_name')->map(fn ($g) => (string) $g)->values()->all();
         };
 
+        // Stable demo mobiles so Recommendation Contacts / assignment UIs have numbers to show.
+        $demoMobile = static function (string $email): string {
+            $n = abs(crc32(strtolower($email))) % 1000000000;
+
+            return '9'.str_pad((string) $n, 9, '0', STR_PAD_LEFT);
+        };
+
         $make = function (
             string $email,
             string $name,
@@ -75,7 +82,7 @@ class GoalHierarchyUsersSeeder extends Seeder
             ?int $orgId,
             ?User $manager,
             float $target = 0
-        ) use ($password, $rightsForRole): User {
+        ) use ($password, $rightsForRole, $demoMobile): User {
             $pageRights = $rightsForRole($roleId);
             $user = User::query()->updateOrCreate(
                 ['email' => $email],
@@ -88,6 +95,7 @@ class GoalHierarchyUsersSeeder extends Seeder
                     'goal_org_unit_id' => $orgId,
                     'reports_to_user_id' => $manager?->id,
                     'sales_target' => $target,
+                    'mobile' => $demoMobile($email),
                     'crm_page_right' => json_encode($pageRights),
                     '2fa_enabled' => false,
                 ]

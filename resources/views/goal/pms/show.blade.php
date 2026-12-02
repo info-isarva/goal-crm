@@ -280,6 +280,12 @@
                 <i class="bi bi-arrow-left"></i> Back to Queue
             </a>
             @if($case)
+                <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'csv']) }}" class="pd-link-btn">
+                    <i class="bi bi-envelope-paper"></i> Mail to Bank CSV
+                </a>
+                <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) }}" class="pd-link-btn">
+                    <i class="bi bi-file-earmark-excel"></i> Excel
+                </a>
                 <a href="{{ route('goal.cases.show', $case) }}" class="pd-link-btn primary">
                     <i class="bi bi-folder2-open"></i> Loan Case
                 </a>
@@ -353,6 +359,7 @@
 
     <nav class="pms-jump" aria-label="Page sections">
         <a href="#overview"><i class="bi bi-grid-1x2"></i> Overview</a>
+        <a href="#bank-mail"><i class="bi bi-envelope-paper"></i> Mail to Bank</a>
         <a href="#verify"><i class="bi bi-shield-check"></i> Verification</a>
         <a href="#followups"><i class="bi bi-calendar2-check"></i> Follow-ups</a>
         <a href="#activity"><i class="bi bi-clock-history"></i> Activity</a>
@@ -540,6 +547,49 @@
                             </div>
                         </div>
                     </dl>
+                </div>
+            </section>
+
+            {{-- Mail to Bank (sheet parity; filled on Branch MIS) --}}
+            @php
+                $bankMailPairs = $bankMailPairs ?? [];
+            @endphp
+            <section class="sec-card info-dense" id="bank-mail">
+                <div class="sec-head">
+                    <div class="sec-head-left">
+                        <span class="sec-ico ico-amber"><i class="bi bi-envelope-paper"></i></span>
+                        <div>
+                            <h5>Mail to Bank fields</h5>
+                            <p>Read-only pack for bank mail — enter missing values on Case → Branch MIS</p>
+                        </div>
+                    </div>
+                    @if($case)
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'banking']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
+                                <i class="bi bi-bank"></i> Open Banking
+                            </a>
+                            <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'csv']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
+                                <i class="bi bi-download"></i> CSV
+                            </a>
+                        </div>
+                    @endif
+                </div>
+                <div class="sec-body">
+                    @if($bankMailPairs === [])
+                        <div class="sec-warn mb-0"><i class="bi bi-exclamation-triangle"></i><div>No loan case linked — bank mail pack unavailable.</div></div>
+                    @else
+                        <dl class="kv-grid cols-3">
+                            @foreach($bankMailPairs as $pair)
+                                <div class="kv-item">
+                                    <i class="kv-ico bi bi-dot ico-slate" aria-hidden="true"></i>
+                                    <div class="kv-text">
+                                        <dt class="kv-label">{{ $pair['label'] }}</dt>
+                                        <dd class="kv-value {{ $pair['value'] !== '' ? '' : 'muted' }}">{{ $pair['value'] !== '' ? $pair['value'] : '—' }}</dd>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </dl>
+                    @endif
                 </div>
             </section>
 

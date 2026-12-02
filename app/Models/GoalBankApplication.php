@@ -169,6 +169,21 @@ class GoalBankApplication extends Model
             ? round($payinAmt - $payoutAmt, 2)
             : null;
 
+        $dsaPct = isset($row['dsa_payout_pct']) && $row['dsa_payout_pct'] !== '' && $row['dsa_payout_pct'] !== null
+            ? (float) $row['dsa_payout_pct']
+            : null;
+        $dsaAmt = ($amount !== null && $dsaPct !== null)
+            ? round($amount * ($dsaPct / 100), 2)
+            : (isset($row['dsa_payout_amount']) && $row['dsa_payout_amount'] !== '' && $row['dsa_payout_amount'] !== null
+                ? (float) $row['dsa_payout_amount']
+                : null);
+        $insurance = isset($row['insurance_amt']) && $row['insurance_amt'] !== '' && $row['insurance_amt'] !== null
+            ? (float) $row['insurance_amt']
+            : null;
+        $pfPct = isset($row['pf_collected_pct']) && $row['pf_collected_pct'] !== '' && $row['pf_collected_pct'] !== null
+            ? (float) $row['pf_collected_pct']
+            : null;
+
         return [
             'amount' => $amount,
             'payin_pct' => $payinPct,
@@ -179,6 +194,16 @@ class GoalBankApplication extends Model
             'disbursed_on' => $row['disbursed_on'] ?? null,
             'bank_reference' => (string) ($row['bank_reference'] ?? ''),
             'note' => (string) ($row['note'] ?? ''),
+            'code' => (string) ($row['code'] ?? ''),
+            'application_number' => (string) ($row['application_number'] ?? ''),
+            'lan_number' => (string) ($row['lan_number'] ?? ''),
+            'otc_pdd' => (string) ($row['otc_pdd'] ?? ''),
+            'bank_branch' => (string) ($row['bank_branch'] ?? ''),
+            'insurance_amt' => $insurance,
+            'pf_collected_pct' => $pfPct,
+            'dsa_payout_pct' => $dsaPct,
+            'dsa_payout_amount' => $dsaAmt,
+            'subvention' => (string) ($row['subvention'] ?? ''),
             'updated_at' => $row['updated_at'] ?? null,
             'updated_by' => $row['updated_by'] ?? null,
             'reported_at' => $row['reported_at'] ?? null,

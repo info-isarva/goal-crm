@@ -176,6 +176,7 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('pms', [GoalPmsController::class, 'index'])->name('pms.index');
     Route::get('pms/export', [GoalPmsController::class, 'export'])->name('pms.export');
     Route::get('pms/{item}', [GoalPmsController::class, 'show'])->name('pms.show');
+    Route::get('pms/{item}/mail-to-bank', [GoalPmsController::class, 'exportBankMail'])->name('pms.mail-to-bank');
     Route::post('pms/{item}/start', [GoalPmsController::class, 'start'])->name('pms.start');
     Route::post('pms/{item}/verify', [GoalPmsController::class, 'verify'])->name('pms.verify');
     Route::post('pms/{item}/reassign', [GoalPmsController::class, 'reassign'])->name('pms.reassign');

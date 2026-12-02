@@ -117,9 +117,10 @@ class GoalMisController extends Controller
             'Ref Number', 'LAN Number', 'Customer Name', 'Customer Contact', 'Month',
             'Login Date', 'Login Amount', 'Sanction Dt', 'Sanc Amt', 'Disb Date', 'Disb amt',
             'Code', 'Product', 'Sub Product', 'Status', 'OTC/PDD Status', 'Location',
-            'Source', 'Source Name', 'GSM Name', 'Bank Name', 'Banker Name', 'Banker Contact', 'Banker Mail ID',
+            'Source', 'Source Name', 'GSM Name', 'Bank Name', 'Bank Branch', 'Banker Name', 'Banker Contact', 'Banker Mail ID',
+            'Insurance Amt', 'PF Collected %', 'DSA Payout %', 'DSA Payout Amount',
             'PayIn%', 'Payin Amt', 'Payout %', 'Payout Amount', 'Net Revenue',
-            'SM Remark', 'Payout Month',
+            'SM Remark', 'Payout Month', 'Any Subvention',
             'Ref - 1 Name', 'Ref - 1 Contact', 'Ref - 2 Name', 'Ref - 2 Contact',
             'DOB Applicant', 'Co-Applicant',
         ];
@@ -338,6 +339,16 @@ class GoalMisController extends Controller
             $payinPct = $this->misVal($m, ['payin_pct', 'pay_in_pct']);
             $payoutPct = $this->misVal($m, ['payout_pct']);
 
+            $insuranceAmt = $this->misVal($m, ['insurance_amt']);
+            if ($insuranceAmt !== '' && is_numeric(str_replace([',', '₹', ' '], '', $insuranceAmt))) {
+                $insuranceAmt = number_format((float) str_replace([',', '₹', ' '], '', $insuranceAmt), 2, '.', '');
+            }
+            $dsaPct = $this->misVal($m, ['dsa_payout_pct']);
+            $dsaAmt = $this->misVal($m, ['dsa_payout_amount']);
+            if ($dsaAmt !== '' && is_numeric(str_replace([',', '₹', ' '], '', $dsaAmt))) {
+                $dsaAmt = number_format((float) str_replace([',', '₹', ' '], '', $dsaAmt), 2, '.', '');
+            }
+
             $sheetRows[] = [
                 $case->case_no,
                 $this->misVal($m, ['lan_number', 'lan', 'lan_no']),
@@ -360,9 +371,14 @@ class GoalMisController extends Controller
                 $this->misVal($m, ['source_name']),
                 $this->misVal($m, ['gsm_name']) ?: ($case->owner?->name ?? ''),
                 $this->misVal($m, ['bank_name']) ?: ($case->lender_name ?? ''),
+                $this->misVal($m, ['bank_branch']),
                 $this->misVal($m, ['banker_name']),
                 $this->misVal($m, ['banker_contact']),
                 $this->misVal($m, ['banker_mail', 'banker_email']),
+                $insuranceAmt,
+                $this->misVal($m, ['pf_collected_pct']),
+                $dsaPct,
+                $dsaAmt,
                 $payinPct,
                 $payinAmt,
                 $payoutPct,
@@ -370,6 +386,7 @@ class GoalMisController extends Controller
                 $netAmt,
                 $this->misVal($m, ['sm_remark']),
                 $this->misVal($m, ['payout_month']),
+                $this->misVal($m, ['subvention']),
                 $this->misVal($m, ['ref1_name']),
                 $this->misVal($m, ['ref1_contact']),
                 $this->misVal($m, ['ref2_name']),

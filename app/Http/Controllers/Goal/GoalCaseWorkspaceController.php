@@ -541,6 +541,18 @@ class GoalCaseWorkspaceController extends Controller
             return $this->ajaxOk('Already reported to Accounts, PMS and Cluster.', 'lenders');
         }
 
+        $mailData = $request->validate([
+            'code' => 'nullable|string|max:80',
+            'application_number' => 'nullable|string|max:100',
+            'lan_number' => 'nullable|string|max:100',
+            'otc_pdd' => 'nullable|string|max:40',
+            'bank_branch' => 'nullable|string|max:150',
+            'insurance_amt' => 'nullable|numeric|min:0',
+            'pf_collected_pct' => 'nullable|numeric|min:0|max:100',
+            'dsa_payout_pct' => 'nullable|numeric|min:0|max:100',
+            'subvention' => 'nullable|string|max:500',
+        ]);
+
         // Ensure case is at least Sanctioned before PD-01.
         GoalWorkflow::syncCaseFromLenderApplication($case->fresh(), $application->fresh(), auth()->user());
         $case->refresh();
@@ -551,6 +563,50 @@ class GoalCaseWorkspaceController extends Controller
         $ref = filled($details['bank_reference'])
             ? $details['bank_reference']
             : 'DISB-'.$case->id.'-'.now()->format('ymdHis');
+
+        $dsaPct = isset($mailData['dsa_payout_pct']) && $mailData['dsa_payout_pct'] !== null && $mailData['dsa_payout_pct'] !== ''
+            ? round((float) $mailData['dsa_payout_pct'], 4)
+            : null;
+        $dsaAmt = ($dsaPct !== null) ? round($amount * ($dsaPct / 100), 2) : null;
+        $insuranceAmt = isset($mailData['insurance_amt']) && $mailData['insurance_amt'] !== null && $mailData['insurance_amt'] !== ''
+            ? round((float) $mailData['insurance_amt'], 2)
+            : null;
+        $pfPct = isset($mailData['pf_collected_pct']) && $mailData['pf_collected_pct'] !== null && $mailData['pf_collected_pct'] !== ''
+            ? round((float) $mailData['pf_collected_pct'], 4)
+            : null;
+
+        $mailSnapshot = [
+            'code' => trim((string) ($mailData['code'] ?? '')),
+            'application_number' => trim((string) ($mailData['application_number'] ?? '')),
+            'lan_number' => trim((string) ($mailData['lan_number'] ?? '')),
+            'otc_pdd' => trim((string) ($mailData['otc_pdd'] ?? '')),
+            'bank_branch' => trim((string) ($mailData['bank_branch'] ?? '')),
+            'insurance_amt' => $insuranceAmt,
+            'pf_collected_pct' => $pfPct,
+            'dsa_payout_pct' => $dsaPct,
+            'dsa_payout_amount' => $dsaAmt,
+            'subvention' => trim((string) ($mailData['subvention'] ?? '')),
+        ];
+
+        // Persist into Branch MIS so PMS / Mail-to-Bank pack has the reported values.
+        $misIncoming = array_filter([
+            'code' => $mailSnapshot['code'] !== '' ? $mailSnapshot['code'] : null,
+            'application_number' => $mailSnapshot['application_number'] !== '' ? $mailSnapshot['application_number'] : null,
+            'lan_number' => $mailSnapshot['lan_number'] !== '' ? $mailSnapshot['lan_number'] : null,
+            'otc_pdd' => $mailSnapshot['otc_pdd'] !== '' ? $mailSnapshot['otc_pdd'] : null,
+            'bank_branch' => $mailSnapshot['bank_branch'] !== '' ? $mailSnapshot['bank_branch'] : null,
+            'insurance_amt' => $insuranceAmt,
+            'pf_collected_pct' => $pfPct,
+            'dsa_payout_pct' => $dsaPct,
+            'subvention' => $mailSnapshot['subvention'] !== '' ? $mailSnapshot['subvention'] : null,
+            'disb_amount' => $amount,
+            'disb_amt' => $amount,
+            'disb_date' => $disbursedOn,
+            'payin_pct' => $details['payin_pct'],
+            'payout_pct' => $details['payout_pct'],
+        ], static fn ($v) => $v !== null && $v !== '');
+        $case->branch_mis = app(\App\Services\Goal\GoalBranchMisService::class)->apply($case, $misIncoming);
+        $case->save();
 
         try {
             $row = $pd01->recordPending($case, [
@@ -572,7 +628,7 @@ class GoalCaseWorkspaceController extends Controller
 
         $stages = is_array($application->process_stages) ? $application->process_stages : [];
         $prev = is_array($stages['disbursement'] ?? null) ? $stages['disbursement'] : [];
-        $stages['disbursement'] = array_merge($prev, [
+        $stages['disbursement'] = array_merge($prev, $mailSnapshot, [
             'reported_at' => now()->toDateTimeString(),
             'reported_by' => auth()->id(),
             'disbursement_id' => $row->id,
@@ -582,6 +638,7 @@ class GoalCaseWorkspaceController extends Controller
         $application->status = 'Disbursed';
         $application->save();
 
+        $details = $application->fresh()->normalizedDisbursementDetails();
         $this->notifyDisbursementReportRecipients($case, $row, $details);
 
         GoalCaseAudit::record($case, 'disbursement', 'Disbursement reported to Accounts, PMS & Cluster', auth()->user(), [
@@ -592,6 +649,7 @@ class GoalCaseWorkspaceController extends Controller
                 'payin_pct' => $details['payin_pct'],
                 'payout_pct' => $details['payout_pct'],
                 'net_revenue' => $details['net_revenue'],
+                'bank_mail' => $mailSnapshot,
                 'recipients' => ['accounts', 'pms', 'cluster'],
             ],
         ]);

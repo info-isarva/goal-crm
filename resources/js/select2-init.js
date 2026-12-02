@@ -37,6 +37,7 @@
         '.ll-lead-modal',
         '.ld-modal',
         '.tw-modal',
+        '.cw-disb-report-drawer',
         '[data-select2-parent]'
     ].join(', ');
 

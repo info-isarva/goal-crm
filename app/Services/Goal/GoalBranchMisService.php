@@ -9,11 +9,43 @@ use App\Models\GoalLoanCase;
  *
  * Who fills what:
  * - System / case pipeline: identity, product, status, sanction, disbursement, bank, location
- * - Sales / BM (workspace): LAN, code, sub-product, OTC/PDD, source, GSM, banker, %, remarks, refs
- * - Auto-calc: Payin Amt, Payout Amount, Net Revenue from Disb amt × rates
+ * - Sales / BM (workspace): LAN, code, sub-product, OTC/PDD, source, GSM, banker, %, remarks, refs,
+ *   insurance, PF %, DSA payout, lender bank branch, subvention
+ * - Auto-calc: Payin Amt, Payout Amount, Net Revenue, DSA Payout Amount from Disb amt × rates
  */
 class GoalBranchMisService
 {
+    /**
+     * PMS "Mail to Bank" sheet column labels (order locked to ops template).
+     *
+     * @return list<string>
+     */
+    public static function bankMailHeadings(): array
+    {
+        return [
+            'Code',
+            'GCPL Branch',
+            'Application Number',
+            'Loan A/c / LOS ID / CBS NO',
+            'OTC / PDD',
+            'Client Name',
+            'Sanction Amount',
+            'Disbursed Amount',
+            'Product (HL/BL/PL/LAP)',
+            'Insurance Amt if any',
+            'PF Collected %',
+            'DSA Payout %',
+            'DSA Payout Amount',
+            'Date of Disb',
+            'Sales Manager Name',
+            'Sales Manager No',
+            'Bank Name',
+            'Branch',
+            'UTR Details',
+            'Any Subvention',
+        ];
+    }
+
     /**
      * Merge posted MIS fields, sync pipeline values, and recalculate commercials.
      */
@@ -24,13 +56,15 @@ class GoalBranchMisService
 
         // Manual (sales/BM) keys — posted values win when present.
         $manualKeys = [
-            'lan_number', 'code', 'sub_product', 'otc_pdd', 'otc_pdd_status',
+            'lan_number', 'application_number', 'code', 'sub_product', 'otc_pdd', 'otc_pdd_status',
             'source', 'source_name', 'gsm_name',
             'banker_name', 'banker_contact', 'banker_mail', 'banker_email',
             'payin_pct', 'payout_pct', 'payout_month', 'sm_remark',
             'ref1_name', 'ref1_contact', 'ref2_name', 'ref2_contact',
             'dob_applicant', 'co_applicant',
             'login_date', 'login_amount',
+            'insurance_amt', 'pf_collected_pct',
+            'dsa_payout_pct', 'bank_branch', 'subvention',
         ];
 
         foreach ($manualKeys as $key) {
@@ -102,9 +136,7 @@ class GoalBranchMisService
             $mis['login_amount'] = $this->num($loginApp->requested_amount);
         }
 
-        if (empty($mis['lan_number']) && filled($case->application_ref)) {
-            $mis['lan_number'] = $case->application_ref;
-        }
+        // application_number and lan_number are entered on Report (not Bank Login ID).
 
         if (empty($mis['gsm_name']) && $case->owner) {
             $mis['gsm_name'] = $case->owner->name;
@@ -132,12 +164,23 @@ class GoalBranchMisService
      * Payin Amt = Disb × PayIn%/100
      * Payout Amount = Disb × Payout%/100
      * Net Revenue = Payin − Payout
+     * DSA Payout Amount = Disb × DSA Payout%/100 (separate from commercial payout)
      */
     public function recalculate(array $mis): array
     {
         $disb = $this->num($mis['disb_amount'] ?? $mis['disb_amt'] ?? null);
         $payinPct = $this->num($mis['payin_pct'] ?? null);
         $payoutPct = $this->num($mis['payout_pct'] ?? null);
+        $dsaPct = $this->num($mis['dsa_payout_pct'] ?? null);
+        $insurance = $this->num($mis['insurance_amt'] ?? null);
+        $pfPct = $this->num($mis['pf_collected_pct'] ?? null);
+
+        if ($insurance !== null) {
+            $mis['insurance_amt'] = round($insurance, 2);
+        }
+        if ($pfPct !== null) {
+            $mis['pf_collected_pct'] = $pfPct;
+        }
 
         if ($disb !== null && $payinPct !== null) {
             $mis['payin_amt'] = round($disb * ($payinPct / 100), 2);
@@ -148,8 +191,111 @@ class GoalBranchMisService
         if (isset($mis['payin_amt']) && isset($mis['payout_amount'])) {
             $mis['net_revenue'] = round((float) $mis['payin_amt'] - (float) $mis['payout_amount'], 2);
         }
+        if ($disb !== null && $dsaPct !== null) {
+            $mis['dsa_payout_pct'] = $dsaPct;
+            $mis['dsa_payout_amount'] = round($disb * ($dsaPct / 100), 2);
+        } elseif ($this->blank($mis['dsa_payout_pct'] ?? null)) {
+            $mis['dsa_payout_amount'] = null;
+        }
 
         return $mis;
+    }
+
+    /**
+     * Build one PMS Mail-to-Bank row (sheet column order). Empty string when unknown.
+     *
+     * @return list<string|int|float|null>
+     */
+    public function bankMailRow(GoalLoanCase $case): array
+    {
+        $case->loadMissing(['orgUnit', 'owner', 'disbursements']);
+        $mis = $this->apply($case, is_array($case->branch_mis) ? $case->branch_mis : []);
+
+        $verified = $case->disbursements
+            ->whereNotNull('verified_at')
+            ->sortByDesc('disbursed_on')
+            ->first()
+            ?? $case->disbursements->sortByDesc('disbursed_on')->first();
+
+        $fmtAmt = static function ($v): string {
+            if ($v === null || $v === '') {
+                return '';
+            }
+            if (! is_numeric($v)) {
+                return (string) $v;
+            }
+
+            return number_format((float) $v, 2, '.', '');
+        };
+        $fmtPct = static function ($v): string {
+            if ($v === null || $v === '') {
+                return '';
+            }
+            if (! is_numeric($v)) {
+                return (string) $v;
+            }
+
+            return rtrim(rtrim(number_format((float) $v, 4, '.', ''), '0'), '.');
+        };
+        $fmtDate = static function ($v): string {
+            if ($v === null || $v === '') {
+                return '';
+            }
+            try {
+                return \Illuminate\Support\Carbon::parse($v)->format('d-M-Y');
+            } catch (\Throwable $e) {
+                return (string) $v;
+            }
+        };
+
+        $gcplBranch = $case->orgUnit?->name
+            ?: (string) ($mis['location'] ?? '');
+        if ($case->orgUnit?->code) {
+            $gcplBranch = trim($gcplBranch.' ('.$case->orgUnit->code.')');
+        }
+
+        $smName = (string) ($case->owner?->name
+            ?: ($mis['gsm_name'] ?? ''));
+        $smMobile = preg_replace('/\D+/', '', (string) ($case->owner?->mobile ?? '')) ?: '';
+
+        $disbAmt = $mis['disb_amount'] ?? $mis['disb_amt'] ?? ($verified?->amount);
+        $disbDate = $mis['disb_date'] ?? optional($verified?->disbursed_on)->format('Y-m-d');
+        $sancAmt = $case->sanction_amount ?? ($mis['sanction_amount'] ?? $mis['sanc_amt'] ?? null);
+        $utr = (string) ($verified?->bank_reference ?? '');
+
+        $bankName = (string) ($case->lender_name ?: ($mis['bank_name'] ?? ''));
+        $bankBranch = (string) ($mis['bank_branch'] ?? '');
+        if ($bankBranch === '') {
+            $br = is_array($case->bm_reco) ? $case->bm_reco : [];
+            $master = \App\Models\GoalBank::resolveForLender(
+                (string) ($br['bank_code'] ?? ''),
+                $bankName
+            );
+            $bankBranch = trim((string) ($master?->branch ?? ''));
+        }
+
+        return [
+            (string) ($mis['code'] ?? ''),
+            $gcplBranch,
+            (string) ($mis['application_number'] ?? ''),
+            (string) ($mis['lan_number'] ?? ''),
+            (string) ($mis['otc_pdd_status'] ?? $mis['otc_pdd'] ?? ''),
+            (string) ($case->customer_name ?? ''),
+            $fmtAmt($sancAmt),
+            $fmtAmt($disbAmt),
+            (string) ($case->product ?? ($mis['product'] ?? '')),
+            $fmtAmt($mis['insurance_amt'] ?? null),
+            $fmtPct($mis['pf_collected_pct'] ?? null),
+            $fmtPct($mis['dsa_payout_pct'] ?? null),
+            $fmtAmt($mis['dsa_payout_amount'] ?? null),
+            $fmtDate($disbDate),
+            $smName,
+            $smMobile,
+            $bankName,
+            $bankBranch,
+            $utr,
+            (string) ($mis['subvention'] ?? ''),
+        ];
     }
 
     protected function clean(mixed $v): mixed

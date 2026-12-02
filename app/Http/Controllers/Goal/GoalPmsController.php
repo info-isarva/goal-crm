@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Goal;
 
+use App\Exports\GoalSheetExport;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Goal\Concerns\AuthorizesGoal;
 use App\Library\MpdfDocument;
@@ -9,11 +10,15 @@ use App\Models\GoalOrgUnit;
 use App\Models\GoalPmsFollowup;
 use App\Models\GoalPmsItem;
 use App\Models\User;
+use App\Services\Goal\GoalBranchMisService;
 use App\Services\Goal\GoalPmsQueueService;
 use App\Services\Goal\Pd01Service;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Excel as ExcelWriter;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -80,6 +85,7 @@ class GoalPmsController extends Controller
         $item->load([
             'loanCase.orgUnit',
             'loanCase.owner',
+            'loanCase.disbursements',
             'disbursement.verifier',
             'assignee',
             'verifier',
@@ -97,7 +103,72 @@ class GoalPmsController extends Controller
         $branches = $this->scopedBranches();
         $missingOrgScope = false;
 
-        return view('goal.pms.show', compact('item', 'workflow', 'pmsUsers', 'branches', 'missingOrgScope'));
+        $bankMailHeadings = GoalBranchMisService::bankMailHeadings();
+        $bankMailRow = [];
+        $bankMailPairs = [];
+        if ($item->loanCase) {
+            $bankMailRow = app(GoalBranchMisService::class)->bankMailRow($item->loanCase);
+            foreach ($bankMailHeadings as $i => $label) {
+                $bankMailPairs[] = [
+                    'label' => $label,
+                    'value' => (string) ($bankMailRow[$i] ?? ''),
+                ];
+            }
+        }
+
+        return view('goal.pms.show', compact(
+            'item',
+            'workflow',
+            'pmsUsers',
+            'branches',
+            'missingOrgScope',
+            'bankMailHeadings',
+            'bankMailRow',
+            'bankMailPairs'
+        ));
+    }
+
+    /**
+     * PMS Mail-to-Bank pack — sheet-parity CSV / Excel for one case.
+     */
+    public function exportBankMail(Request $request, GoalPmsItem $item): StreamedResponse|BinaryFileResponse|\Illuminate\Http\RedirectResponse
+    {
+        $this->requireGoalPermission('pms_verification_guard');
+        $this->assertItemInScope($item);
+
+        $item->loadMissing(['loanCase.orgUnit', 'loanCase.owner', 'loanCase.disbursements']);
+        if (! $item->loanCase) {
+            return back()->with('error', 'No loan case linked to this PMS item.');
+        }
+
+        $misSvc = app(GoalBranchMisService::class);
+        $headings = GoalBranchMisService::bankMailHeadings();
+        $row = $misSvc->bankMailRow($item->loanCase);
+        $stamp = now()->format('Ymd-His');
+        $caseNo = preg_replace('/[^A-Za-z0-9\-]+/', '-', (string) ($item->loanCase->case_no ?: 'case'));
+        $format = strtolower((string) $request->input('format', 'csv'));
+        if (! in_array($format, ['csv', 'xlsx', 'excel'], true)) {
+            $format = 'csv';
+        }
+        if ($format === 'excel') {
+            $format = 'xlsx';
+        }
+
+        if ($format === 'xlsx') {
+            return Excel::download(
+                new GoalSheetExport([$row], $headings, 'Mail to Bank'),
+                'pms-mail-to-bank-'.$caseNo.'-'.$stamp.'.xlsx',
+                ExcelWriter::XLSX
+            );
+        }
+
+        return response()->streamDownload(function () use ($headings, $row) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, $headings);
+            fputcsv($out, $row);
+            fclose($out);
+        }, 'pms-mail-to-bank-'.$caseNo.'-'.$stamp.'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function export(Request $request): StreamedResponse|\Illuminate\Http\Response

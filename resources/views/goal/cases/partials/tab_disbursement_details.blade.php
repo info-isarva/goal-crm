@@ -18,12 +18,30 @@
             return '—';
         }
     };
-    $money = function ($v) {
+    $indianAmt = function ($v, int $decimals = 2) {
+        if ($v === null || $v === '' || ! is_numeric($v)) {
+            return '';
+        }
+        $neg = ((float) $v) < 0;
+        $num = number_format(abs((float) $v), $decimals, '.', '');
+        [$int, $dec] = array_pad(explode('.', $num, 2), 2, null);
+        $last3 = substr($int, -3);
+        $rest = substr($int, 0, -3);
+        if ($rest !== '') {
+            $rest = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest);
+            $int = $rest.','.$last3;
+        } else {
+            $int = $last3;
+        }
+
+        return ($neg ? '-' : '').$int.($dec !== null ? '.'.$dec : '');
+    };
+    $money = function ($v) use ($indianAmt) {
         if ($v === null || $v === '') {
             return '—';
         }
 
-        return '₹ '.number_format((float) $v, 0);
+        return '₹ '.$indianAmt($v, 0);
     };
     $pct = function ($v) {
         if ($v === null || $v === '') {
@@ -322,6 +340,34 @@
     $bankerContact = trim((string) ($disbApp->banker_contact ?? '')) ?: '—';
     $sanctionAmt = $disbApp->normalizedProcessStages()['sanction']['sanction_amount'] ?? null;
     $requestedAmt = $disbApp->requested_amount;
+    $misPrefill = is_array($case->branch_mis ?? null) ? $case->branch_mis : [];
+    $mailVal = function (string $key, $fallback = '') use ($disb, $misPrefill) {
+        $fromDisb = $disb[$key] ?? null;
+        if ($fromDisb !== null && $fromDisb !== '') {
+            return $fromDisb;
+        }
+        $fromMis = $misPrefill[$key] ?? null;
+        if ($key === 'otc_pdd' && ($fromMis === null || $fromMis === '')) {
+            $fromMis = $misPrefill['otc_pdd_status'] ?? null;
+        }
+        return ($fromMis !== null && $fromMis !== '') ? $fromMis : $fallback;
+    };
+    $mailAppNo = (string) $mailVal('application_number');
+    $mailLan = (string) $mailVal('lan_number');
+    $mailOtc = (string) $mailVal('otc_pdd');
+    $brReco = is_array($case->bm_reco ?? null) ? $case->bm_reco : [];
+    $masterBank = \App\Models\GoalBank::resolveForLender(
+        (string) ($brReco['bank_code'] ?? ''),
+        (string) ($disbApp->lender_name ?? $case->lender_name ?? '')
+    );
+    $masterBranch = trim((string) ($masterBank?->branch ?? ''));
+    $mailBankBranch = (string) $mailVal('bank_branch', $masterBranch);
+    $mailInsurance = $mailVal('insurance_amt');
+    $mailPf = $mailVal('pf_collected_pct');
+    $mailDsaPct = $mailVal('dsa_payout_pct');
+    $mailDsaAmt = $mailVal('dsa_payout_amount');
+    $mailSubvention = (string) $mailVal('subvention');
+    $mailUtr = filled($disb['bank_reference'] ?? null) ? (string) $disb['bank_reference'] : '—';
 @endphp
 <style>
 .cw-disb-report-backdrop{
@@ -372,6 +418,7 @@
 .cw-disb-report-drawer .cw-report-sec.is-cust{border-left:3px solid #3b82f6}
 .cw-disb-report-drawer .cw-report-sec.is-bank{border-left:3px solid #06b6d4}
 .cw-disb-report-drawer .cw-report-sec.is-disb{border-left:3px solid #10b981}
+.cw-disb-report-drawer .cw-report-sec.is-mail{border-left:3px solid #f59e0b}
 .cw-disb-report-drawer .cw-report-sec-head{
     display:flex;align-items:center;gap:7px;margin-bottom:8px;
 }
@@ -381,6 +428,41 @@
 .cw-disb-report-drawer .cw-report-sec-ico.is-cust{background:#dbeafe;color:#1d4ed8}
 .cw-disb-report-drawer .cw-report-sec-ico.is-bank{background:#cffafe;color:#0e7490}
 .cw-disb-report-drawer .cw-report-sec-ico.is-disb{background:#d1fae5;color:#047857}
+.cw-disb-report-drawer .cw-report-sec-ico.is-mail{background:#ffedd5;color:#c2410c}
+.cw-disb-report-drawer .cw-report-mail-form .form-label{font-size:.68rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.02em}
+.cw-disb-report-drawer .cw-report-mail-form .form-control,
+.cw-disb-report-drawer .cw-report-mail-form .form-select{border-radius:8px;border-color:#dbe3f0;font-size:.8rem}
+.cw-disb-report-drawer .cw-otc-dd{position:relative}
+.cw-disb-report-drawer .cw-otc-trigger{
+    width:100%;min-height:31px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:.25rem .6rem;border:1px solid #dbe3f0;border-radius:8px;background:#fff;color:#0f172a;
+    font-size:.8rem;font-weight:600;line-height:1.25;cursor:pointer;text-align:left;
+}
+.cw-disb-report-drawer .cw-otc-trigger:hover{border-color:#94a3b8}
+.cw-disb-report-drawer .cw-otc-trigger:focus{
+    outline:0;border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,.18);
+}
+.cw-disb-report-drawer .cw-otc-trigger .lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cw-disb-report-drawer .cw-otc-trigger .lbl.is-ph{color:#94a3b8;font-weight:500}
+.cw-disb-report-drawer .cw-otc-trigger .chev{
+    color:#64748b;font-size:.7rem;transition:transform .15s ease;flex-shrink:0;
+}
+.cw-disb-report-drawer .cw-otc-dd.is-open .cw-otc-trigger .chev{transform:rotate(180deg)}
+.cw-disb-report-drawer .cw-report-sec.is-mail,
+.cw-disb-report-drawer .cw-report-mail-form,
+.cw-disb-report-drawer .cw-otc-dd{overflow:visible}
+.cw-disb-report-drawer .cw-otc-menu{
+    display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;
+    margin:0;padding:4px;list-style:none;background:#fff;border:1px solid #e2e8f0;border-radius:10px;
+    box-shadow:0 10px 28px rgba(15,23,42,.12);
+}
+.cw-disb-report-drawer .cw-otc-dd.is-open .cw-otc-menu{display:block}
+.cw-disb-report-drawer .cw-otc-menu button{
+    width:100%;display:block;border:0;background:transparent;text-align:left;
+    padding:.45rem .55rem;border-radius:7px;font-size:.8rem;font-weight:600;color:#0f172a;cursor:pointer;
+}
+.cw-disb-report-drawer .cw-otc-menu button:hover,
+.cw-disb-report-drawer .cw-otc-menu button.is-active{background:#0f766e;color:#fff}
 .cw-disb-report-drawer .cw-report-sec-title{font-size:.7rem;font-weight:800;color:#64748b;letter-spacing:.04em;text-transform:uppercase}
 .cw-disb-report-drawer .cw-report-rows{
     display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:0;
@@ -559,6 +641,10 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                         <span class="ico"><i class="bi bi-piggy-bank"></i></span>
                         <span class="meta"><span class="k">Net Revenue</span><span class="v">{{ $money($disb['net_revenue'] ?? null) }}</span></span>
                     </div>
+                    <div class="cw-report-row is-wide">
+                        <span class="ico"><i class="bi bi-upc"></i></span>
+                        <span class="meta"><span class="k">UTR</span><span class="v">{{ $mailUtr }}</span></span>
+                    </div>
                     @if(filled($disb['note'] ?? null))
                         <div class="cw-report-row is-wide">
                             <span class="ico"><i class="bi bi-sticky"></i></span>
@@ -573,12 +659,99 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                     @endif
                 </div>
             </div>
+
+            <div class="cw-report-sec is-mail">
+                <div class="cw-report-sec-head">
+                    <span class="cw-report-sec-ico is-mail"><i class="bi bi-envelope-paper"></i></span>
+                    <span class="cw-report-sec-title">Mail to Bank (goes to PMS)</span>
+                </div>
+                @if($disbReported)
+                    <div class="cw-report-rows">
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><span class="meta"><span class="k">Application Number</span><span class="v">{{ $mailAppNo !== '' ? $mailAppNo : '—' }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-hash"></i></span><span class="meta"><span class="k">LAN / LOS / CBS</span><span class="v">{{ $mailLan !== '' ? $mailLan : '—' }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-clipboard-check"></i></span><span class="meta"><span class="k">OTC / PDD</span><span class="v">{{ $mailOtc !== '' ? $mailOtc : '—' }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-building"></i></span><span class="meta"><span class="k">Bank Branch</span><span class="v">{{ $mailBankBranch !== '' ? $mailBankBranch : '—' }}</span></span></div>
+                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-shield"></i></span><span class="meta"><span class="k">Insurance</span><span class="v">{{ $money($mailInsurance) }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">PF Collected %</span><span class="v">{{ $pct($mailPf) }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">DSA Payout %</span><span class="v">{{ $pct($mailDsaPct) }}</span></span></div>
+                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-cash"></i></span><span class="meta"><span class="k">DSA Payout Amt</span><span class="v">{{ $money($mailDsaAmt) }}</span></span></div>
+                        <div class="cw-report-row is-wide"><span class="ico"><i class="bi bi-chat-left-text"></i></span><span class="meta"><span class="k">Subvention</span><span class="v">{{ $mailSubvention !== '' ? $mailSubvention : '—' }}</span></span></div>
+                    </div>
+                @else
+                    <div class="cw-report-mail-form" id="cwDisbursementReportMailFields">
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportAppNo">Application Number</label>
+                                <input form="cwDisbursementReportForm" type="text" name="application_number" id="cwReportAppNo" class="form-control form-control-sm" maxlength="100" value="{{ $mailAppNo }}" placeholder="Enter application number">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportLan">LAN / LOS / CBS</label>
+                                <input form="cwDisbursementReportForm" type="text" name="lan_number" id="cwReportLan" class="form-control form-control-sm" maxlength="100" value="{{ $mailLan }}" placeholder="Loan A/c / LOS / CBS">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportOtc">OTC / PDD</label>
+                                @php
+                                    $otcChoices = ['Pending PDD', 'PDD Cleared', 'OTC Cleared'];
+                                @endphp
+                                <div class="cw-otc-dd" id="cwReportOtcDd" data-otc-dd>
+                                    <input form="cwDisbursementReportForm" type="hidden" name="otc_pdd" id="cwReportOtc" value="{{ $mailOtc }}">
+                                    <button type="button" class="cw-otc-trigger" id="cwReportOtcTrigger" aria-haspopup="listbox" aria-expanded="false">
+                                        <span class="lbl {{ $mailOtc === '' ? 'is-ph' : '' }}">{{ $mailOtc !== '' ? $mailOtc : 'Select status' }}</span>
+                                        <i class="bi bi-chevron-down chev" aria-hidden="true"></i>
+                                    </button>
+                                    <ul class="cw-otc-menu" role="listbox" aria-label="OTC / PDD status">
+                                        @foreach($otcChoices as $choice)
+                                            <li role="none">
+                                                <button type="button"
+                                                        role="option"
+                                                        data-value="{{ $choice }}"
+                                                        class="{{ $mailOtc === $choice ? 'is-active' : '' }}"
+                                                        aria-selected="{{ $mailOtc === $choice ? 'true' : 'false' }}">
+                                                    {{ $choice }}
+                                                </button>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportBankBranch">Bank Branch (lender)</label>
+                                <input form="cwDisbursementReportForm" type="text" name="bank_branch" id="cwReportBankBranch" class="form-control form-control-sm" maxlength="150" value="{{ $mailBankBranch }}" placeholder="{{ $masterBranch !== '' ? $masterBranch : 'From Bank Master' }}" @if($masterBranch !== '' && $mailBankBranch === $masterBranch) title="Auto from Bank Master ({{ $masterBank?->code }})" @endif>
+                                @if($masterBranch !== '')
+                                    <div class="form-text" style="font-size:.65rem">Auto from master · {{ $masterBank?->code }} · editable</div>
+                                @endif
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportInsurance">Insurance Amt</label>
+                                <input form="cwDisbursementReportForm" type="text" name="insurance_amt" id="cwReportInsurance" class="form-control form-control-sm js-cw-report-inr" inputmode="decimal" value="{{ $mailInsurance !== null && $mailInsurance !== '' ? $indianAmt($mailInsurance, 2) : '' }}" placeholder="0.00" autocomplete="off">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportPf">PF Collected %</label>
+                                <input form="cwDisbursementReportForm" type="text" name="pf_collected_pct" id="cwReportPf" class="form-control form-control-sm js-cw-report-pct" inputmode="decimal" value="{{ $mailPf !== null && $mailPf !== '' ? $mailPf : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportDsaPct">DSA Payout %</label>
+                                <input form="cwDisbursementReportForm" type="text" name="dsa_payout_pct" id="cwReportDsaPct" class="form-control form-control-sm js-cw-report-dsa js-cw-report-pct" inputmode="decimal" value="{{ $mailDsaPct !== null && $mailDsaPct !== '' ? $mailDsaPct : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportDsaAmt">DSA Payout Amount</label>
+                                <input type="text" id="cwReportDsaAmt" class="form-control form-control-sm" value="{{ $mailDsaAmt !== null && $mailDsaAmt !== '' ? $indianAmt($mailDsaAmt, 2) : '' }}" readonly tabindex="-1">
+                                <input type="hidden" id="cwReportDisbAmt" value="{{ $disb['amount'] ?? '' }}">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label mb-1" for="cwReportSubvention">Any Subvention</label>
+                                <input form="cwDisbursementReportForm" type="text" name="subvention" id="cwReportSubvention" class="form-control form-control-sm" maxlength="500" value="{{ $mailSubvention }}" placeholder="Subvention note or amount">
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            </div>
         </div>
 
         @unless($disbReported)
             <div class="cw-report-note">
                 <i class="bi bi-info-circle"></i>
-                <span>Notifies <strong>Accounts</strong>, <strong>PMS</strong> & <strong>Cluster</strong>, then locks edits.</span>
+                <span>Notifies <strong>Accounts</strong>, <strong>PMS</strong> & <strong>Cluster</strong> with these fields, then locks edits.</span>
             </div>
         @endunless
     </div>
@@ -612,9 +785,142 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         }
     }
 
+    function parseNum(v) {
+        var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
+        return isFinite(n) ? n : null;
+    }
+    function formatIndian(n, decimals) {
+        if (n === null || n === undefined || !isFinite(n)) return '';
+        decimals = decimals == null ? 2 : decimals;
+        try {
+            return Number(n).toLocaleString('en-IN', {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            });
+        } catch (e) {
+            return (Math.round(n * Math.pow(10, decimals)) / Math.pow(10, decimals)).toFixed(decimals);
+        }
+    }
+    function clampPct(el) {
+        if (!el) return null;
+        var raw = String(el.value || '').replace(/[^\d.]/g, '');
+        if (raw === '') { el.value = ''; return null; }
+        var parts = raw.split('.');
+        if (parts.length > 2) raw = parts[0] + '.' + parts.slice(1).join('');
+        var n = parseFloat(raw);
+        if (!isFinite(n)) { el.value = ''; return null; }
+        if (n > 100) n = 100;
+        if (n < 0) n = 0;
+        // Keep typing friendly: only force-cap display when over 100
+        if (parseFloat(raw) > 100) {
+            el.value = String(n);
+        } else {
+            el.value = raw;
+        }
+        return n;
+    }
+    function formatInrInput(el) {
+        if (!el) return null;
+        var n = parseNum(el.value);
+        if (n === null) { el.value = ''; return null; }
+        el.value = formatIndian(n, 2);
+        return n;
+    }
+    function recalcReportDsa() {
+        var pctEl = document.getElementById('cwReportDsaPct');
+        var amtEl = document.getElementById('cwReportDsaAmt');
+        var disbEl = document.getElementById('cwReportDisbAmt');
+        if (!pctEl || !amtEl) return;
+        var disb = parseNum(disbEl && disbEl.value);
+        var pct = clampPct(pctEl);
+        if (disb !== null && pct !== null) {
+            amtEl.value = formatIndian(Math.round(disb * (pct / 100) * 100) / 100, 2);
+        } else {
+            amtEl.value = '';
+        }
+    }
+    drawer.querySelectorAll('.js-cw-report-pct').forEach(function (el) {
+        el.addEventListener('input', function () {
+            clampPct(el);
+            if (el.id === 'cwReportDsaPct') recalcReportDsa();
+        });
+        el.addEventListener('blur', function () {
+            var n = clampPct(el);
+            if (n !== null) el.value = String(n);
+            if (el.id === 'cwReportDsaPct') recalcReportDsa();
+        });
+    });
+    drawer.querySelectorAll('.js-cw-report-inr').forEach(function (el) {
+        el.addEventListener('blur', function () { formatInrInput(el); });
+        if (el.value) formatInrInput(el);
+    });
+    var reportForm = document.getElementById('cwDisbursementReportForm');
+    if (reportForm) {
+        reportForm.addEventListener('submit', function () {
+            drawer.querySelectorAll('.js-cw-report-inr').forEach(function (el) {
+                var n = parseNum(el.value);
+                el.value = n === null ? '' : String(n);
+            });
+            drawer.querySelectorAll('.js-cw-report-pct').forEach(function (el) {
+                var n = clampPct(el);
+                if (n !== null && n > 100) el.value = '100';
+            });
+        });
+    }
+    recalcReportDsa();
+
+    function closeOtcDd() {
+        var dd = document.getElementById('cwReportOtcDd');
+        var trigger = document.getElementById('cwReportOtcTrigger');
+        if (dd) dd.classList.remove('is-open');
+        if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+    function bindOtcDd() {
+        var dd = document.getElementById('cwReportOtcDd');
+        if (!dd || dd.dataset.bound === '1') return;
+        dd.dataset.bound = '1';
+        var trigger = document.getElementById('cwReportOtcTrigger');
+        var hidden = document.getElementById('cwReportOtc');
+        var label = trigger ? trigger.querySelector('.lbl') : null;
+        if (trigger) {
+            trigger.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var open = dd.classList.toggle('is-open');
+                trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+        }
+        dd.querySelectorAll('.cw-otc-menu button[data-value]').forEach(function (btn) {
+            btn.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var val = btn.getAttribute('data-value') || '';
+                if (hidden) hidden.value = val;
+                if (label) {
+                    label.textContent = val || 'Select status';
+                    label.classList.toggle('is-ph', !val);
+                }
+                dd.querySelectorAll('.cw-otc-menu button[data-value]').forEach(function (b) {
+                    var on = b === btn;
+                    b.classList.toggle('is-active', on);
+                    b.setAttribute('aria-selected', on ? 'true' : 'false');
+                });
+                closeOtcDd();
+            });
+        });
+        document.addEventListener('click', function (e) {
+            if (!dd.contains(e.target)) closeOtcDd();
+        });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') closeOtcDd();
+        });
+    }
+    bindOtcDd();
+
     function openDrawer() {
         portalToBody(backdrop);
         portalToBody(drawer);
+        closeOtcDd();
         if (backdrop) {
             backdrop.hidden = false;
             requestAnimationFrame(function () { backdrop.classList.add('is-open'); });
@@ -622,6 +928,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         drawer.classList.add('is-open');
         drawer.setAttribute('aria-hidden', 'false');
         document.body.classList.add('cw-disb-report-open');
+        recalcReportDsa();
         var closeBtn = drawer.querySelector('.js-cw-disb-report-close');
         if (closeBtn) {
             setTimeout(function () { try { closeBtn.focus(); } catch (e) {} }, 80);
@@ -629,6 +936,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
     }
 
     function closeDrawer() {
+        closeOtcDd();
         drawer.classList.remove('is-open');
         drawer.setAttribute('aria-hidden', 'true');
         if (backdrop) {
