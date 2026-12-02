@@ -26,6 +26,15 @@ class GoalPmsItem extends Model
         'Rejected',
     ];
 
+    /** Open PMS review cycle (mail / bank reply pending). */
+    public const REVIEW_STATUSES = [
+        'Pending',
+        'Pending Verification',
+        'In Progress',
+        'Awaiting Bank Reply',
+        'On Hold',
+    ];
+
     protected $table = 'goal_pms_items';
 
     protected $fillable = [

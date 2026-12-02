@@ -123,6 +123,7 @@ class GoalLoanCaseController extends Controller
             'owner:id,name,job_role,crm_role_type,reports_to_user_id,goal_org_unit_id',
             'orgUnit:id,name',
             'lead:id,ref_no,status,assigned_to',
+            'pmsItems:id,goal_loan_case_id,status',
         ]);
         if ($scope !== []) {
             $baseQuery->whereIn('goal_org_unit_id', $scope);
@@ -158,7 +159,7 @@ class GoalLoanCaseController extends Controller
                     ->orWhereIn('bm_reco->status', $pendingApprovalStatuses);
             });
         };
-        // Case Rejected OR BM reco rejected (UI: Reco Rejected while case may still be Draft).
+        // Case Rejected OR BM reco rejected OR PMS bank reject.
         $applyRejectedFilter = function ($query) {
             $query->where(function ($q) {
                 $q->where('status', 'Rejected')
@@ -168,7 +169,18 @@ class GoalLoanCaseController extends Controller
                                 $reco->where('bm_reco->approval_status', 'Rejected')
                                     ->orWhere('bm_reco->status', 'Rejected');
                             });
-                    });
+                    })
+                    ->orWhereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
+            });
+        };
+        // Cases currently in PMS review cycle (queued / mailed / awaiting bank).
+        $applyPmsReviewFilter = function ($query) {
+            $query->where(function ($q) {
+                $q->where('status', 'PMS')
+                    ->orWhereHas(
+                        'pmsItems',
+                        fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::REVIEW_STATUSES)
+                    );
             });
         };
 
@@ -176,6 +188,8 @@ class GoalLoanCaseController extends Controller
         $applyPendingApprovalFilter($pendingApprovalKpi);
         $rejectedKpi = clone $kpiBase;
         $applyRejectedFilter($rejectedKpi);
+        $pmsReviewKpi = clone $kpiBase;
+        $applyPmsReviewFilter($pmsReviewKpi);
 
         $kpis = [
             'total' => (clone $kpiBase)->count(),
@@ -183,6 +197,7 @@ class GoalLoanCaseController extends Controller
             'pending_approval' => $pendingApprovalKpi->count(),
             'sanctioned' => (clone $kpiBase)->where('status', 'Sanctioned')->count(),
             'disbursed' => (clone $kpiBase)->where('status', 'Disbursed')->count(),
+            'pms_review' => $pmsReviewKpi->count(),
             'rejected' => $rejectedKpi->count(),
             'total_trend_pct' => $trendPct,
         ];
@@ -201,6 +216,8 @@ class GoalLoanCaseController extends Controller
                 $baseQuery->where('status', 'Sanctioned');
             } elseif ($tab === 'disbursed') {
                 $baseQuery->where('status', 'Disbursed');
+            } elseif ($tab === 'pms_review') {
+                $applyPmsReviewFilter($baseQuery);
             } elseif ($tab === 'rejected') {
                 $applyRejectedFilter($baseQuery);
             }
@@ -229,8 +246,10 @@ class GoalLoanCaseController extends Controller
                                 });
                         });
                 });
-            } elseif (in_array($status, ['Reco Rejected', 'Rejected'], true)) {
+            } elseif (in_array($status, ['Reco Rejected', 'Rejected', 'PMS Rejected'], true)) {
                 $applyRejectedFilter($baseQuery);
+            } elseif (in_array($status, ['PMS Review Progress', 'PMS'], true)) {
+                $applyPmsReviewFilter($baseQuery);
             } else {
                 $baseQuery->where('status', $status);
             }
@@ -298,6 +317,7 @@ class GoalLoanCaseController extends Controller
             'bank_query' => (clone $kpiBase)->where('status', 'Bank Query')->count(),
             'sanctioned' => (int) ($kpis['sanctioned'] ?? 0),
             'disbursed' => (int) ($kpis['disbursed'] ?? 0),
+            'pms_review' => (int) ($kpis['pms_review'] ?? 0),
             'rejected' => (int) ($kpis['rejected'] ?? 0),
         ];
         $tabs = [
@@ -308,6 +328,7 @@ class GoalLoanCaseController extends Controller
             'bank_query' => ['label' => 'Bank Query', 'icon' => 'bi-bank', 'count' => $tabCounts['bank_query']],
             'sanctioned' => ['label' => 'Sanctioned', 'icon' => 'bi-check-circle', 'count' => $tabCounts['sanctioned']],
             'disbursed' => ['label' => 'Disbursed', 'icon' => 'bi-coin', 'count' => $tabCounts['disbursed']],
+            'pms_review' => ['label' => 'PMS Review', 'icon' => 'bi-shield-check', 'count' => $tabCounts['pms_review']],
             'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $tabCounts['rejected']],
         ];
 
@@ -470,6 +491,14 @@ class GoalLoanCaseController extends Controller
                 $baseQuery->where('status', 'Sanctioned');
             } elseif ($tab === 'disbursed') {
                 $baseQuery->where('status', 'Disbursed');
+            } elseif ($tab === 'pms_review') {
+                $baseQuery->where(function ($q) {
+                    $q->where('status', 'PMS')
+                        ->orWhereHas(
+                            'pmsItems',
+                            fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::REVIEW_STATUSES)
+                        );
+                });
             } elseif ($tab === 'rejected') {
                 $baseQuery->where(function ($q) {
                     $q->where('status', 'Rejected')
@@ -479,7 +508,8 @@ class GoalLoanCaseController extends Controller
                                     $reco->where('bm_reco->approval_status', 'Rejected')
                                         ->orWhere('bm_reco->status', 'Rejected');
                                 });
-                        });
+                        })
+                        ->orWhereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
                 });
             }
         }
@@ -1255,6 +1285,14 @@ class GoalLoanCaseController extends Controller
         // Banking Add/Edit: role permission (A) or BM case share (B)
         $canEditBanking = $this->userCanEditCaseBanking($case, $user)
             && (! $workspaceLocked || $canOverrideLock);
+        // After PMS bank reject, Sales owner / BM may correct Mail-to-Bank fields + resubmit
+        // even though Disbursed workspace is otherwise locked.
+        $canCorrectPmsMail = $case->hasPmsRejected()
+            && (
+                (int) ($case->owner_id ?? 0) === (int) $user->id
+                || $this->userCanEditCaseBanking($case, $user)
+                || $canOverrideLock
+            );
         // Status transitions (e.g. Disbursed → PMS, Rejected → Closed) stay available.
         $canAdvanceStatus = $user->hasCrmPermission('edit_case_workspace_guard') && $next !== [];
         $canDisburse = ($user->hasCrmPermission('record_disbursement_guard') || $canEditBanking)
@@ -1453,6 +1491,7 @@ class GoalLoanCaseController extends Controller
             'next',
             'canEdit',
             'canEditBanking',
+            'canCorrectPmsMail',
             'canManageBankingAccess',
             'bankingEditors',
             'bankingShareCandidates',
@@ -2188,6 +2227,7 @@ class GoalLoanCaseController extends Controller
 
     protected function caseProgressSteps(GoalLoanCase $case): array
     {
+        $case->loadMissing('pmsItems');
         $status = $case->status;
         $stages = GoalWorkflow::CASE_PROGRESS_STAGES;
         $icons = [
@@ -2202,6 +2242,29 @@ class GoalLoanCaseController extends Controller
         ];
         $order = array_flip($stages);
         $idx = $order[$status] ?? ($status === 'Rejected' || $status === 'Closed' ? 3 : 0);
+        $pmsIdx = $order['PMS'] ?? (count($stages) - 1);
+
+        // PD-01 opens PMS items while case.status may still be Disbursed — advance tracker to PMS.
+        $pmsRejected = $case->hasPmsRejected();
+        $pmsInReview = $case->hasPmsInReview();
+        $pmsVerifiedOnly = ! $pmsRejected && ! $pmsInReview
+            && $case->pmsItems->isNotEmpty()
+            && $case->pmsItems->every(fn ($item) => in_array($item->status, ['Verified', 'Follow-up Due', 'Closed'], true));
+        $pmsStepState = null; // active | rejected | done
+        $pmsStepLabel = 'PMS';
+        if ($pmsRejected) {
+            $idx = max($idx, $pmsIdx);
+            $pmsStepState = 'rejected';
+            $pmsStepLabel = 'PMS Rejected';
+        } elseif ($pmsInReview) {
+            $idx = max($idx, $pmsIdx);
+            $pmsStepState = 'active';
+            $pmsStepLabel = 'PMS Review';
+        } elseif ($pmsVerifiedOnly || $status === 'PMS') {
+            $idx = max($idx, $pmsIdx);
+            $pmsStepState = 'done';
+            $pmsStepLabel = 'PMS';
+        }
 
         // Map stage label -> first time case entered that status (from audit events / created_at).
         $reachedAt = [];
@@ -2229,9 +2292,12 @@ class GoalLoanCaseController extends Controller
             if (str_contains($title, 'disbursement verified') && empty($reachedAt['Disbursed'])) {
                 $reachedAt['Disbursed'] = $ev->created_at;
             }
-            if (str_contains($title, 'transferred to pms') && empty($reachedAt['PMS'])) {
+            if ((str_contains($title, 'transferred to pms') || str_contains($title, 'pms')) && empty($reachedAt['PMS'])) {
                 $reachedAt['PMS'] = $ev->created_at;
             }
+        }
+        if (empty($reachedAt['PMS']) && $case->pmsItems->isNotEmpty()) {
+            $reachedAt['PMS'] = $case->pmsItems->min('created_at') ?: $case->updated_at;
         }
         // Current status fallback timestamp
         if (empty($reachedAt[$status])) {
@@ -2267,8 +2333,13 @@ class GoalLoanCaseController extends Controller
         $labels = [];
         foreach ($stages as $i => $label) {
             $state = 'todo';
-            if ($status === 'Rejected' && $i === $idx) {
+            $stepLabel = $label;
+            if ($label === 'PMS' && $pmsStepState) {
+                $state = $pmsStepState;
+                $stepLabel = $pmsStepLabel;
+            } elseif ($status === 'Rejected' && $i === $idx) {
                 $state = 'rejected';
+                $stepLabel = 'Rejected';
             } elseif ($status === 'Closed' && $i === $idx) {
                 $state = 'rejected';
             } elseif ($i < $idx) {
@@ -2280,11 +2351,11 @@ class GoalLoanCaseController extends Controller
             $at = $reachedAt[$label] ?? null;
             $labels[] = [
                 'key' => Str::slug($label),
-                'label' => ($status === 'Rejected' && $i === $idx) ? 'Rejected' : $label,
+                'label' => $stepLabel,
                 'state' => $state,
                 'icon' => $icons[$label] ?? 'bi-circle',
                 'at' => $at,
-                'at_label' => $at ? $at->timezone(config('app.timezone'))->format('d M, h:i a') : null,
+                'at_label' => $at ? \Illuminate\Support\Carbon::parse($at)->timezone(config('app.timezone'))->format('d M, h:i a') : null,
             ];
         }
 

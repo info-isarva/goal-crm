@@ -567,7 +567,7 @@
                         <span class="sec-ico ico-amber"><i class="bi bi-envelope-paper"></i></span>
                         <div>
                             <h5>1. Review pack</h5>
-                            <p>Read-only Mail-to-Bank fields — correct missing values on Case → Banking, then resubmit if rejected</p>
+                            <p>Read-only Mail-to-Bank fields — Sales/BM can update and resubmit after a bank hold or reject</p>
                         </div>
                     </div>
                     @if($case)
@@ -719,7 +719,7 @@
                                 @if($item->bank_reject_reason ?: $item->verification_remarks)
                                     — {{ $item->bank_reject_reason ?: $item->verification_remarks }}
                                 @endif
-                                <div class="mt-1" style="opacity:.85">Sales owner and BM can correct Banking fields and resubmit to PMS.</div>
+                                <div class="mt-1" style="opacity:.85">Sales owner and BM can review the note, update the Mail Pack if needed, and resubmit to PMS.</div>
                             </div>
                         </div>
                     @endif
@@ -727,7 +727,7 @@
                     @if($item->canCompleteVerification())
                         <div class="sec-note">
                             <i class="bi bi-info-circle-fill"></i>
-                            <div>Reject reason is <strong>required</strong> when result is Rejected. Sales owner + BM are notified. Verified unlocks payout only after Accounts clearance.</div>
+                            <div>A reason is <strong>required</strong> when Rejected (data issue, bank timing, hold till next month, etc.). Sales owner + BM are notified. Verified unlocks payout only after Accounts clearance.</div>
                         </div>
 
                         <form method="POST" action="{{ route('goal.pms.verify', $item) }}" class="row g-3" id="pmsVerifyForm" novalidate>
@@ -782,7 +782,7 @@
                                 </label>
                                 <textarea name="verification_remarks" id="verification_remarks" rows="3"
                                           class="form-control @error('verification_remarks') is-invalid @enderror"
-                                          placeholder="{{ $remarksRequired ? 'Enter reject reason (required) — shown to Sales + BM.' : 'Optional notes. Required when Rejected.' }}"
+                                          placeholder="{{ $remarksRequired ? 'Required — e.g. data issue, bank hold, retry next month… (shown to Sales + BM)' : 'Optional notes. Required when Rejected.' }}"
                                           maxlength="2000"
                                           @if($remarksRequired) required @endif>{{ old('verification_remarks', $item->verification_remarks) }}</textarea>
                                 <div class="field-hint" id="remarksHint">
@@ -1118,7 +1118,7 @@
         const labelText = document.getElementById('remarksLabelText');
         if (labelText) labelText.textContent = needs ? 'Reject reason' : 'Remarks';
         remarksEl.placeholder = needs
-            ? 'Enter reject reason (required) — shown to Sales + BM.'
+            ? 'Required — e.g. data issue, bank hold, retry next month… (shown to Sales + BM)'
             : 'Optional notes. Required when Rejected.';
         if (!needs) remarksEl.classList.remove('is-invalid');
     }

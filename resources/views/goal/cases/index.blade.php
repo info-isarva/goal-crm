@@ -469,8 +469,12 @@
     $statusLabel = function ($status) {
         return (string) $status;
     };
-    /** Case workflow status, refined by BM reco while still Draft. */
+    /** Case workflow status, refined by BM reco / PMS queue. */
     $displayCaseStatus = function ($case) {
+        $pmsLabel = $case->pmsProgressLabel();
+        if ($pmsLabel) {
+            return $pmsLabel;
+        }
         $status = (string) ($case->status ?? 'Draft');
         if ($status !== 'Draft') {
             return $status;
@@ -505,7 +509,8 @@
             'Bank Query' => 'bank-query',
             'Sanctioned' => 'sanctioned',
             'Disbursed', 'PMS' => 'disbursed',
-            'Rejected', 'Closed', 'Reco Rejected' => 'rejected',
+            'PMS Review Progress' => 'pending-approval',
+            'Rejected', 'Closed', 'Reco Rejected', 'PMS Rejected' => 'rejected',
             'Ready for Login' => 'ready',
             'Bank Login' => 'login',
             'Pending Approval', 'Pending BM Review', 'Pending Cluster Review' => 'pending-approval',
@@ -560,9 +565,11 @@
         } elseif (($tab ?? '') === 'pending_approval') {
             // Pending Approval View → Recommendation (approve / reject).
             $params['tab'] = 'recommendation';
+        } elseif (($tab ?? '') === 'pms_review') {
+            $params['tab'] = 'banking';
         } elseif (($tab ?? '') === 'rejected') {
-            // Reco / case rejection review → Recommendation.
-            $params['tab'] = 'recommendation';
+            // PMS reject → Banking; reco/case reject → Recommendation.
+            $params['tab'] = ($case->hasPmsRejected() ?? false) ? 'banking' : 'recommendation';
         }
 
         return route('goal.cases.show', $params);
@@ -799,9 +806,16 @@
                 </a>
             </div>
             <div class="col-6 col-md">
+                <a class="stat-tile tone-amber {{ $tab === 'pms_review' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('pms_review')) }}">
+                    <span class="stat-icon"><i class="bi bi-shield-check"></i></span>
+                    <div class="stat-meta"><p class="stat-label">PMS Review</p><span class="stat-chip">In progress</span></div>
+                    <div class="stat-value">{{ number_format($kpis['pms_review'] ?? 0) }}</div>
+                </a>
+            </div>
+            <div class="col-6 col-md">
                 <a class="stat-tile tone-red {{ $tab === 'rejected' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('rejected')) }}">
                     <span class="stat-icon"><i class="bi bi-x-lg"></i></span>
-                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">Case / Reco</span></div>
+                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">Case / Reco / PMS</span></div>
                     <div class="stat-value">{{ number_format($kpis['rejected']) }}</div>
                 </a>
             </div>
@@ -874,10 +888,12 @@
             $cardTabs = [
                 'all' => $tabs['all'] ?? ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $kpis['total'] ?? 0],
                 'pending_approval' => $tabs['pending_approval'] ?? ['label' => 'Pending Approval', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pending_approval'] ?? 0],
+                'pms_review' => $tabs['pms_review'] ?? ['label' => 'PMS Review', 'icon' => 'bi-shield-check', 'count' => $kpis['pms_review'] ?? 0],
                 'rejected' => $tabs['rejected'] ?? ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['rejected'] ?? 0],
             ];
             $cardTabActive = match ($tab ?? 'all') {
                 'pending_approval' => 'pending_approval',
+                'pms_review' => 'pms_review',
                 'rejected' => 'rejected',
                 'all' => 'all',
                 default => null,
@@ -907,6 +923,8 @@
                             {{ ($moduleView['title'] ?? 'Module').' Queue' }}
                         @elseif(($tab ?? '') === 'pending_approval')
                             Pending Approval
+                        @elseif(($tab ?? '') === 'pms_review')
+                            PMS Review
                         @elseif(($tab ?? '') === 'rejected')
                             Rejected
                         @else

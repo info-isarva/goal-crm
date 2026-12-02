@@ -6,6 +6,17 @@
     $disb = $disbApp ? $disbApp->normalizedDisbursementDetails() : [];
     $disbReady = $disbApp ? $disbApp->disbursementDetailsReady() : false;
     $disbReported = $disbApp ? $disbApp->disbursementReported() : false;
+    $canCorrectPmsMail = ! empty($canCorrectPmsMail);
+    $pmsItems = $case->relationLoaded('pmsItems') ? $case->pmsItems : collect();
+    $pmsRejectedItem = $pmsItems->first(fn ($p) => $p->status === 'Rejected');
+    $pmsReplyAt = $pmsRejectedItem
+        ? ($pmsRejectedItem->updated_at ?? $pmsRejectedItem->verified_at)
+        : null;
+    $pmsRejectReason = trim((string) (
+        $pmsRejectedItem?->bank_reject_reason
+        ?: $pmsRejectedItem?->verification_remarks
+        ?: ''
+    ));
     $defaultPayin = \App\Services\Goal\GoalCommercialRates::payinPct();
     $defaultPayout = \App\Services\Goal\GoalCommercialRates::payoutPct();
     $fmtTs = function ($value) {
@@ -269,18 +280,24 @@
                             <td data-label="Action"><span class="cw-stage-dash">—</span></td>
                         </tr>
 
-                        {{-- Report --}}
-                        <tr class="cw-stage-row {{ $disbReported ? 'is-done' : ($disbReady ? 'is-active' : 'is-locked') }}">
+                        {{-- Report (+ PMS reject reason under same row) --}}
+                        <tr class="cw-stage-row {{ $pmsRejectedItem ? 'is-pms-rejected' : ($disbReported ? 'is-done' : ($disbReady ? 'is-active' : 'is-locked')) }}">
                             <td data-label="Stage">
                                 <div class="cw-stage-name">
-                                    <span class="cw-stage-dot {{ $disbReported ? 'is-done' : ($disbReady ? 'is-active' : 'is-locked') }}" aria-hidden="true">
-                                        @if($disbReported)<i class="bi bi-check-lg"></i>@endif
+                                    <span class="cw-stage-dot {{ $pmsRejectedItem ? 'is-rejected' : ($disbReported ? 'is-done' : ($disbReady ? 'is-active' : 'is-locked')) }}" aria-hidden="true">
+                                        @if($pmsRejectedItem)
+                                            <i class="bi bi-x-lg"></i>
+                                        @elseif($disbReported)
+                                            <i class="bi bi-check-lg"></i>
+                                        @endif
                                     </span>
                                     <span>Report</span>
                                 </div>
                             </td>
                             <td data-label="Status">
-                                @if($disbReported)
+                                @if($pmsRejectedItem)
+                                    <span class="cw-stage-status is-rejected"><i class="bi bi-x-lg"></i> Rejected</span>
+                                @elseif($disbReported)
                                     <span class="cw-stage-status is-completed"><i class="bi bi-check2"></i> Reported</span>
                                 @elseif($disbReady)
                                     <span class="cw-stage-status is-progress"><i class="bi bi-send"></i> Ready</span>
@@ -289,15 +306,28 @@
                                 @endif
                             </td>
                             <td data-label="Details">
-                                @if($disbReported)
+                                @if($pmsRejectedItem)
+                                    <span class="cw-stage-note">Reported · PMS rejected</span>
+                                    @if($pmsRejectReason !== '')
+                                        <span class="cw-stage-reason">{{ $pmsRejectReason }}</span>
+                                    @endif
+                                @elseif($disbReported)
                                     <span class="cw-stage-note">Reported to Accounts, PMS & Cluster</span>
                                 @else
                                     <span class="cw-stage-muted">Accounts · PMS · Cluster</span>
                                 @endif
                             </td>
-                            <td data-label="Updated On"><span class="cw-stage-updated">{{ $disbReported ? $reportedAt : '—' }}</span></td>
+                            <td data-label="Updated On">
+                                <span class="cw-stage-updated">
+                                    {{ $pmsRejectedItem && $pmsReplyAt ? $fmtTs($pmsReplyAt) : ($disbReported ? $reportedAt : '—') }}
+                                </span>
+                            </td>
                             <td data-label="Action">
-                                @if($disbReported)
+                                @if($pmsRejectedItem && $canCorrectPmsMail)
+                                    <button type="button" class="btn cw-stage-btn is-complete js-cw-disb-report-open">
+                                        <i class="bi bi-arrow-repeat"></i> Resubmit to PMS
+                                    </button>
+                                @elseif($disbReported)
                                     <button type="button" class="btn cw-stage-btn js-cw-disb-report-open">
                                         <i class="bi bi-eye"></i> View Details
                                     </button>
@@ -368,6 +398,10 @@
     $mailDsaAmt = $mailVal('dsa_payout_amount');
     $mailSubvention = (string) $mailVal('subvention');
     $mailUtr = filled($disb['bank_reference'] ?? null) ? (string) $disb['bank_reference'] : '—';
+    $mailBankerName = (string) $mailVal('banker_name', trim((string) ($disbApp->banker_name ?? $brReco['banker_name'] ?? '')));
+    $mailBankerContact = (string) $mailVal('banker_contact', trim((string) ($disbApp->banker_contact ?? $brReco['banker_contact'] ?? '')));
+    $mailBankerMail = (string) $mailVal('banker_mail', (string) ($misPrefill['banker_email'] ?? $brReco['banker_mail'] ?? $brReco['banker_email'] ?? ''));
+    $showMailEditForm = (! $disbReported && $canEdit) || ($disbReported && $canCorrectPmsMail);
 @endphp
 <style>
 .cw-disb-report-backdrop{
@@ -539,7 +573,13 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         <div class="cw-dr-title-wrap">
             <span class="cw-dr-icon"><i class="bi {{ $disbReported ? 'bi-clipboard-check' : 'bi-send-check' }}"></i></span>
             <div>
-                <h5 class="cw-dr-title" id="cwDisbursementReportTitle">{{ $disbReported ? 'Reported Disbursement' : 'Review & Report' }}</h5>
+                <h5 class="cw-dr-title" id="cwDisbursementReportTitle">
+                    @if($disbReported)
+                        Reported Disbursement
+                    @else
+                        Review &amp; Report
+                    @endif
+                </h5>
                 <div class="cw-dr-sub">{{ $disbApp->lender_name ?: 'Lender' }} · {{ $custName }}</div>
             </div>
         </div>
@@ -665,36 +705,27 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                     <span class="cw-report-sec-ico is-mail"><i class="bi bi-envelope-paper"></i></span>
                     <span class="cw-report-sec-title">Mail to Bank (goes to PMS)</span>
                 </div>
-                @if($disbReported)
-                    <div class="cw-report-rows">
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><span class="meta"><span class="k">Application Number</span><span class="v">{{ $mailAppNo !== '' ? $mailAppNo : '—' }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-hash"></i></span><span class="meta"><span class="k">LAN / LOS / CBS</span><span class="v">{{ $mailLan !== '' ? $mailLan : '—' }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-clipboard-check"></i></span><span class="meta"><span class="k">OTC / PDD</span><span class="v">{{ $mailOtc !== '' ? $mailOtc : '—' }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-building"></i></span><span class="meta"><span class="k">Bank Branch</span><span class="v">{{ $mailBankBranch !== '' ? $mailBankBranch : '—' }}</span></span></div>
-                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-shield"></i></span><span class="meta"><span class="k">Insurance</span><span class="v">{{ $money($mailInsurance) }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">PF Collected %</span><span class="v">{{ $pct($mailPf) }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">DSA Payout %</span><span class="v">{{ $pct($mailDsaPct) }}</span></span></div>
-                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-cash"></i></span><span class="meta"><span class="k">DSA Payout Amt</span><span class="v">{{ $money($mailDsaAmt) }}</span></span></div>
-                        <div class="cw-report-row is-wide"><span class="ico"><i class="bi bi-chat-left-text"></i></span><span class="meta"><span class="k">Subvention</span><span class="v">{{ $mailSubvention !== '' ? $mailSubvention : '—' }}</span></span></div>
-                    </div>
-                @else
+                @if($showMailEditForm)
+                    @php
+                        $mailFormId = $canCorrectPmsMail && $disbReported
+                            ? 'cwMailToBankCorrectForm'
+                            : 'cwDisbursementReportForm';
+                        $otcChoices = ['Pending PDD', 'PDD Cleared', 'OTC Cleared'];
+                    @endphp
                     <div class="cw-report-mail-form" id="cwDisbursementReportMailFields">
                         <div class="row g-2">
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportAppNo">Application Number</label>
-                                <input form="cwDisbursementReportForm" type="text" name="application_number" id="cwReportAppNo" class="form-control form-control-sm" maxlength="100" value="{{ $mailAppNo }}" placeholder="Enter application number">
+                                <input form="{{ $mailFormId }}" type="text" name="application_number" id="cwReportAppNo" class="form-control form-control-sm" maxlength="100" value="{{ $mailAppNo }}" placeholder="Enter application number">
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportLan">LAN / LOS / CBS</label>
-                                <input form="cwDisbursementReportForm" type="text" name="lan_number" id="cwReportLan" class="form-control form-control-sm" maxlength="100" value="{{ $mailLan }}" placeholder="Loan A/c / LOS / CBS">
+                                <input form="{{ $mailFormId }}" type="text" name="lan_number" id="cwReportLan" class="form-control form-control-sm" maxlength="100" value="{{ $mailLan }}" placeholder="Loan A/c / LOS / CBS">
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportOtc">OTC / PDD</label>
-                                @php
-                                    $otcChoices = ['Pending PDD', 'PDD Cleared', 'OTC Cleared'];
-                                @endphp
                                 <div class="cw-otc-dd" id="cwReportOtcDd" data-otc-dd>
-                                    <input form="cwDisbursementReportForm" type="hidden" name="otc_pdd" id="cwReportOtc" value="{{ $mailOtc }}">
+                                    <input form="{{ $mailFormId }}" type="hidden" name="otc_pdd" id="cwReportOtc" value="{{ $mailOtc }}">
                                     <button type="button" class="cw-otc-trigger" id="cwReportOtcTrigger" aria-haspopup="listbox" aria-expanded="false">
                                         <span class="lbl {{ $mailOtc === '' ? 'is-ph' : '' }}">{{ $mailOtc !== '' ? $mailOtc : 'Select status' }}</span>
                                         <i class="bi bi-chevron-down chev" aria-hidden="true"></i>
@@ -716,22 +747,31 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportBankBranch">Bank Branch (lender)</label>
-                                <input form="cwDisbursementReportForm" type="text" name="bank_branch" id="cwReportBankBranch" class="form-control form-control-sm" maxlength="150" value="{{ $mailBankBranch }}" placeholder="{{ $masterBranch !== '' ? $masterBranch : 'From Bank Master' }}" @if($masterBranch !== '' && $mailBankBranch === $masterBranch) title="Auto from Bank Master ({{ $masterBank?->code }})" @endif>
-                                @if($masterBranch !== '')
-                                    <div class="form-text" style="font-size:.65rem">Auto from master · {{ $masterBank?->code }} · editable</div>
-                                @endif
+                                <input form="{{ $mailFormId }}" type="text" name="bank_branch" id="cwReportBankBranch" class="form-control form-control-sm" maxlength="150" value="{{ $mailBankBranch }}" placeholder="{{ $masterBranch !== '' ? $masterBranch : 'From Bank Master' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportBankerName">Banker Name</label>
+                                <input form="{{ $mailFormId }}" type="text" name="banker_name" id="cwReportBankerName" class="form-control form-control-sm" maxlength="120" value="{{ $mailBankerName }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label mb-1" for="cwReportBankerContact">Banker Contact</label>
+                                <input form="{{ $mailFormId }}" type="text" name="banker_contact" id="cwReportBankerContact" class="form-control form-control-sm" maxlength="40" value="{{ $mailBankerContact }}">
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label mb-1" for="cwReportBankerMail">Banker Mail ID</label>
+                                <input form="{{ $mailFormId }}" type="email" name="banker_mail" id="cwReportBankerMail" class="form-control form-control-sm" maxlength="255" value="{{ $mailBankerMail }}" placeholder="banker@bank.com">
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportInsurance">Insurance Amt</label>
-                                <input form="cwDisbursementReportForm" type="text" name="insurance_amt" id="cwReportInsurance" class="form-control form-control-sm js-cw-report-inr" inputmode="decimal" value="{{ $mailInsurance !== null && $mailInsurance !== '' ? $indianAmt($mailInsurance, 2) : '' }}" placeholder="0.00" autocomplete="off">
+                                <input form="{{ $mailFormId }}" type="text" name="insurance_amt" id="cwReportInsurance" class="form-control form-control-sm js-cw-report-inr" inputmode="decimal" value="{{ $mailInsurance !== null && $mailInsurance !== '' ? $indianAmt($mailInsurance, 2) : '' }}" placeholder="0.00" autocomplete="off">
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportPf">PF Collected %</label>
-                                <input form="cwDisbursementReportForm" type="text" name="pf_collected_pct" id="cwReportPf" class="form-control form-control-sm js-cw-report-pct" inputmode="decimal" value="{{ $mailPf !== null && $mailPf !== '' ? $mailPf : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
+                                <input form="{{ $mailFormId }}" type="text" name="pf_collected_pct" id="cwReportPf" class="form-control form-control-sm js-cw-report-pct" inputmode="decimal" value="{{ $mailPf !== null && $mailPf !== '' ? $mailPf : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportDsaPct">DSA Payout %</label>
-                                <input form="cwDisbursementReportForm" type="text" name="dsa_payout_pct" id="cwReportDsaPct" class="form-control form-control-sm js-cw-report-dsa js-cw-report-pct" inputmode="decimal" value="{{ $mailDsaPct !== null && $mailDsaPct !== '' ? $mailDsaPct : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
+                                <input form="{{ $mailFormId }}" type="text" name="dsa_payout_pct" id="cwReportDsaPct" class="form-control form-control-sm js-cw-report-dsa js-cw-report-pct" inputmode="decimal" value="{{ $mailDsaPct !== null && $mailDsaPct !== '' ? $mailDsaPct : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
                             </div>
                             <div class="col-6">
                                 <label class="form-label mb-1" for="cwReportDsaAmt">DSA Payout Amount</label>
@@ -740,9 +780,22 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                             </div>
                             <div class="col-12">
                                 <label class="form-label mb-1" for="cwReportSubvention">Any Subvention</label>
-                                <input form="cwDisbursementReportForm" type="text" name="subvention" id="cwReportSubvention" class="form-control form-control-sm" maxlength="500" value="{{ $mailSubvention }}" placeholder="Subvention note or amount">
+                                <input form="{{ $mailFormId }}" type="text" name="subvention" id="cwReportSubvention" class="form-control form-control-sm" maxlength="500" value="{{ $mailSubvention }}" placeholder="Subvention note or amount">
                             </div>
                         </div>
+                    </div>
+                @else
+                    <div class="cw-report-rows">
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><span class="meta"><span class="k">Application Number</span><span class="v">{{ $mailAppNo !== '' ? $mailAppNo : '—' }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-hash"></i></span><span class="meta"><span class="k">LAN / LOS / CBS</span><span class="v">{{ $mailLan !== '' ? $mailLan : '—' }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-clipboard-check"></i></span><span class="meta"><span class="k">OTC / PDD</span><span class="v">{{ $mailOtc !== '' ? $mailOtc : '—' }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-building"></i></span><span class="meta"><span class="k">Bank Branch</span><span class="v">{{ $mailBankBranch !== '' ? $mailBankBranch : '—' }}</span></span></div>
+                        <div class="cw-report-row is-wide"><span class="ico"><i class="bi bi-envelope"></i></span><span class="meta"><span class="k">Banker Mail</span><span class="v">{{ $mailBankerMail !== '' ? $mailBankerMail : '—' }}</span></span></div>
+                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-shield"></i></span><span class="meta"><span class="k">Insurance</span><span class="v">{{ $money($mailInsurance) }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">PF Collected %</span><span class="v">{{ $pct($mailPf) }}</span></span></div>
+                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">DSA Payout %</span><span class="v">{{ $pct($mailDsaPct) }}</span></span></div>
+                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-cash"></i></span><span class="meta"><span class="k">DSA Payout Amt</span><span class="v">{{ $money($mailDsaAmt) }}</span></span></div>
+                        <div class="cw-report-row is-wide"><span class="ico"><i class="bi bi-chat-left-text"></i></span><span class="meta"><span class="k">Subvention</span><span class="v">{{ $mailSubvention !== '' ? $mailSubvention : '—' }}</span></span></div>
                     </div>
                 @endif
             </div>
@@ -756,8 +809,23 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         @endunless
     </div>
     <div class="cw-dr-foot">
-        <button type="button" class="btn-login-cancel js-cw-disb-report-close">{{ $disbReported ? 'Close' : 'Cancel' }}</button>
-        @if(! $disbReported && $canEdit)
+        <button type="button" class="btn-login-cancel js-cw-disb-report-close">{{ $disbReported && ! $canCorrectPmsMail ? 'Close' : 'Cancel' }}</button>
+        @if($canCorrectPmsMail && $disbReported && $pmsRejectedItem)
+            <form method="POST"
+                  action="{{ route('goal.bank-applications.mail-to-bank', $disbApp) }}"
+                  id="cwMailToBankCorrectForm"
+                  class="js-cw-ajax-save m-0"
+                  data-no-loader
+                  data-ajax-reload="1">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="resubmit" value="1">
+                <input type="hidden" name="pms_item_id" value="{{ $pmsRejectedItem->id }}">
+                <button type="submit" class="btn-login-save" id="cwMailToBankCorrectSubmit">
+                    <i class="bi bi-arrow-repeat"></i> Resubmit to PMS
+                </button>
+            </form>
+        @elseif(! $disbReported && $canEdit)
             <form method="POST"
                   action="{{ route('goal.bank-applications.disbursement-report', $disbApp) }}"
                   id="cwDisbursementReportForm"

@@ -518,7 +518,7 @@ class GoalPmsQueueService
             GoalNotify::send(
                 User::find($item->assigned_to),
                 'PMS case resubmitted',
-                ($case?->case_no ?: 'Case').' corrected and resubmitted — review and mail banker again',
+                ($case?->case_no ?: 'Case').' resubmitted — review and mail banker again',
                 route('goal.pms.show', $item),
                 'pms-resubmit-'.$item->id.'-'.now()->timestamp,
                 'pd01',
@@ -540,10 +540,10 @@ class GoalPmsQueueService
         }
 
         $url = route('goal.cases.show', ['case' => $case, 'tab' => 'banking']);
-        $title = 'PMS bank reject — action needed';
-        $message = ($case->case_no ?: 'Case').' rejected'
+        $title = 'PMS: bank did not proceed';
+        $message = ($case->case_no ?: 'Case').' — bank reply Rejected'
             .($reason !== '' ? ': '.mb_substr($reason, 0, 180) : '')
-            .' — correct Banking fields and resubmit to PMS.';
+            .' — review the note and resubmit to PMS when ready.';
 
         foreach ($this->handlerRecipients($case) as $user) {
             if ((int) $user->id === (int) $actor->id) {

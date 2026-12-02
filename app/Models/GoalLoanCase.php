@@ -68,6 +68,41 @@ class GoalLoanCase extends Model
         return $this->hasMany(GoalPmsItem::class, 'goal_loan_case_id');
     }
 
+    public function hasPmsRejected(): bool
+    {
+        if ($this->relationLoaded('pmsItems')) {
+            return $this->pmsItems->contains(fn ($item) => $item->status === 'Rejected');
+        }
+
+        return $this->pmsItems()->where('status', 'Rejected')->exists();
+    }
+
+    public function hasPmsInReview(): bool
+    {
+        if ($this->relationLoaded('pmsItems')) {
+            return $this->pmsItems->contains(
+                fn ($item) => in_array($item->status, GoalPmsItem::REVIEW_STATUSES, true)
+            );
+        }
+
+        return $this->pmsItems()->whereIn('status', GoalPmsItem::REVIEW_STATUSES)->exists();
+    }
+
+    /**
+     * Loan-list / hero label when PMS queue drives the visible stage.
+     */
+    public function pmsProgressLabel(): ?string
+    {
+        if ($this->hasPmsRejected()) {
+            return 'PMS Rejected';
+        }
+        if ($this->hasPmsInReview() || $this->status === 'PMS') {
+            return 'PMS Review Progress';
+        }
+
+        return null;
+    }
+
     public function accountsItems()
     {
         return $this->hasMany(GoalAccountsItem::class, 'goal_loan_case_id');

@@ -44,6 +44,7 @@
     $consent = $cd['consent'] ?? null;
     $canEdit = $canEdit ?? false;
     $canEditBanking = $canEditBanking ?? false;
+    $canCorrectPmsMail = $canCorrectPmsMail ?? false;
     $canManageBankingAccess = $canManageBankingAccess ?? false;
     $bankingEditors = $bankingEditors ?? collect();
     $bankingShareCandidates = $bankingShareCandidates ?? collect();
@@ -62,7 +63,7 @@
             default => strtoupper((string) ($user->job_role ?: 'User')),
         };
     };
-    $displayCaseStatus = (string) ($case->status ?? 'Draft');
+    $displayCaseStatus = $case->pmsProgressLabel() ?: (string) ($case->status ?? 'Draft');
     if ($displayCaseStatus === 'Draft') {
         $recoHdr = (string) (data_get($case->bm_reco, 'approval_status')
             ?: data_get($case->bm_reco, 'status')
@@ -76,12 +77,12 @@
     }
     $statusClass = match ($displayCaseStatus) {
         'Draft' => 'draft',
-        'Pending Approval' => 'query',
+        'Pending Approval', 'PMS Review Progress' => 'query',
         'Ready for Login', 'Bank Login' => 'login',
         'Bank Query', 'Processing' => 'process',
         'Sanctioned' => 'ok',
         'Disbursed', 'PMS' => 'done',
-        'Rejected', 'Closed', 'Reco Rejected' => 'bad',
+        'Rejected', 'Closed', 'Reco Rejected', 'PMS Rejected' => 'bad',
         default => 'draft',
     };
     $fmtInr = function ($n) {
@@ -341,7 +342,15 @@
 .cw-page .cw-stage-status.is-completed{background:#dcfce7;color:#15803d}
 .cw-page .cw-stage-status.is-progress{background:#ffedd5;color:#c2410c}
 .cw-page .cw-stage-status.is-locked{background:#f1f5f9;color:#64748b}
+.cw-page .cw-stage-status.is-rejected{background:#fee2e2;color:#b91c1c}
 .cw-page .cw-stage-status i{font-size:.72rem}
+.cw-page .cw-stage-row.is-pms-rejected{background:#fff7f7}
+.cw-page .cw-stage-dot.is-rejected{background:#fecaca;color:#b91c1c;border-color:#f87171}
+.cw-page .cw-stage-reason{
+    display:block;margin-top:4px;max-width:420px;
+    font-size:.78rem;font-weight:600;color:#9f1239;line-height:1.35;
+    word-break:break-word;
+}
 .cw-page .cw-stage-actions{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 .cw-page .cw-stage-btn{
     height:34px;padding:0 12px;border-radius:9px;border:1px solid #e2e8f0;background:#fff;color:#0f172a;
@@ -1554,13 +1563,24 @@
         <div class="alert alert-danger py-2 small">{{ $errors->first('workspace') }}</div>
     @endif
     @if(!empty($workspaceLocked))
+        @php
+            $pmsLockedLabel = $case->pmsProgressLabel();
+            $showPmsTransferHint = $case->status === 'Disbursed'
+                && ! $case->hasPmsInReview()
+                && ! $case->hasPmsRejected()
+                && $case->pmsItems->isEmpty();
+        @endphp
         <div class="alert alert-warning border-0 py-2 px-3 small d-flex align-items-start gap-2 mb-3" style="border-radius:12px;background:#fff7ed;color:#9a3412">
             <i class="bi bi-lock-fill mt-1"></i>
             <div>
-                <strong>Case locked ({{ $case->status }}).</strong>
+                <strong>Case locked ({{ $pmsLockedLabel ?: $case->status }}).</strong>
                 Sales workspace edits are disabled. Post-disbursement work continues in Accounts / PMS
-                @if($case->status === 'Disbursed')
+                @if($showPmsTransferHint)
                     · transfer to PMS remains available
+                @elseif($case->hasPmsRejected())
+                    · review bank note and resubmit to PMS when ready
+                @elseif($case->hasPmsInReview())
+                    · PMS review is in progress
                 @endif
                 .
             </div>
@@ -1577,7 +1597,7 @@
             @php
                 $tabIsLocked = in_array($key, $lockedTabKeys, true) && (
                     $key === 'banking'
-                        ? (! empty($workspaceLocked) && empty($canEditBanking))
+                        ? (! empty($workspaceLocked) && empty($canEditBanking) && empty($canCorrectPmsMail))
                         : (! empty($workspaceLocked) && empty($canEdit))
                 );
             @endphp
@@ -2246,43 +2266,12 @@
 
     {{-- ===================== BANKING (Lender Applications) ===================== --}}
     <div class="cw-pane {{ $activeTab === 'banking' ? 'active' : '' }}" data-pane="banking">
-        @php
-            $rejectedPmsItems = $case->pmsItems
-                ->filter(fn ($p) => $p->status === 'Rejected')
-                ->values();
-            $canResubmitPms = $canEditBanking
-                || ((int) ($case->owner_id ?? 0) === (int) auth()->id());
-        @endphp
-        @foreach($rejectedPmsItems as $rejPms)
-            <div class="alert alert-warning border-0 shadow-sm d-flex flex-wrap align-items-start gap-3 mb-3" style="background:#fff7ed;border:1px solid #fdba74 !important;">
-                <i class="bi bi-exclamation-triangle-fill text-warning mt-1" style="font-size:1.1rem"></i>
-                <div class="flex-grow-1" style="min-width:220px">
-                    <div class="fw-bold" style="color:#9a3412">PMS bank reject</div>
-                    <div class="small text-muted mb-1">
-                        Correct Banking / Mail-to-Bank fields, then resubmit so PMS can mail the banker again.
-                        @if(auth()->user()?->hasCrmPermission('pms_verification_guard'))
-                            <a href="{{ route('goal.pms.show', $rejPms) }}">Open PMS item</a>
-                        @endif
-                    </div>
-                    @if($rejPms->bank_reject_reason ?: $rejPms->verification_remarks)
-                        <div style="font-size:.9rem;color:#7c2d12">
-                            <strong>Reason:</strong> {{ $rejPms->bank_reject_reason ?: $rejPms->verification_remarks }}
-                        </div>
-                    @endif
-                </div>
-                @if($canResubmitPms)
-                    <form method="POST" action="{{ route('goal.pms.resubmit', $rejPms) }}" class="ms-auto">
-                        @csrf
-                        <button type="submit" class="btn btn-sm btn-warning text-dark fw-semibold">
-                            <i class="bi bi-arrow-repeat me-1"></i> Resubmit to PMS
-                        </button>
-                    </form>
-                @endif
-            </div>
-        @endforeach
         <div class="cw-section is-active" data-section="lenders">
             @include('goal.cases.partials.tab_lenders', ['canEdit' => $canEditBanking])
-            @include('goal.cases.partials.tab_disbursement_details', ['canEdit' => $canEditBanking])
+            @include('goal.cases.partials.tab_disbursement_details', [
+                'canEdit' => $canEditBanking,
+                'canCorrectPmsMail' => $canCorrectPmsMail,
+            ])
         </div>
     </div>
 

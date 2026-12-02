@@ -165,6 +165,7 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::post('bank-applications/{application}/process-stage-complete', [GoalCaseWorkspaceController::class, 'completeProcessStage'])->name('bank-applications.process-stage-complete');
     Route::patch('bank-applications/{application}/disbursement-details', [GoalCaseWorkspaceController::class, 'saveDisbursementDetails'])->name('bank-applications.disbursement-details');
     Route::post('bank-applications/{application}/disbursement-report', [GoalCaseWorkspaceController::class, 'reportDisbursementDetails'])->name('bank-applications.disbursement-report');
+    Route::patch('bank-applications/{application}/mail-to-bank', [GoalCaseWorkspaceController::class, 'updateMailToBankPack'])->name('bank-applications.mail-to-bank');
     Route::patch('bank-applications/{application}/status', [GoalCaseWorkspaceController::class, 'updateApplicationStatus'])->name('bank-applications.status');
     Route::post('bank-applications/{application}/queries', [GoalCaseWorkspaceController::class, 'storeQuery'])->name('bank-applications.queries.store');
     Route::post('bank-queries/{query}/resolve', [GoalCaseWorkspaceController::class, 'resolveQuery'])->name('bank-queries.resolve');
