@@ -2986,8 +2986,27 @@
 
                 if (result.status === 422 || result.status === 423) {
                     applyErrors(form, result.payload.errors || {});
-                    if (typeof showFlashSwal === 'function' && result.payload.message) {
-                        showFlashSwal('error', result.payload.message);
+                    var errMsg = result.payload.message || 'Please fix the highlighted fields.';
+                    var goCustomer = result.payload.cw_tab === 'customer'
+                        && (form.id === 'cwBmRecoSubmitForm' || form.id === 'cwBmRecoApproveForm' || form.id === 'cwRecommendationForm');
+                    if (typeof showFlashSwal === 'function') {
+                        var theme = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#009B80';
+                        if (goCustomer && window.Swal && typeof Swal.fire === 'function') {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Customer details incomplete',
+                                text: errMsg,
+                                confirmButtonColor: theme,
+                                confirmButtonText: 'Go to Customer tab'
+                            }).then(function () {
+                                window.location.href = window.location.pathname + tabQuery('customer');
+                            });
+                        } else {
+                            showFlashSwal('error', errMsg);
+                        }
+                    } else if (goCustomer) {
+                        window.alert(errMsg);
+                        window.location.href = window.location.pathname + tabQuery('customer');
                     }
                     return;
                 }

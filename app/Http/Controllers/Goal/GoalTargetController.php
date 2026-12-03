@@ -871,6 +871,11 @@ class GoalTargetController extends Controller
         return $user->isSuperAdmin() || in_array((int) ($user->crm_role_type ?? -1), [1, 4, 5, 6, 7], true);
     }
 
+    /**
+     * Users in the actor's target team (downline), excluding self.
+     * SSM/SM/JSM: empty unless they have direct reports (peers are hidden).
+     * BM/Cluster/RD: reporting tree + lower-rank staff in org scope.
+     */
     protected function manageableTeamUsers(User $actor)
     {
         if ($this->isGlobalTargetViewer($actor)) {
@@ -881,20 +886,33 @@ class GoalTargetController extends Controller
                 ->get(['id', 'name', 'job_role', 'crm_role_type', 'goal_org_unit_id']);
         }
 
-        $orgIds = $actor->goalScopedOrgUnitIds();
+        $ids = array_values(array_filter(
+            $actor->goalTeamUserIds(),
+            static fn (int $id) => $id !== (int) $actor->id
+        ));
+
+        if ($ids === []) {
+            return collect();
+        }
 
         return User::query()
             ->where('status', 1)
-            ->where('id', '!=', $actor->id)
-            ->where(function ($q) use ($actor, $orgIds) {
-                $q->where('reports_to_user_id', $actor->id)
-                    ->orWhere('assign_manager', $actor->id);
-                if (!empty($orgIds)) {
-                    $q->orWhereIn('goal_org_unit_id', $orgIds);
-                }
-            })
+            ->whereIn('id', $ids)
             ->orderBy('name')
             ->get(['id', 'name', 'job_role', 'crm_role_type', 'goal_org_unit_id']);
+    }
+
+    /** RD / Cluster / BM may see org-unit (non-employee) targets in their scope. */
+    protected function isOrgTargetManager(User $actor): bool
+    {
+        $role = (int) ($actor->crm_role_type ?? -1);
+        if (in_array($role, [6, 7, 8], true)) {
+            return true;
+        }
+
+        $job = strtolower(preg_replace('/[\s_-]+/', '', (string) ($actor->job_role ?? '')) ?: '');
+
+        return in_array($job, ['rd', 'regionaldirector', 'cluster', 'clusterhead', 'bm', 'branchmanager'], true);
     }
 
     protected function applyScope($query, User $actor): void
@@ -903,20 +921,26 @@ class GoalTargetController extends Controller
             return;
         }
 
-        $orgIds = $actor->goalScopedOrgUnitIds();
-        $teamIds = $this->manageableTeamUsers($actor)->pluck('id')->all();
+        // Reporting team (includes self). Field staff such as SSM see only their own rows —
+        // not every colleague on the same branch.
+        $visibleUserIds = $actor->goalTeamUserIds();
+        if ($visibleUserIds === []) {
+            $visibleUserIds = [(int) $actor->id];
+        }
 
-        $query->where(function ($q) use ($orgIds, $teamIds, $actor) {
-            if (!empty($orgIds)) {
-                $q->whereIn('goal_org_unit_id', $orgIds);
-            } else {
-                $q->whereRaw('1 = 0');
+        $query->where(function ($q) use ($visibleUserIds, $actor) {
+            $q->whereIn('user_id', $visibleUserIds);
+
+            // Branch/cluster/region-level targets (no employee): managers only.
+            if ($this->isOrgTargetManager($actor)) {
+                $orgIds = $actor->goalScopedOrgUnitIds();
+                if ($orgIds !== []) {
+                    $q->orWhere(function ($oq) use ($orgIds) {
+                        $oq->whereNull('user_id')
+                            ->whereIn('goal_org_unit_id', $orgIds);
+                    });
+                }
             }
-            if (!empty($teamIds)) {
-                $q->orWhereIn('user_id', $teamIds);
-            }
-            // Allow viewing own employee targets if any.
-            $q->orWhere('user_id', $actor->id);
         });
     }
 
@@ -1297,18 +1321,17 @@ class GoalTargetController extends Controller
             return;
         }
 
-        $orgIds = array_map('intval', $actor->goalScopedOrgUnitIds());
-        $teamIds = $this->manageableTeamUsers($actor)->pluck('id')->map(fn ($id) => (int) $id)->all();
-
+        $visibleUserIds = array_map('intval', $actor->goalTeamUserIds());
         $ok = false;
-        if ($target->goal_org_unit_id && in_array((int) $target->goal_org_unit_id, $orgIds, true)) {
-            $ok = true;
-        }
-        if ($target->user_id && (in_array((int) $target->user_id, $teamIds, true) || (int) $target->user_id === (int) $actor->id)) {
-            $ok = true;
+
+        if ($target->user_id) {
+            $ok = in_array((int) $target->user_id, $visibleUserIds, true);
+        } elseif ($target->goal_org_unit_id && $this->isOrgTargetManager($actor)) {
+            $orgIds = array_map('intval', $actor->goalScopedOrgUnitIds());
+            $ok = in_array((int) $target->goal_org_unit_id, $orgIds, true);
         }
 
-        if (!$ok) {
+        if (! $ok) {
             abort(403, 'You cannot manage this target.');
         }
     }

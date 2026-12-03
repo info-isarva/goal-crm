@@ -102,8 +102,9 @@ class GoalCaseRequiredFields
     /**
      * Validate customer_details payload against required flags.
      *
-     * Co-applicant / *_co fields are only enforced when that party section
-     * has any entered value — otherwise applicant-only cases can still save.
+     * Fields marked required in settings (shown with *) are always enforced.
+     * Co-applicant fields that are NOT marked required stay optional for
+     * applicant-only cases.
      *
      * @param  array<string, mixed>  $customerDetails
      * @return array<string, string>  field => message
@@ -113,13 +114,9 @@ class GoalCaseRequiredFields
         $errors = [];
         $map = static::map($company);
         $catalog = static::catalog();
-        $coInUse = static::coApplicantSectionInUse($customerDetails);
 
         foreach ($map as $key => $required) {
             if (! $required) {
-                continue;
-            }
-            if (! $coInUse && static::isCoApplicantField($key)) {
                 continue;
             }
             $value = data_get($customerDetails, $key);
@@ -131,6 +128,24 @@ class GoalCaseRequiredFields
         }
 
         return $errors;
+    }
+
+    /**
+     * Build customer_details for validation, filling applicant name/mobile from case columns when missing.
+     *
+     * @return array<string, mixed>
+     */
+    public static function detailsForValidation(\App\Models\GoalLoanCase $case): array
+    {
+        $cd = is_array($case->customer_details) ? $case->customer_details : [];
+        if (! filled(data_get($cd, 'applicant.name')) && filled($case->customer_name)) {
+            data_set($cd, 'applicant.name', (string) $case->customer_name);
+        }
+        if (! filled(data_get($cd, 'applicant.mobile')) && filled($case->mobile)) {
+            data_set($cd, 'applicant.mobile', (string) $case->mobile);
+        }
+
+        return $cd;
     }
 
     /**

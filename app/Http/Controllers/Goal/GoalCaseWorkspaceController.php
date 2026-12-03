@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Goal\GoalNotify;
 use App\Library\MpdfDocument;
 use App\Services\Goal\GoalCaseAudit;
+use App\Services\Goal\GoalCaseRequiredFields;
 use App\Services\Goal\GoalPmsQueueService;
 use App\Services\Goal\GoalWorkflow;
 use App\Services\Goal\Pd01Service;
@@ -1480,6 +1481,10 @@ class GoalCaseWorkspaceController extends Controller
             return $redirect;
         }
 
+        if ($customerErrors = $this->recommendationBlockedByCustomer($case)) {
+            return $customerErrors;
+        }
+
         $prevBr = is_array($case->bm_reco) ? $case->bm_reco : [];
         $br = $prevBr;
         $status = $this->normalizeRecoStatus((string) ($br['approval_status'] ?? $br['status'] ?? 'Draft'));
@@ -1706,6 +1711,9 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         if ($reviewAction === 'Approved') {
+            if ($customerErrors = $this->recommendationBlockedByCustomer($case)) {
+                return $customerErrors;
+            }
             $missing = $this->missingBmRecoApprovalFields($br);
             if ($missing !== []) {
                 return $this->ajaxFail([
@@ -1840,6 +1848,32 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         return $this->ajaxOk($msg, $tab);
+    }
+
+    /**
+     * Block recommendation submit / approve when Customer tab required fields are incomplete.
+     *
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse|null
+     */
+    protected function recommendationBlockedByCustomer(GoalLoanCase $case)
+    {
+        $errors = GoalCaseRequiredFields::validateCustomerDetails(
+            GoalCaseRequiredFields::detailsForValidation($case)
+        );
+        if ($errors === []) {
+            return null;
+        }
+
+        $labels = array_values($errors);
+        $summary = count($labels) === 1
+            ? $labels[0]
+            : ('Complete required Customer fields first: '.implode(' ', array_slice($labels, 0, 5))
+                .(count($labels) > 5 ? ' …' : ''));
+
+        $payload = $errors;
+        $payload['bm_reco'] = $summary;
+
+        return $this->ajaxFail($payload, 'customer');
     }
 
     /**
