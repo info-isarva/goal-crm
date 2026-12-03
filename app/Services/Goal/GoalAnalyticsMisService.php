@@ -92,7 +92,7 @@ class GoalAnalyticsMisService
             $allowedSections = ['overview', 'leads', 'processing', 'disbursement', 'revenue', 'performance'];
             $viewMode = 'default';
         }
-        $misRegister = $this->misRegister($range, $filters);
+        $misRegister = $this->misRegister($range, $filters, $roleKey, $user);
         $filterOptions = $this->filterOptions($user, $scopeIds);
 
         $section = $filters['section'] ?? 'overview';
@@ -141,7 +141,13 @@ class GoalAnalyticsMisService
             || in_array($this->resolveRoleKey($user), ['md', 'ceo'], true);
 
         if (! empty($filters['branch'])) {
-            return [(int) $filters['branch']];
+            $branchId = (int) $filters['branch'];
+            // Non-wide users cannot escape their org scope via branch filter.
+            if (! $isWide && $base !== [] && ! in_array($branchId, $base, true)) {
+                return $base === [] ? [-1] : $base;
+            }
+
+            return [$branchId];
         }
         if (! empty($filters['cluster'])) {
             $clusterId = (int) $filters['cluster'];
@@ -153,7 +159,7 @@ class GoalAnalyticsMisService
             }
             $intersect = array_values(array_intersect($base !== [] ? $base : $ids, $ids));
 
-            return $intersect !== [] ? $intersect : $ids;
+            return $intersect !== [] ? $intersect : ($isWide ? $ids : [-1]);
         }
         if (! empty($filters['region'])) {
             $regionId = (int) $filters['region'];
@@ -166,7 +172,7 @@ class GoalAnalyticsMisService
             }
             $intersect = array_values(array_intersect($base !== [] ? $base : $ids, $ids));
 
-            return $intersect !== [] ? $intersect : $ids;
+            return $intersect !== [] ? $intersect : ($isWide ? $ids : [-1]);
         }
 
         if ($base !== []) {
@@ -233,6 +239,10 @@ class GoalAnalyticsMisService
         }
         if ($roleKey === 'vrm') {
             $q->where('created_by', $user->id);
+        }
+        // Field sales: only leads assigned to them.
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin()) {
+            $q->where('assigned_to', (int) $user->id);
         }
         if (! empty($filters['product'])) {
             $q->where('product', $filters['product']);
@@ -1332,7 +1342,7 @@ class GoalAnalyticsMisService
         ];
     }
 
-    protected function misRegister(array $range, array $filters): array
+    protected function misRegister(array $range, array $filters, string $roleKey = '', ?User $user = null): array
     {
         $period = $range['start']->format('M Y');
         $qs = array_filter([
@@ -1345,7 +1355,7 @@ class GoalAnalyticsMisService
             'fy' => $filters['fy'] ?? null,
         ], fn ($v) => $v !== null && $v !== '');
 
-        return [
+        $all = [
             // Operational (5)
             [
                 'key' => 'lead_performance',
@@ -1506,6 +1516,15 @@ class GoalAnalyticsMisService
                 'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'lender_performance', 'format' => 'xlsx'])),
             ],
         ];
+
+        // Sales (SSM/SM/JSM): own pipeline + target only — hide finance/mgmt roll-ups.
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && (! $user || ! $user->isSuperAdmin())) {
+            $allowed = GoalMisReportService::SALES_REPORT_KEYS;
+
+            return array_values(array_filter($all, fn ($r) => in_array($r['key'], $allowed, true)));
+        }
+
+        return $all;
     }
 
     public function filterOptions(User $user, array $scopeIds): array
@@ -1514,31 +1533,70 @@ class GoalAnalyticsMisService
             ->orderBy('name')
             ->get(['id', 'name', 'type', 'parent_id']);
 
-        $regions = $units->where('type', GoalOrgUnit::TYPE_REGION)->values();
-        $clusters = $units->where('type', GoalOrgUnit::TYPE_CLUSTER)->values();
+        $isWide = $user->isSuperAdmin()
+            || in_array($this->resolveRoleKey($user), ['md', 'ceo'], true);
+
         $branches = $units->where('type', GoalOrgUnit::TYPE_BRANCH)
             ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($c) => $c->whereIn('id', $scopeIds))
             ->values();
 
-        $products = GoalLoanCase::query()
+        // Restrict region/cluster dropdowns to ancestors of scoped branches (not company-wide).
+        if ($isWide && ($scopeIds === [] || $scopeIds === [-1])) {
+            $regions = $units->where('type', GoalOrgUnit::TYPE_REGION)->values();
+            $clusters = $units->where('type', GoalOrgUnit::TYPE_CLUSTER)->values();
+        } else {
+            $branchIds = $branches->pluck('id')->map(fn ($id) => (int) $id)->all();
+            if ($branchIds === [] && $scopeIds !== [] && $scopeIds !== [-1]) {
+                $branchIds = array_map('intval', $scopeIds);
+            }
+            $clusterIds = $units->whereIn('id', $branchIds)
+                ->pluck('parent_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+            $regionIds = $units->whereIn('id', $clusterIds)
+                ->pluck('parent_id')
+                ->filter()
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $clusters = $units->where('type', GoalOrgUnit::TYPE_CLUSTER)
+                ->whereIn('id', $clusterIds)
+                ->values();
+            $regions = $units->where('type', GoalOrgUnit::TYPE_REGION)
+                ->whereIn('id', $regionIds)
+                ->values();
+        }
+
+        $roleKey = $this->resolveRoleKey($user);
+        $isSales = in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin();
+
+        $productsQ = GoalLoanCase::query()
             ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_org_unit_id', $scopeIds))
+            ->when($isSales, fn ($q) => $q->where('owner_id', (int) $user->id))
             ->whereNotNull('product')
             ->where('product', '!=', '')
             ->distinct()
             ->orderBy('product')
-            ->limit(80)
-            ->pluck('product');
+            ->limit(80);
+        $products = $productsQ->pluck('product');
 
-        $owners = User::query()
-            ->where('status', 1)
-            ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_org_unit_id', $scopeIds))
-            ->where(function ($q) {
-                $q->whereIn('crm_role_type', [8, 10, 11, 12])
-                    ->orWhereIn('job_role', ['bm', 'jsm', 'sm', 'ssm', 'branch_manager']);
-            })
-            ->orderBy('name')
-            ->limit(200)
-            ->get(['id', 'name']);
+        $owners = $isSales
+            ? collect([(object) ['id' => $user->id, 'name' => $user->name]])
+            : User::query()
+                ->where('status', 1)
+                ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_org_unit_id', $scopeIds))
+                ->where(function ($q) {
+                    $q->whereIn('crm_role_type', [8, 10, 11, 12])
+                        ->orWhereIn('job_role', ['bm', 'jsm', 'sm', 'ssm', 'branch_manager']);
+                })
+                ->orderBy('name')
+                ->limit(200)
+                ->get(['id', 'name']);
 
         return compact('regions', 'clusters', 'branches', 'products', 'owners');
     }

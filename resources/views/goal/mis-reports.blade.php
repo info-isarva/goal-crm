@@ -259,7 +259,13 @@
             <span class="mis-hero-ico" aria-hidden="true"><i class="bi bi-file-earmark-bar-graph-fill"></i></span>
             <div>
                 <h1 class="mis-title">MIS Reports</h1>
-                <p class="mis-sub">Standard and management reports for leads, processing, disbursement, revenue and payout.</p>
+                <p class="mis-sub">
+                    @if(in_array($dash['role_key'] ?? '', ['sm', 'jsm', 'ssm'], true))
+                        Your sales pipeline reports — leads, cases, visits, disbursement and targets (own data only).
+                    @else
+                        Standard and management reports for leads, processing, disbursement, revenue and payout.
+                    @endif
+                </p>
                 <ul class="mis-crumbs">
                     <li><a href="{{ route('dashboard') }}">Home</a></li>
                     <li class="sep">›</li>

@@ -68,7 +68,7 @@
 }
 .gd-page .analytics-cta:hover{background:var(--theme-primary-hover);color:#fff}
 
-/* KPI cards — compact reference (Image 2) */
+/* KPI cards — compact single-row friendly */
 .gd-page .metric-card{
     --kpi-accent:#f63383;
     --kpi-icon-bg:#fce3ef;
@@ -85,22 +85,22 @@
     flex-direction:column;
     background:linear-gradient(160deg,#ffffff 0%,#faf8ff 55%,#ffffff 100%);
     border:1px solid #eaeaf2;
-    border-radius:14px;
-    padding:.85rem 1rem .75rem 1.05rem;
+    border-radius:12px;
+    padding:.55rem .7rem .5rem .75rem;
     height:auto;
     min-height:0;
     overflow:hidden;
-    box-shadow:0 4px 14px rgba(23,32,51,.06);
+    box-shadow:0 3px 10px rgba(23,32,51,.05);
     transition:transform .2s ease,box-shadow .2s ease;
 }
 .gd-page .metric-card::before{
     content:"";
-    position:absolute;left:0;top:0;bottom:0;width:4px;
+    position:absolute;left:0;top:0;bottom:0;width:3px;
     background:var(--kpi-accent);z-index:3;
 }
 .gd-page .metric-card:hover{
-    transform:translateY(-2px);
-    box-shadow:0 8px 20px rgba(23,32,51,.09);
+    transform:translateY(-1px);
+    box-shadow:0 6px 14px rgba(23,32,51,.08);
 }
 .gd-page .metric-card.t-magenta{
     --kpi-accent:#f63383;--kpi-icon-bg:#fce3ef;--kpi-icon:#e91e63;
@@ -120,31 +120,32 @@
     --kpi-wave-a:#fff0e0;--kpi-wave-b:#ffd9b3;--kpi-wave-c:#ffc48a;
 }
 .gd-page .metric-head{
-    display:flex;align-items:center;justify-content:space-between;gap:.55rem;
-    margin-bottom:.35rem;position:relative;z-index:2;
+    display:flex;align-items:center;justify-content:space-between;gap:.4rem;
+    margin-bottom:.2rem;position:relative;z-index:2;
 }
 .gd-page .metric-icon{
-    width:36px;height:32px;border-radius:8px;flex-shrink:0;
+    width:28px;height:26px;border-radius:7px;flex-shrink:0;
     display:inline-flex;align-items:center;justify-content:center;
-    background:var(--kpi-icon-bg);color:var(--kpi-icon);font-size:.95rem;
+    background:var(--kpi-icon-bg);color:var(--kpi-icon);font-size:.78rem;
 }
 .gd-page .metric-label{
-    margin:0;font-size:9.5px;font-weight:600;color:var(--kpi-heading);
-    text-transform:uppercase;letter-spacing:.04em;text-align:right;
-    line-height:1.2;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    margin:0;font-size:9px;font-weight:600;color:var(--kpi-heading);
+    text-transform:uppercase;letter-spacing:.03em;text-align:right;
+    line-height:1.15;max-width:72%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .metric-body{
-    position:relative;z-index:2;display:flex;flex-direction:column;flex:1;
+    position:relative;z-index:2;display:flex;flex-direction:column;flex:0 0 auto;
 }
 .gd-page .metric-value{
-    margin:0;font-size:24px;font-weight:800;color:var(--kpi-value);
+    margin:0;font-size:1.2rem;font-weight:800;color:var(--kpi-value);
     line-height:1;letter-spacing:-.02em;
 }
 .gd-page .metric-trend{
-    margin:.15rem 0 0;font-size:9.5px;font-weight:500;color:var(--kpi-sub);line-height:1.2;
+    margin:.1rem 0 0;font-size:9px;font-weight:500;color:var(--kpi-sub);line-height:1.2;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .metric-link{
-    display:inline-block;margin-top:.35rem;font-size:10.5px;font-weight:600;
+    display:inline-block;margin-top:.2rem;font-size:10px;font-weight:600;
     text-decoration:none;color:var(--kpi-link);position:relative;z-index:2;
 }
 .gd-page .metric-link:hover{color:#0f3fb8;text-decoration:none}
@@ -153,8 +154,8 @@
     position:absolute;
     right:0;
     bottom:0;
-    width:46%;
-    height:62%;
+    width:38%;
+    height:48%;
     pointer-events:none;
     z-index:1;
 }
@@ -192,16 +193,17 @@
 
 .gd-page .panel{
     background:#fff;border:1px solid #e8eef5;border-radius:16px;
-    box-shadow:0 6px 18px rgba(15,23,42,.05);height:100%;overflow:visible;
+    box-shadow:0 6px 18px rgba(15,23,42,.05);height:auto;overflow:visible;
     display:flex;flex-direction:column;
 }
 .gd-page .panel-h{
     padding:1rem 1.2rem .85rem;border-bottom:1px solid #f1f5f9;
     display:flex;align-items:center;justify-content:space-between;gap:.75rem;
+    flex:0 0 auto;
 }
 .gd-page .panel-h h5{margin:0;font-size:.98rem;font-weight:700;color:#0f172a}
 .gd-page .panel-h .sub{font-size:.75rem;color:#94a3b8;margin:.18rem 0 0}
-.gd-page .panel-b{padding:1.1rem 1.2rem 1.2rem;flex:1;display:flex;flex-direction:column}
+.gd-page .panel-b{padding:.7rem 1rem .85rem;flex:0 0 auto;display:flex;flex-direction:column}
 .gd-page .panel-title-row{display:flex;align-items:center;gap:.7rem}
 .gd-page .panel-ico{
     width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;
@@ -284,41 +286,45 @@
 .gd-page .panel.is-compact .panel-ico{width:34px;height:34px;border-radius:10px;font-size:.95rem}
 .gd-page .panel.is-compact .panel-b{flex:0 0 auto;padding:.7rem 1rem .85rem}
 
-/* Team / cases lists */
+/* Team / cases lists — compact rows */
 .gd-page .team-row,.gd-page .list-row{
-    display:flex;align-items:center;gap:.8rem;padding:.8rem 0;border-bottom:1px solid #f1f5f9;text-decoration:none;color:inherit;
+    display:flex;align-items:center;gap:.55rem;padding:.42rem 0;border-bottom:1px solid #f1f5f9;text-decoration:none;color:inherit;
 }
 .gd-page .team-row:last-child,.gd-page .list-row:last-child{border-bottom:none;padding-bottom:0}
 .gd-page .team-row:first-child,.gd-page .list-row:first-child{padding-top:0}
 .gd-page .list-row:hover{color:inherit}
 .gd-page .avatar{
-    width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-    color:#fff;font-size:.78rem;font-weight:800;flex-shrink:0;background:var(--theme-primary);
+    width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    color:#fff;font-size:.68rem;font-weight:800;flex-shrink:0;background:var(--theme-primary);
 }
 .gd-page .avatar.av2{background:#7c3aed}.gd-page .avatar.av3{background:#0ea5e9}
 .gd-page .avatar.av4{background:#14b8a6}.gd-page .avatar.av5{background:#f59e0b}
 .gd-page .team-meta,.gd-page .list-main{min-width:0;flex:1}
-.gd-page .team-meta .n,.gd-page .list-main .t{font-size:.9rem;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.gd-page .team-meta .u,.gd-page .list-main .s{font-size:.74rem;color:#94a3b8;margin-top:.12rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-page .team-meta .n,.gd-page .list-main .t{font-size:.8rem;font-weight:700;color:#0f172a;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gd-page .team-meta .u,.gd-page .list-main .s{font-size:.68rem;color:#94a3b8;margin-top:.05rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gd-page .team-prog{min-width:100px;max-width:130px;flex:1}
-.gd-page .team-pct{font-size:.8rem;font-weight:800;min-width:40px;text-align:right}
+.gd-page .team-pct{font-size:.75rem;font-weight:800;min-width:36px;text-align:right}
 .gd-page .status-pill{
-    display:inline-flex;align-items:center;padding:.28rem .65rem;border-radius:999px;font-size:.72rem;font-weight:700;
-    max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    display:inline-flex;align-items:center;padding:.15rem .5rem;border-radius:999px;font-size:.65rem;font-weight:700;
+    max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .status-pill.ok{background:#dcfce7;color:#15803d}
 .gd-page .status-pill.warn{background:#ffedd5;color:#c2410c}
 .gd-page .status-pill.info{background:var(--theme-100);color:var(--theme-primary-hover)}
 .gd-page .status-pill.muted{background:#f1f5f9;color:#64748b}
 .gd-page .open{
-    border:1.5px solid var(--theme-200);background:#fff;border-radius:8px;padding:.3rem .75rem;
-    font-size:.76rem;font-weight:700;color:var(--gd-blue);flex-shrink:0;text-decoration:none;
+    border:1px solid var(--theme-200);background:#fff;border-radius:6px;padding:.18rem .55rem;
+    font-size:.68rem;font-weight:700;color:var(--gd-blue);flex-shrink:0;text-decoration:none;
 }
 .gd-page .open:hover{background:var(--theme-50);color:var(--theme-primary-hover)}
 
-/* Recent leads table — flush to panel (no inset gap) */
-.gd-page .leads-panel{overflow:hidden}
-.gd-page .leads-panel .panel-h{padding:1.1rem 1.25rem;border-bottom:1px solid #eef2f7}
+/* Recent leads table — compact rows */
+.gd-page .leads-panel{overflow:hidden;height:auto;margin-top:.15rem}
+.gd-page .leads-panel .panel-h{
+    padding:.7rem 1rem;border-bottom:1px solid #eef2f7;
+    flex:0 0 auto;align-items:center;
+}
+.gd-page .leads-panel .view-all{align-self:center;margin-top:0;font-size:.78rem}
 .gd-page .leads-panel .panel-ico.blue{
     background:linear-gradient(145deg,var(--theme-primary-deep) 0%,var(--theme-primary) 100%);
     box-shadow:0 6px 14px var(--theme-primary-ring);
@@ -335,46 +341,46 @@
 .gd-page .leads-table col.c-branch{width:16%}
 .gd-page .leads-table col.c-received{width:18%}
 .gd-page .leads-table col.c-status{width:16%}
-.gd-page .leads-table col.c-actions{width:56px}
+.gd-page .leads-table col.c-actions{width:48px}
 .gd-page .leads-table thead th{
-    font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:#475569;font-weight:700;
-    padding:.75rem .9rem;border-bottom:1px solid #e8eef5;background:#f1f5f9 !important;white-space:nowrap;text-align:left;
+    font-size:.62rem;text-transform:uppercase;letter-spacing:.05em;color:#475569;font-weight:700;
+    padding:.45rem .65rem;border-bottom:1px solid #e8eef5;background:#f1f5f9 !important;white-space:nowrap;text-align:left;
 }
 .gd-page .leads-table tbody td{
-    padding:.85rem .9rem;border-bottom:1px solid #f1f5f9 !important;vertical-align:middle;font-size:.875rem;color:#334155;
+    padding:.42rem .65rem;border-bottom:1px solid #f1f5f9 !important;vertical-align:middle;font-size:.8rem;color:#334155;
     background:#fff;
 }
 .gd-page .leads-table thead th:first-child,
-.gd-page .leads-table tbody td:first-child{padding-left:1.25rem}
+.gd-page .leads-table tbody td:first-child{padding-left:1rem}
 .gd-page .leads-table thead th:last-child,
-.gd-page .leads-table tbody td:last-child{padding-right:1.25rem;width:56px;text-align:right}
+.gd-page .leads-table tbody td:last-child{padding-right:1rem;width:48px;text-align:right}
 .gd-page .leads-table tbody tr:last-child td{border-bottom:none !important}
 .gd-page .leads-table tbody tr:hover td{background:#f8fafc !important}
-.gd-page .lead-cell{display:flex;align-items:center;gap:.75rem;min-width:0}
+.gd-page .lead-cell{display:flex;align-items:center;gap:.5rem;min-width:0}
 .gd-page .lead-avatar{
-    width:38px;height:38px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
-    background:var(--theme-primary);color:#fff;font-size:.82rem;font-weight:800;flex-shrink:0;
+    width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    background:var(--theme-primary);color:#fff;font-size:.68rem;font-weight:800;flex-shrink:0;
 }
 .gd-page .lead-avatar.av2{background:#7c3aed}
 .gd-page .lead-avatar.av3{background:#0ea5e9}
 .gd-page .lead-avatar.av4{background:#14b8a6}
 .gd-page .lead-avatar.av5{background:#f59e0b}
-.gd-page .lead-name-cell{display:flex;flex-direction:column;gap:.12rem;min-width:0}
+.gd-page .lead-name-cell{display:flex;flex-direction:column;gap:.02rem;min-width:0}
 .gd-page .lead-name{
-    font-weight:700;color:#0f172a;line-height:1.2;
+    font-size:.8rem;font-weight:700;color:#0f172a;line-height:1.2;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .lead-sub{
-    font-size:.75rem;color:#94a3b8;line-height:1.25;
+    font-size:.68rem;color:#94a3b8;line-height:1.2;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .pill-product{
-    display:inline-flex;align-items:center;padding:.28rem .7rem;border-radius:999px;
-    font-size:.74rem;font-weight:700;background:var(--theme-100);color:var(--theme-primary-hover);white-space:nowrap;
+    display:inline-flex;align-items:center;padding:.12rem .5rem;border-radius:999px;
+    font-size:.65rem;font-weight:700;background:var(--theme-100);color:var(--theme-primary-hover);white-space:nowrap;
 }
 .gd-page .pill-status{
-    display:inline-flex;align-items:center;padding:.28rem .7rem;border-radius:999px;
-    font-size:.74rem;font-weight:700;background:#ffedd5;color:#c2410c;white-space:nowrap;max-width:100%;
+    display:inline-flex;align-items:center;padding:.12rem .5rem;border-radius:999px;
+    font-size:.65rem;font-weight:700;background:#ffedd5;color:#c2410c;white-space:nowrap;max-width:100%;
     overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .pill-status.ok{background:#dcfce7;color:#15803d}
@@ -382,15 +388,15 @@
 .gd-page .pill-status.info{background:var(--theme-100);color:var(--theme-primary-hover)}
 .gd-page .pill-status.muted{background:#f1f5f9;color:#64748b}
 .gd-page .received-cell{
-    display:inline-flex;align-items:center;gap:.4rem;color:#64748b;font-size:.82rem;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:.3rem;color:#64748b;font-size:.72rem;white-space:nowrap;
 }
-.gd-page .received-cell i{font-size:.9rem;color:#94a3b8}
+.gd-page .received-cell i{font-size:.78rem;color:#94a3b8}
 .gd-page .branch-cell{
-    color:#475569;font-weight:500;display:block;
+    color:#475569;font-weight:500;font-size:.78rem;display:block;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .gd-page .btn-more{
-    width:34px;height:34px;border:1px solid #e2e8f0;background:#fff;border-radius:10px;
+    width:28px;height:28px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;
     color:#94a3b8;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
 }
 .gd-page .btn-more:hover{background:#f8fafc;color:#475569;border-color:#cbd5e1}
@@ -410,7 +416,7 @@
     .gd-page .snap-stats{grid-template-columns:1fr}
     .gd-page .leads-table{table-layout:auto}
     .gd-page .leads-table thead th,
-    .gd-page .leads-table tbody td{padding:.7rem .65rem}
+    .gd-page .leads-table tbody td{padding:.4rem .55rem}
     .gd-page .leads-table thead th:first-child,
     .gd-page .leads-table tbody td:first-child{padding-left:.85rem}
     .gd-page .leads-table thead th:last-child,
@@ -572,11 +578,11 @@ SVG;
     {{-- Main content (left) + Quick Actions (right) --}}
     <div class="row g-3 align-items-start">
         <div class="col-12 col-xl-8">
-            {{-- KPI metric cards --}}
-            <div class="row g-3 mb-3">
+            {{-- KPI metric cards — compact 4-up on desktop --}}
+            <div class="row g-2 mb-3">
                 @foreach($dash['kpis'] as $kpi)
                     @php $tone = $kpi['tone'] ?? 'blue'; @endphp
-                    <div class="col-12 col-sm-6">
+                    <div class="col-6 col-lg-3">
                         <a href="{{ $kpi['link'] }}" class="metric-card {{ $toneCard($tone) }}">
                             <div class="metric-head">
                                 <span class="metric-icon" aria-hidden="true"><i class="{{ $faIcon($kpi['icon'] ?? '') }}"></i></span>
@@ -614,7 +620,7 @@ SVG;
 
             {{-- Team targets + Recent cases (role-gated) --}}
             @if(!empty($sections['team_targets']) || !empty($sections['recent_cases']))
-            <div class="row g-3 mb-3">
+            <div class="row g-3 mb-3 align-items-start">
                 @if(!empty($sections['team_targets']))
                 <div class="col-12 {{ !empty($sections['recent_cases']) ? 'col-lg-5' : '' }}">
                     <div class="panel">
@@ -691,84 +697,10 @@ SVG;
                 @endif
             </div>
             @endif
-        </div>
 
-        <div class="col-12 col-xl-4">
-            <div class="gd-rail">
-                <div class="panel is-compact">
-                    <div class="panel-h">
-                        <div class="panel-title-row">
-                            <span class="panel-ico blue"><i class="bi bi-lightning-charge-fill"></i></span>
-                            <div>
-                                <h5>Quick Actions</h5>
-                                <p class="sub">Shortcuts for {{ $dash['role_label'] }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="panel-b">
-                        <div class="qa-grid">
-                            @foreach($dash['actions'] as $action)
-                                <a href="{{ $action[0] }}" class="qa-tile {{ $action[1] }}">
-                                    <i class="bi {{ $action[2] }}"></i>
-                                    <span>{{ $action[3] }}</span>
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
-                <div class="panel is-compact">
-                    <div class="panel-h">
-                        <div class="panel-title-row">
-                            <span class="panel-ico purple"><i class="bi bi-bullseye"></i></span>
-                            <div>
-                                <h5>{{ $dash['target']['title'] }}</h5>
-                                <p class="sub">{{ $dash['target']['subtitle'] }}</p>
-                            </div>
-                        </div>
-                        <a href="{{ $dashIsPms ? route('goal.pms.index') : route('goal.analytics') }}" class="view-all">Details →</a>
-                    </div>
-                    <div class="panel-b">
-                        <div class="target-block">
-                            <div class="target-top">
-                                <div class="target-pct">{{ $targetPct }}%<span>achieved</span></div>
-                                <div class="target-amounts">
-                                    <div class="ach">{{ $fmtTarget($dash['target']['actual']) }}{{ $targetAchievedSuffix }}</div>
-                                    <div class="rem">{{ $fmtTarget($dash['target']['remaining']) }}{{ $targetLeftSuffix }}</div>
-                                </div>
-                            </div>
-                            <div class="prog"><span style="width:{{ $targetPct }}%"></span></div>
-                            <div class="snap-stats">
-                                @forelse($targetSnap as $snap)
-                                    <div class="snap-stat">
-                                        <span class="ico {{ $snap['tone'] }}"><i class="bi {{ $snap['icon'] }}"></i></span>
-                                        <div>
-                                            <div class="n">{{ $snap['n'] }}</div>
-                                            <div class="l">{{ $snap['l'] }}</div>
-                                        </div>
-                                    </div>
-                                @empty
-                                    <div class="snap-stat">
-                                        <span class="ico g"><i class="bi bi-check-lg"></i></span>
-                                        <div>
-                                            <div class="n">{{ $dash['metrics']['disbursed_cases'] }}</div>
-                                            <div class="l">Disbursed</div>
-                                        </div>
-                                    </div>
-                                @endforelse
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Recent leads table (role-gated) --}}
-    @if(!empty($sections['recent_leads']))
-    <div class="row g-3">
-        <div class="col-12">
-            <div class="panel leads-panel">
+            {{-- Recent leads under left column (avoids gap beside the right rail) --}}
+            @if(!empty($sections['recent_leads']))
+            <div class="panel leads-panel mb-0">
                 <div class="panel-h">
                     <div class="panel-title-row">
                         <span class="panel-ico blue"><i class="bi bi-person-badge-fill"></i></span>
@@ -842,9 +774,79 @@ SVG;
                     </div>
                 </div>
             </div>
+            @endif
+        </div>
+
+        <div class="col-12 col-xl-4">
+            <div class="gd-rail">
+                <div class="panel is-compact">
+                    <div class="panel-h">
+                        <div class="panel-title-row">
+                            <span class="panel-ico blue"><i class="bi bi-lightning-charge-fill"></i></span>
+                            <div>
+                                <h5>Quick Actions</h5>
+                                <p class="sub">Shortcuts for {{ $dash['role_label'] }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="panel-b">
+                        <div class="qa-grid">
+                            @foreach($dash['actions'] as $action)
+                                <a href="{{ $action[0] }}" class="qa-tile {{ $action[1] }}">
+                                    <i class="bi {{ $action[2] }}"></i>
+                                    <span>{{ $action[3] }}</span>
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel is-compact">
+                    <div class="panel-h">
+                        <div class="panel-title-row">
+                            <span class="panel-ico purple"><i class="bi bi-bullseye"></i></span>
+                            <div>
+                                <h5>{{ $dash['target']['title'] }}</h5>
+                                <p class="sub">{{ $dash['target']['subtitle'] }}</p>
+                            </div>
+                        </div>
+                        <a href="{{ $dashIsPms ? route('goal.pms.index') : route('goal.analytics') }}" class="view-all">Details →</a>
+                    </div>
+                    <div class="panel-b">
+                        <div class="target-block">
+                            <div class="target-top">
+                                <div class="target-pct">{{ $targetPct }}%<span>achieved</span></div>
+                                <div class="target-amounts">
+                                    <div class="ach">{{ $fmtTarget($dash['target']['actual']) }}{{ $targetAchievedSuffix }}</div>
+                                    <div class="rem">{{ $fmtTarget($dash['target']['remaining']) }}{{ $targetLeftSuffix }}</div>
+                                </div>
+                            </div>
+                            <div class="prog"><span style="width:{{ $targetPct }}%"></span></div>
+                            <div class="snap-stats">
+                                @forelse($targetSnap as $snap)
+                                    <div class="snap-stat">
+                                        <span class="ico {{ $snap['tone'] }}"><i class="bi {{ $snap['icon'] }}"></i></span>
+                                        <div>
+                                            <div class="n">{{ $snap['n'] }}</div>
+                                            <div class="l">{{ $snap['l'] }}</div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="snap-stat">
+                                        <span class="ico g"><i class="bi bi-check-lg"></i></span>
+                                        <div>
+                                            <div class="n">{{ $dash['metrics']['disbursed_cases'] }}</div>
+                                            <div class="l">Disbursed</div>
+                                        </div>
+                                    </div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    @endif
 </div>
 @endsection
 

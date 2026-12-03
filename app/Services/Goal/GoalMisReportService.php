@@ -32,6 +32,17 @@ class GoalMisReportService
         'lender_performance' => ['Lender Performance', 'performance', 'Bank and lender performance metrics.'],
     ];
 
+    /** Field sales (SSM / SM / JSM) — own pipeline & target only. */
+    public const SALES_REPORT_KEYS = [
+        'lead_performance',
+        'loan_processing',
+        'visit_followup',
+        'exception_report',
+        'case_summary',
+        'disbursement_summary',
+        'target_vs_achievement',
+    ];
+
     public function __construct(
         protected GoalAnalyticsMisService $analytics
     ) {}
@@ -39,6 +50,26 @@ class GoalMisReportService
     public function catalog(): array
     {
         return self::REPORTS;
+    }
+
+    /**
+     * Reports visible for a role. Sales see pipeline/target reports only.
+     *
+     * @return array<string, array{0:string,1:string,2:string}>
+     */
+    public function catalogForUser(User $user): array
+    {
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin()) {
+            return array_intersect_key(self::REPORTS, array_flip(self::SALES_REPORT_KEYS));
+        }
+
+        return self::REPORTS;
+    }
+
+    public function userCanAccessReport(User $user, string $reportKey): bool
+    {
+        return array_key_exists($reportKey, $this->catalogForUser($user));
     }
 
     public function build(User $user, string $reportKey, array $filters = []): array
@@ -780,10 +811,14 @@ class GoalMisReportService
     protected function targetVsAchievement(User $user, array $scopeIds, array $range, array $filters): array
     {
         $period = $range['end']->format('Y-m');
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        $isSales = in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin();
+
         $targets = GoalTarget::query()
             ->with(['user:id,name', 'orgUnit:id,name'])
             ->when($scopeIds === [-1], fn ($q) => $q->whereRaw('1 = 0'))
-            ->when($scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
+            ->when($isSales, fn ($q) => $q->where('user_id', (int) $user->id))
+            ->when(! $isSales && $scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
                 $q->where(function ($qq) use ($scopeIds) {
                     $qq->whereIn('goal_org_unit_id', $scopeIds)->orWhereNull('goal_org_unit_id');
                 });
@@ -799,7 +834,8 @@ class GoalMisReportService
             $targets = GoalTarget::query()
                 ->with(['user:id,name', 'orgUnit:id,name'])
                 ->when($scopeIds === [-1], fn ($q) => $q->whereRaw('1 = 0'))
-                ->when($scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_org_unit_id', $scopeIds))
+                ->when($isSales, fn ($q) => $q->where('user_id', (int) $user->id))
+                ->when(! $isSales && $scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_org_unit_id', $scopeIds))
                 ->latest()
                 ->limit(200)
                 ->get();
@@ -1019,6 +1055,11 @@ class GoalMisReportService
         if ($scopeIds !== []) {
             $q->whereIn('goal_org_unit_id', $scopeIds);
         }
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        // Field sales: only leads assigned to them (not whole branch).
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin()) {
+            $q->where('assigned_to', (int) $user->id);
+        }
         if (! empty($filters['product'])) {
             $q->where('product', $filters['product']);
         }
@@ -1049,6 +1090,11 @@ class GoalMisReportService
         }
         if ($scopeIds !== []) {
             $q->whereIn('goal_org_unit_id', $scopeIds);
+        }
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        // Field sales: only own cases.
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin()) {
+            $q->where('owner_id', (int) $user->id);
         }
         if (! empty($filters['product'])) {
             $q->where('product', $filters['product']);

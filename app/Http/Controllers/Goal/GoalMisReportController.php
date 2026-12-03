@@ -26,6 +26,9 @@ class GoalMisReportController extends Controller
         if (! isset(GoalMisReportService::REPORTS[$report])) {
             abort(404, 'Unknown MIS report.');
         }
+        if (! $this->reports->userCanAccessReport($user, $report)) {
+            abort(403, 'This MIS report is not available for your role.');
+        }
 
         $filters = $this->requestFilters();
         $reportData = $this->safeBuild($user, $report, $filters);
@@ -41,7 +44,7 @@ class GoalMisReportController extends Controller
             'fyOptions' => $fyOptions,
             'fyRangeMap' => $fyRangeMap,
             'filters' => $reportData['filters'] ?? $filters,
-            'catalog' => $this->reports->catalog(),
+            'catalog' => $this->reports->catalogForUser($user),
         ]);
     }
 
@@ -52,6 +55,9 @@ class GoalMisReportController extends Controller
 
         if (! isset(GoalMisReportService::REPORTS[$report])) {
             abort(404, 'Unknown MIS report.');
+        }
+        if (! $this->reports->userCanAccessReport($user, $report)) {
+            abort(403, 'This MIS report is not available for your role.');
         }
 
         $format = strtolower((string) $request->input('format', 'xlsx'));
