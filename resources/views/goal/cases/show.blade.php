@@ -1616,8 +1616,6 @@
     {{-- ===================== OVERVIEW ===================== --}}
     @php
         $em = $app['email'] ?? ($cd['email'] ?? null);
-        $ten = data_get($cd, 'tenure', data_get($cd, 'loan.tenure'));
-        $prefContact = $cd['preferred_contact_time'] ?? null;
         $mobileDigits = preg_replace('/\D+/', '', (string) ($case->mobile ?? ''));
         $mobileDisplay = strlen($mobileDigits) === 10
             ? ('+91 '.substr($mobileDigits, 0, 5).' '.substr($mobileDigits, 5))
@@ -1627,11 +1625,17 @@
             return $s === '' || $s === '—' || $s === '-' || $s === '–';
         };
         $customerRef = data_get($cd, 'customer_ref', 'CUS-'.str_pad((string) $case->id, 6, '0', STR_PAD_LEFT));
-        $purposeVal = $cd['purpose'] ?? data_get($cd, 'loan.purpose', '—');
-        $tenureVal = $ten ? ($ten.' months') : '—';
+        $panVal = trim((string) ($app['pan'] ?? ($cd['pan'] ?? ''))) ?: '—';
+        $lenderVal = trim((string) ($case->lender_name ?: ($mis['bank_name'] ?? ''))) ?: '—';
+        $sanctionVal = $fmtInr($case->sanction_amount);
+        $lanVal = trim((string) (
+            ($mis['lan_number'] ?? null)
+            ?: ($case->application_ref ?? null)
+            ?: data_get($cd, 'lan_number')
+            ?: ''
+        )) ?: '—';
         $empTypeVal = $emp['type_applicant'] ?? ($cd['employment_type'] ?? '—');
         $incomeVal = $fmtInr($emp['income_applicant'] ?? ($cd['monthly_income'] ?? null));
-        $obligVal = $fmtInr($cd['obligations'] ?? null);
         $amountVal = $fmtInr($case->loan_amount);
     @endphp
     <div class="cw-pane {{ $activeTab === 'overview' ? 'active' : '' }}" data-pane="overview">
@@ -1690,11 +1694,9 @@
                                         @endif
                                     </div>
                                 </div>
-                                <div class="detail-row {{ $prefContact ? '' : 'is-empty' }}" data-cw-live-row="preferred_contact_time">
-                                    <div class="d-label" data-short="Contact time">Preferred Contact Time</div><div class="d-sep">:</div>
-                                    <div class="d-value">
-                                        <span data-cw-live-pref-contact="1">@if($prefContact)<i class="bi bi-clock"></i><span data-cw-live="preferred_contact_time">{{ $prefContact }}</span>@else — @endif</span>
-                                    </div>
+                                <div class="detail-row {{ $cwBlank($panVal) ? 'is-empty' : '' }}" data-cw-live-row="applicant_pan">
+                                    <div class="d-label">PAN</div><div class="d-sep">:</div>
+                                    <div class="d-value" data-cw-live="applicant_pan">{{ $panVal }}</div>
                                 </div>
                                 <div class="detail-row">
                                     <div class="d-label">Consent</div><div class="d-sep">:</div>
@@ -1721,13 +1723,13 @@
                                     <div class="d-label" data-short="Amount">Requested Amount</div><div class="d-sep">:</div>
                                     <div class="d-value is-strong" data-cw-live="loan_amount_display">{{ $amountVal }}</div>
                                 </div>
-                                <div class="detail-row {{ $cwBlank($purposeVal) ? 'is-empty' : '' }}" data-cw-live-row="purpose">
-                                    <div class="d-label">Purpose</div><div class="d-sep">:</div>
-                                    <div class="d-value" data-cw-live="purpose">{{ $purposeVal }}</div>
+                                <div class="detail-row {{ $cwBlank($lenderVal) ? 'is-empty' : '' }}" data-cw-live-row="lender_name">
+                                    <div class="d-label">Lender</div><div class="d-sep">:</div>
+                                    <div class="d-value" data-cw-live="lender_name">{{ $lenderVal }}</div>
                                 </div>
-                                <div class="detail-row {{ $cwBlank($tenureVal) ? 'is-empty' : '' }}" data-cw-live-row="tenure_display">
-                                    <div class="d-label">Tenure</div><div class="d-sep">:</div>
-                                    <div class="d-value" data-cw-live="tenure_display">{{ $tenureVal }}</div>
+                                <div class="detail-row {{ $cwBlank($sanctionVal) ? 'is-empty' : '' }}" data-cw-live-row="sanction_amount_display">
+                                    <div class="d-label" data-short="Sanction">Sanctioned Amount</div><div class="d-sep">:</div>
+                                    <div class="d-value is-strong" data-cw-live="sanction_amount_display">{{ $sanctionVal }}</div>
                                 </div>
                                 <div class="detail-row {{ $cwBlank($empTypeVal) ? 'is-empty' : '' }}" data-cw-live-row="employment_type">
                                     <div class="d-label" data-short="Employment">Employment Type</div><div class="d-sep">:</div>
@@ -1737,9 +1739,9 @@
                                     <div class="d-label" data-short="Income">Monthly Income</div><div class="d-sep">:</div>
                                     <div class="d-value is-strong" data-cw-live="monthly_income_display">{{ $incomeVal }}</div>
                                 </div>
-                                <div class="detail-row {{ $cwBlank($obligVal) ? 'is-empty' : '' }}" data-cw-live-row="obligations_display">
-                                    <div class="d-label" data-short="Obligations">Existing Obligations</div><div class="d-sep">:</div>
-                                    <div class="d-value is-strong" data-cw-live="obligations_display">{{ $obligVal }}</div>
+                                <div class="detail-row {{ $cwBlank($lanVal) ? 'is-empty' : '' }}" data-cw-live-row="lan_number">
+                                    <div class="d-label" data-short="LAN">Loan A/c (LAN)</div><div class="d-sep">:</div>
+                                    <div class="d-value is-strong" data-cw-live="lan_number">{{ $lanVal }}</div>
                                 </div>
                             </div>
                         </div>

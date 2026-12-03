@@ -2080,12 +2080,12 @@ class GoalLoanCaseController extends Controller
         $cd = is_array($case->customer_details) ? $case->customer_details : [];
         $app = is_array($cd['applicant'] ?? null) ? $cd['applicant'] : [];
         $emp = is_array($cd['employment'] ?? null) ? $cd['employment'] : [];
+        $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
         $mobileDigits = preg_replace('/\D+/', '', (string) ($case->mobile ?? '')) ?: '';
         $mobileDisplay = strlen($mobileDigits) === 10
             ? ('+91 '.substr($mobileDigits, 0, 5).' '.substr($mobileDigits, 5))
             : ($case->mobile ? ('+91 '.$case->mobile) : '—');
         $email = trim((string) ($app['email'] ?? ($cd['email'] ?? '')));
-        $ten = data_get($cd, 'tenure', data_get($cd, 'loan.tenure'));
         $fmt = function ($n): string {
             if ($n === null || $n === '') {
                 return '—';
@@ -2122,14 +2122,18 @@ class GoalLoanCaseController extends Controller
             'status' => (string) ($case->status ?? ''),
             'employment_type' => (string) (($emp['type_applicant'] ?? $cd['employment_type'] ?? '') ?: '—'),
             'monthly_income_display' => $fmt($emp['income_applicant'] ?? ($cd['monthly_income'] ?? null)),
-            'purpose' => (string) (($cd['purpose'] ?? data_get($cd, 'loan.purpose')) ?: '—'),
-            'tenure_display' => $ten ? ($ten.' months') : '—',
-            'obligations_display' => $fmt($cd['obligations'] ?? null),
-            'preferred_contact_time' => (string) (($cd['preferred_contact_time'] ?? '') ?: '—'),
+            'lender_name' => (string) (($case->lender_name ?: ($mis['bank_name'] ?? '')) ?: '—'),
+            'sanction_amount_display' => $fmt($case->sanction_amount),
+            'lan_number' => (string) ((
+                ($mis['lan_number'] ?? null)
+                ?: ($case->application_ref ?? null)
+                ?: data_get($cd, 'lan_number')
+                ?: ''
+            ) ?: '—'),
             'applicant_name' => (string) ($app['name'] ?? $case->customer_name ?? ''),
             'applicant_age' => (string) ($app['age'] ?? ''),
             'applicant_dob' => (string) ($app['dob'] ?? ''),
-            'applicant_pan' => (string) ($app['pan'] ?? ''),
+            'applicant_pan' => (string) (($app['pan'] ?? ($cd['pan'] ?? '')) ?: '—'),
         ];
     }
 
