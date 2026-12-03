@@ -1542,22 +1542,24 @@ class GoalCaseWorkspaceController extends Controller
         $isBm = $role === 8
             || in_array($job, ['bm', 'branch_manager'], true)
             || $user->hasCrmPermission('bm_allocation_guard');
+        $isCluster = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
         $isCaseAssignee = (int) ($case->owner_id ?? 0) === (int) $user->id;
 
-        // Only the assignee (or admin) may submit / resubmit. Reviewers cannot.
-        if (! $isCaseAssignee && ! $isSuper) {
+        // Sales assignee → BM. BM (any) → Cluster. Cluster reject resubmit → Cluster.
+        $rejectedStage = strtolower((string) ($br['rejected_stage'] ?? ''));
+        $bmSubmittingToCluster = $isBm && ! $isCluster;
+        $assigneeResubmitToCluster = $isCaseAssignee && $status === 'Rejected' && $rejectedStage === 'cluster';
+        $salesSubmittingToBm = $isCaseAssignee && ! $isBm && ! $isCluster;
+
+        if (! $isSuper && ! $bmSubmittingToCluster && ! $assigneeResubmitToCluster && ! $salesSubmittingToBm) {
             return $this->ajaxFail([
-                'bm_reco' => 'Only the case assignee can submit or resubmit the recommendation.',
+                'bm_reco' => 'You are not allowed to submit this recommendation.',
             ], 'recommendation');
         }
 
-        // BM-owned case → Cluster. After Cluster rejection → Cluster again. Else → BM.
-        $rejectedStage = strtolower((string) ($br['rejected_stage'] ?? ''));
-        $sendToCluster = ($isBm && $isCaseAssignee)
-            || ($status === 'Rejected' && $rejectedStage === 'cluster');
+        $sendToCluster = $bmSubmittingToCluster || $assigneeResubmitToCluster || ($isSuper && $isBm);
 
-        $br['by'] = (string) ($user->name ?? '');
-        $br['by_user_id'] = (int) $user->id;
+        // Do not overwrite Bank Recommended by — that is stamped when bank is selected.
         $br['submitted_at'] = now()->toDateTimeString();
         $br['submitted_by'] = (string) ($user->name ?? '');
         $br['submitted_by_id'] = (int) $user->id;
@@ -1576,10 +1578,11 @@ class GoalCaseWorkspaceController extends Controller
         );
 
         if ($sendToCluster) {
-            // BM-owned draft / resubmit after Cluster reject — Cluster review.
+            // BM draft submit / resubmit after Cluster reject — Cluster review.
+            // Sales can no longer submit for BM once this is Pending Cluster.
             $br['approval_status'] = 'Pending Cluster';
             $br['status'] = 'Pending Cluster';
-            if ($isBm && $isCaseAssignee) {
+            if ($bmSubmittingToCluster || $isSuper) {
                 $br['bm_reviewed_at'] = now()->toDateTimeString();
                 $br['bm_reviewed_by'] = (string) ($user->name ?? '');
                 $br['bm_reviewed_by_id'] = (int) $user->id;
@@ -1653,6 +1656,9 @@ class GoalCaseWorkspaceController extends Controller
             if (! $isCluster && ! $isSuper) {
                 abort(403, 'Only the Cluster Head can give final approval.');
             }
+        } elseif ($status === 'Draft' && ($isCluster || $isSuper)) {
+            // BM never submitted — Cluster may fill and give final approval from Draft.
+            $stage = 'cluster';
         } else {
             return $this->ajaxFail([
                 'bm_reco' => 'This recommendation is not awaiting review ('.$status.').',

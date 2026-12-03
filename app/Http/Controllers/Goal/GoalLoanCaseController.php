@@ -1321,20 +1321,32 @@ class GoalLoanCaseController extends Controller
         // Cluster is final — RD/MD are not in this chain.
         $isClusterReviewer = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
 
-        // Only the case assignee (or admin) may revise/resubmit. BM/Cluster reviewers do not get Save/Submit after reject.
+        // Sales assignee authors the reco. BM/Cluster can also fill + advance approval from Draft.
         $isCaseAssignee = (int) ($case->owner_id ?? 0) === (int) $user->id;
         $canAuthorReco = $canEdit && ($isCaseAssignee || $isSuperOps);
         $canEditReco = $canAuthorReco && ! $recoLocked;
-        $canSubmitReco = $canAuthorReco && in_array($recoStatus, ['Draft', 'Rejected'], true);
-
-        // Sales assignee → BM. BM-owned case → Cluster. After Cluster rejection → resubmit to Cluster.
         $rejectedStage = strtolower((string) ($brShow['rejected_stage'] ?? ''));
+        $recoOpen = in_array($recoStatus, ['Draft', 'Rejected'], true)
+            && (! $workspaceLocked || $canOverrideLock);
+
+        // Sales submits Draft → BM (unless Cluster already rejected → resubmit to Cluster).
+        // Once BM has sent to Cluster (Pending Cluster / Approved), sales has no submit.
+        $canSubmitReco = $canAuthorReco && $recoOpen && ! $isBmReviewer && ! $isClusterReviewer;
+        $submitRecoTarget = 'bm';
         if ($canSubmitReco && $recoStatus === 'Rejected' && $rejectedStage === 'cluster') {
             $submitRecoTarget = 'cluster';
-        } elseif ($canSubmitReco && $isBmReviewer && $isCaseAssignee) {
+        }
+
+        // BM can fill Draft/Rejected and submit directly for Cluster approval (even if not assignee).
+        $canBmSubmitToCluster = $recoOpen
+            && $isBmReviewer
+            && ! $isClusterReviewer;
+
+        // BM who is also assignee: treat as BM submit-to-cluster (not sales→BM).
+        if ($canAuthorReco && $recoOpen && $isBmReviewer && ! $isClusterReviewer) {
+            $canSubmitReco = true;
             $submitRecoTarget = 'cluster';
-        } else {
-            $submitRecoTarget = 'bm';
+            $canBmSubmitToCluster = true;
         }
 
         $recoReviewStage = null;
@@ -1343,12 +1355,24 @@ class GoalLoanCaseController extends Controller
         } elseif ($recoStatus === 'Pending Cluster') {
             $recoReviewStage = 'cluster';
         }
+        // Cluster may final-approve from Draft when BM never submitted.
+        $canClusterFinalFromDraft = $recoStatus === 'Draft'
+            && (! $workspaceLocked || $canOverrideLock)
+            && ($isClusterReviewer || $isSuperOps);
         $canApproveReco = (! $workspaceLocked || $canOverrideLock)
-            && $recoReviewStage !== null
             && (
-                ($recoReviewStage === 'bm' && ($isBmReviewer || $isSuperOps))
-                || ($recoReviewStage === 'cluster' && ($isClusterReviewer || $isSuperOps))
+                (
+                    $recoReviewStage !== null
+                    && (
+                        ($recoReviewStage === 'bm' && ($isBmReviewer || $isSuperOps))
+                        || ($recoReviewStage === 'cluster' && ($isClusterReviewer || $isSuperOps))
+                    )
+                )
+                || $canClusterFinalFromDraft
             );
+        if ($canClusterFinalFromDraft && $recoReviewStage === null) {
+            $recoReviewStage = 'cluster';
+        }
 
         // BM/Cluster can complete bank + requirement fields in Draft/Rejected or while reviewing
         // (sales may leave recommendation incomplete and still save).
@@ -1513,6 +1537,8 @@ class GoalLoanCaseController extends Controller
             'canEditReco',
             'canEditRecoCore',
             'canSubmitReco',
+            'canBmSubmitToCluster',
+            'canClusterFinalFromDraft',
             'canApproveReco',
             'canSelectRecoBank',
             'recoBankEmpty',
