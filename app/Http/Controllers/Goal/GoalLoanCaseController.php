@@ -1862,6 +1862,18 @@ class GoalLoanCaseController extends Controller
                             : $incomingBm[$key];
                     }
                 }
+                $filledBm = $this->hydrateBmRecoBankFromMaster($filledBm);
+                $reqAmt = \App\Helpers\MoneyFormatter::parseAmount($filledBm['amount'] ?? $filledBm['required_amount'] ?? null);
+                $recAmt = \App\Helpers\MoneyFormatter::parseAmount($filledBm['recommended_amount'] ?? null);
+                if (
+                    $reqAmt !== null
+                    && $recAmt !== null
+                    && (float) $recAmt > ((float) $reqAmt + 0.009)
+                ) {
+                    return $this->ajaxFail([
+                        'bm_reco.recommended_amount' => 'Recommended amount must be less than or equal to required amount.',
+                    ], 'recommendation');
+                }
                 $case->bm_reco = $filledBm;
                 if (filled($filledBm['suggested_bank'] ?? null)) {
                     $case->lender_name = (string) $filledBm['suggested_bank'];
@@ -1876,12 +1888,25 @@ class GoalLoanCaseController extends Controller
                     'bank_branch' => $filledBm['bank_branch'] ?? null,
                 ]);
 
-                return $this->ajaxOk('Recommendation details saved.', 'recommendation');
+                return $this->ajaxOk('Recommendation details saved.', 'recommendation', true);
             }
 
             return $this->ajaxFail([
                 'bm_reco' => 'Recommendation is '.$prevRecoNorm.' and locked. Reject at the current stage to allow edits, or wait for Cluster final approval.',
             ], 'recommendation');
+        }
+        if ($cwTabEarly === 'recommendation' && is_array($incomingBm)) {
+            $requiredAmt = \App\Helpers\MoneyFormatter::parseAmount($incomingBm['amount'] ?? $incomingBm['required_amount'] ?? null);
+            $recommendedAmt = \App\Helpers\MoneyFormatter::parseAmount($incomingBm['recommended_amount'] ?? null);
+            if (
+                $requiredAmt !== null
+                && $recommendedAmt !== null
+                && (float) $recommendedAmt > ((float) $requiredAmt + 0.009)
+            ) {
+                return $this->ajaxFail([
+                    'bm_reco.recommended_amount' => 'Recommended amount must be less than or equal to required amount.',
+                ], 'recommendation');
+            }
         }
         $case->bm_reco = $this->mergeWorkspaceJson($case->bm_reco, $incomingBm);
         if ($cwTabEarly === 'recommendation') {
@@ -1889,7 +1914,11 @@ class GoalLoanCaseController extends Controller
             $mergedBmStamp = is_array($case->bm_reco) ? $case->bm_reco : [];
             $mergedBmStamp['by'] = (string) ($authUser->name ?? '');
             $mergedBmStamp['by_user_id'] = (int) $authUser->id;
-            if (! filled($mergedBmStamp['date'] ?? null)) {
+            // Prefer posted recommendation date; otherwise stamp today when bank is present / first save.
+            $postedDate = is_array($incomingBm) ? trim((string) ($incomingBm['date'] ?? '')) : '';
+            if ($postedDate !== '') {
+                $mergedBmStamp['date'] = $postedDate;
+            } elseif (! filled($mergedBmStamp['date'] ?? null)) {
                 $mergedBmStamp['date'] = now()->format('d-m-Y');
             }
             if (! filled($mergedBmStamp['approval_status'] ?? null) && ! filled($mergedBmStamp['status'] ?? null)) {
@@ -1898,6 +1927,7 @@ class GoalLoanCaseController extends Controller
             }
             // Contacts always mirror case team (owner chain + BM); not free-typed.
             $mergedBmStamp['contacts'] = $this->resolveRecommendationContacts($case);
+            $mergedBmStamp = $this->hydrateBmRecoBankFromMaster($mergedBmStamp);
             $case->bm_reco = $mergedBmStamp;
         }
         if (is_array($prevEquifax) && (
@@ -2068,6 +2098,48 @@ class GoalLoanCaseController extends Controller
         }
 
         return array_replace_recursive($base, $in);
+    }
+
+    /**
+     * Fill missing bank_code / bank_branch / suggested_bank from Goal bank master when bank_id is known.
+     *
+     * @param  array<string, mixed>  $br
+     * @return array<string, mixed>
+     */
+    protected function hydrateBmRecoBankFromMaster(array $br): array
+    {
+        $bankId = (int) ($br['bank_id'] ?? 0);
+        if ($bankId <= 0) {
+            // Fallback: parse "Name (CODE)" from suggested bank label.
+            $label = trim((string) ($br['suggested_bank'] ?? ''));
+            if ($label !== '' && preg_match('/^(.*)\s*\(([^)]+)\)\s*$/', $label, $m)) {
+                if (! filled($br['suggested_bank'] ?? null) || str_contains($label, '(')) {
+                    $br['suggested_bank'] = trim((string) ($m[1] ?? $label));
+                }
+                if (! filled($br['bank_code'] ?? null)) {
+                    $br['bank_code'] = trim((string) ($m[2] ?? ''));
+                }
+            }
+
+            return $br;
+        }
+
+        $bank = \App\Models\GoalBank::query()->find($bankId);
+        if (! $bank) {
+            return $br;
+        }
+
+        if (! filled($br['suggested_bank'] ?? null)) {
+            $br['suggested_bank'] = (string) $bank->name;
+        }
+        if (! filled($br['bank_code'] ?? null) && filled($bank->code)) {
+            $br['bank_code'] = (string) $bank->code;
+        }
+        if (! filled($br['bank_branch'] ?? null) && filled($bank->branch)) {
+            $br['bank_branch'] = (string) $bank->branch;
+        }
+
+        return $br;
     }
 
     /**

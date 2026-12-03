@@ -195,9 +195,12 @@
                             @error('goal_org_unit_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-3">
-                            <label class="form-label" for="follow_up_at">Follow-up (Future)</label>
-                            <input id="follow_up_at" type="datetime-local" name="follow_up_at" class="form-control"
-                                   min="{{ now()->format('Y-m-d\TH:i') }}" value="{{ old('follow_up_at') }}">
+                            <label class="form-label" for="follow_up_at">Follow-up date &amp; time</label>
+                            <input id="follow_up_at" type="text" name="follow_up_at"
+                                   class="form-control js-datetimepicker" data-min-date="today"
+                                   placeholder="dd-mm-yyyy --:--"
+                                   value="{{ old('follow_up_at', now()->format('Y-m-d H:i')) }}"
+                                   autocomplete="off">
                             @error('follow_up_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                     </div>

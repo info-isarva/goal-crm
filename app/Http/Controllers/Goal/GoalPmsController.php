@@ -40,6 +40,7 @@ class GoalPmsController extends Controller
         $items = $this->pms->applyFilters(clone $base, $filters)
             ->with([
                 'loanCase.orgUnit',
+                'loanCase.bankApplications',
                 'disbursement',
                 'assignee',
                 'followups' => fn ($q) => $q->whereNotIn('status', ['Completed', 'Cancelled'])->orderBy('scheduled_date'),

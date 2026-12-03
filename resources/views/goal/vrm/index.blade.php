@@ -2513,7 +2513,8 @@
                                     <i class="bi bi-clock-history"></i>
                                     <input type="text" name="called_at" id="called_at"
                                            class="form-control js-datetimepicker {{ $errors->has('called_at') ? 'is-invalid' : '' }}"
-                                           placeholder="dd-mm-yyyy --:--" value="{{ old('called_at', now()->format('d-m-Y H:i')) }}"
+                                           placeholder="dd-mm-yyyy --:--"
+                                           value="{{ old('called_at', now()->format('Y-m-d H:i')) }}"
                                            autocomplete="off">
                                 </div>
                                 <div class="field-error {{ $errors->has('called_at') ? 'show' : '' }}" data-error-for="called_at">{{ $errors->first('called_at') }}</div>
@@ -3187,10 +3188,11 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
             disp.value = preferred ? 'Interested' : (disp.options[0]?.value || '');
         }
 
+        // Flatpickr datetime value format is Y-m-d H:i (alt display d-m-Y H:i).
         const nowStr = (function () {
             const d = new Date();
             const pad = function (n) { return String(n).padStart(2, '0'); };
-            return pad(d.getDate()) + '-' + pad(d.getMonth() + 1) + '-' + d.getFullYear()
+            return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
                 + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
         })();
         const calledAt = document.getElementById('called_at');
@@ -3525,10 +3527,26 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
             syncFollowUpFields();
         });
     }
+    function stampCalledAtNow() {
+        const calledAt = document.getElementById('called_at');
+        if (!calledAt) return;
+        const d = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        // Match flatpickr dateFormat: Y-m-d H:i
+        const nowStr = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+            + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        if (calledAt._flatpickr) calledAt._flatpickr.setDate(nowStr, true);
+        else calledAt.value = nowStr;
+    }
+
     modalEl.addEventListener('shown.bs.modal', function () {
         // Default disposition (e.g. Hot Lead / Interested) should auto-check create-lead when allowed.
         syncCreateLeadAvailability({ autoCheck: true });
         syncFollowUpFields();
+        // Keep Call date & time on "now" when opening (optional field; empty also allowed on save).
+        if (!@json($errors->has('called_at'))) {
+            stampCalledAtNow();
+        }
     });
     syncCreateLeadAvailability({ autoCheck: true });
 

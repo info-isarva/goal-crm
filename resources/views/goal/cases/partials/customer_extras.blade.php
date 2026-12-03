@@ -356,7 +356,7 @@
                                        name="bm_reco[recommended_amount]" value="{{ $recommendedAmountValue }}"
                                        placeholder="Recommended amount" {{ $roCore }}>
                             </div>
-                            <div class="cw-field-hint">Recommended amount for bank login.</div>
+                            <div class="cw-field-hint">Must be less than or equal to required amount.</div>
                         </div>
                         <div>
                             <label class="cw-label">Requirement</label>
@@ -378,24 +378,35 @@
                         <textarea class="cw-textarea" rows="3" name="bm_reco[remarks]" placeholder="Remarks" {{ $ro }}>{{ $br['remarks'] ?? '' }}</textarea>
                     </div>
 
+                    @php
+                        $recoDatePrefill = filled($br['date'] ?? null)
+                            ? (string) $br['date']
+                            : (
+                                (! empty($canEditReco) || in_array($recoStatusUi, ['Draft', 'Rejected'], true))
+                                    ? now()->format('d-m-Y')
+                                    : ''
+                            );
+                    @endphp
                     <div class="cw-reco-req-bottom">
                         <div>
-                            <label class="cw-label">Recommended By</label>
+                            <label class="cw-label">Bank Recommended by</label>
                             <div class="cw-input-group">
                                 <span class="cw-input-group-ico"><i class="bi bi-person"></i></span>
-                                <input class="cw-input" name="bm_reco[by]"
+                                <input class="cw-input" name="bm_reco[by]" id="cwBmRecoBy"
                                        value="{{ $recommendedBy }}"
-                                       placeholder="Logged-in user" readonly tabindex="-1">
+                                       data-auth-name="{{ $authName }}"
+                                       placeholder="User who selects the bank" readonly tabindex="-1">
                             </div>
-                            <div class="cw-field-hint">Locked to the logged-in user who saves / submits.</div>
+                            <div class="cw-field-hint">Auto-filled with the user who selects / changes the suggested bank.</div>
                         </div>
                         <div>
                             <label class="cw-label">Recommendation Date</label>
                             <div class="cw-input-group">
                                 <span class="cw-input-group-ico"><i class="bi bi-calendar3"></i></span>
-                                <input type="text" class="cw-input js-datepicker" name="bm_reco[date]"
-                                       value="{{ $br['date'] ?? '' }}" placeholder="dd-mm-yyyy" autocomplete="off" {{ $ro }}>
+                                <input type="text" class="cw-input js-datepicker" name="bm_reco[date]" id="cwBmRecoDate"
+                                       value="{{ $recoDatePrefill }}" placeholder="dd-mm-yyyy" autocomplete="off" {{ $ro }}>
                             </div>
+                            <div class="cw-field-hint">Auto-filled when suggested bank is selected.</div>
                         </div>
                     </div>
                 </div>

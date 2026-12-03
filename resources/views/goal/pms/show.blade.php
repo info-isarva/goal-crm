@@ -845,6 +845,13 @@ body.pms-drawer-open{overflow:hidden}
         ?->sortByDesc('id')
         ->first(fn ($ba) => ($ba->normalizedDisbursementDetails()['amount'] ?? null) !== null)
         ?? $case?->bankApplications?->sortByDesc('id')->first();
+    $bankLoginApp = $case?->bankApplications
+        ?->sortByDesc('id')
+        ->first(fn ($ba) => filled($ba->application_ref))
+        ?? $disbApp;
+    $bankLoginId = filled($bankLoginApp?->application_ref)
+        ? (string) $bankLoginApp->application_ref
+        : null;
     $disbDetails = $disbApp ? $disbApp->normalizedDisbursementDetails() : [];
     $reviewAmt = $disb?->amount
         ?? ($disbDetails['amount'] ?? null)
@@ -1212,7 +1219,14 @@ body.pms-drawer-open{overflow:hidden}
                                     <i class="kv-ico bi bi-bank ico-sky" aria-hidden="true"></i>
                                     <div class="kv-text">
                                         <dt class="kv-label">Lender</dt>
-                                        <dd class="kv-value">{{ $case?->lender_name ?: '—' }}</dd>
+                                        <dd class="kv-value">{{ $case?->lender_name ?: ($bankLoginApp?->lender_name ?: '—') }}</dd>
+                                    </div>
+                                </div>
+                                <div class="kv-item">
+                                    <i class="kv-ico bi bi-key ico-amber" aria-hidden="true"></i>
+                                    <div class="kv-text">
+                                        <dt class="kv-label">Bank Login ID</dt>
+                                        <dd class="kv-value {{ $bankLoginId ? '' : 'muted' }}">{{ $bankLoginId ?: '—' }}</dd>
                                     </div>
                                 </div>
                                 <div class="kv-item">

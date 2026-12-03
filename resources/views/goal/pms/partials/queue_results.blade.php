@@ -188,6 +188,7 @@
                             <th scope="col">Customer</th>
                             <th scope="col">Product</th>
                             <th scope="col">Branch</th>
+                            <th scope="col">Bank Login ID</th>
                             <th scope="col">Disbursement Date</th>
                             <th class="col-amt" scope="col">Disbursed Amount</th>
                             <th class="col-status" scope="col">PMS Status</th>
@@ -202,6 +203,10 @@
                             $case = $item->loanCase;
                             $disb = $item->disbursement;
                             $nextFu = $item->followups->first();
+                            $bankLoginId = $case?->bankApplications
+                                ?->sortByDesc('id')
+                                ->first(fn ($ba) => filled($ba->application_ref))
+                                ?->application_ref;
                         @endphp
                         <tr>
                             <td class="col-num" data-label="#">{{ $items->firstItem() + $i }}</td>
@@ -211,6 +216,7 @@
                             <td data-label="Customer"><div class="pd-cust">{{ $case?->customer_name ?: '—' }}</div></td>
                             <td data-label="Product">{{ $case?->product ?: '—' }}</td>
                             <td data-label="Branch">{{ $case?->orgUnit?->name ?: '—' }}</td>
+                            <td data-label="Bank Login ID">{{ $bankLoginId ?: '—' }}</td>
                             <td data-label="Disbursement Date">{{ optional($disb?->disbursed_on)->format('d M Y') ?: '—' }}</td>
                             <td class="col-amt" data-label="Disbursed Amount"><span class="pms-amt">{{ $disb ? $inr($disb->amount) : '—' }}</span></td>
                             <td class="col-status" data-label="PMS Status">
@@ -265,7 +271,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="11" class="pd-col-empty">
+                            <td colspan="12" class="pd-col-empty">
                                 <div class="pd-empty">
                                     <i class="bi bi-inbox"></i>
                                     No PMS items match. Verified disbursements create queue entries via PD-01.

@@ -245,7 +245,9 @@
                 <div class="cw-login-lender" id="cwSanctionUploadLender"><i class="bi bi-bank2"></i> <span>—</span></div>
                 <div class="cw-existing-file" id="cwSanctionExistingFile"></div>
                 <label class="form-label" for="cwSanctionUploadAmount">Sanctioned amount <span class="text-danger">*</span></label>
-                <input type="number" name="sanction_amount" id="cwSanctionUploadAmount" class="form-control" required min="0.01" step="0.01" placeholder="Enter sanctioned amount">
+                <input type="text" name="sanction_amount" id="cwSanctionUploadAmount"
+                       class="form-control js-decimal" data-decimals="2" required
+                       inputmode="decimal" autocomplete="off" placeholder="Enter sanctioned amount">
                 <div class="form-text mb-3">Amount approved / sanctioned by the bank.</div>
                 <label class="form-label" for="cwSanctionUploadFile">Sanction file <span class="text-danger" id="cwSanctionFileRequiredMark">*</span></label>
                 <input type="file" name="file" id="cwSanctionUploadFile" class="form-control" required accept=".pdf,.jpg,.jpeg,.png,.webp">
@@ -609,7 +611,8 @@
                 <div class="row g-3">
                     <div class="col-md-4">
                         <label class="form-label">Sanctioned Amount <span class="text-danger">*</span></label>
-                        <input type="number" step="0.01" name="sanction_amount" class="form-control" required min="0.01">
+                        <input type="text" name="sanction_amount" class="form-control js-decimal" data-decimals="2"
+                               required inputmode="decimal" autocomplete="off" placeholder="0.00">
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">Sanction Date</label>
@@ -874,7 +877,23 @@
                     ? 'Leave empty to keep the current file, or choose a new file to replace it.'
                     : 'PDF or image, max 10 MB. Required before marking Sanction completed.';
             }
-            if (amountInput) amountInput.value = currentAmount;
+            if (amountInput) {
+                var amtNum = parseFloat(String(currentAmount).replace(/[^\d.\-]/g, ''));
+                if (isFinite(amtNum) && window.DecimalInput && typeof window.DecimalInput.formatIndian === 'function') {
+                    amountInput.value = window.DecimalInput.formatIndian(String(amtNum), 2, { forceDecimals: true });
+                } else if (isFinite(amtNum)) {
+                    try {
+                        amountInput.value = amtNum.toLocaleString('en-IN', {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                        });
+                    } catch (err) {
+                        amountInput.value = String(amtNum);
+                    }
+                } else {
+                    amountInput.value = currentAmount || '';
+                }
+            }
             if (note) note.value = currentNote;
             if (existing) {
                 if (fileName) {
@@ -890,7 +909,12 @@
                 if (nameSpan) nameSpan.textContent = lender;
                 else lenderEl.textContent = lender;
             }
-            setTimeout(function () { if (amountInput) amountInput.focus(); }, 180);
+            setTimeout(function () {
+                if (window.DecimalInput && typeof window.DecimalInput.init === 'function') {
+                    window.DecimalInput.init(sanctionUploadModal);
+                }
+                if (amountInput) amountInput.focus();
+            }, 180);
         });
     }
 

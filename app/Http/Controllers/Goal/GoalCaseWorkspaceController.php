@@ -1501,6 +1501,37 @@ class GoalCaseWorkspaceController extends Controller
         if ($postedBankCode !== '') {
             $br['bank_code'] = $postedBankCode;
         }
+        $postedBranch = trim((string) $request->input('bm_reco.bank_branch', $request->input('bank_branch', '')));
+        if ($postedBranch !== '') {
+            $br['bank_branch'] = $postedBranch;
+        }
+        $postedBm = is_array($request->input('bm_reco')) ? $request->input('bm_reco') : [];
+        foreach (['amount', 'recommended_amount', 'requirement', 'bank_code', 'bank_branch'] as $amtKey) {
+            if (array_key_exists($amtKey, $postedBm) && filled($postedBm[$amtKey] ?? null)) {
+                $br[$amtKey] = is_string($postedBm[$amtKey]) ? trim($postedBm[$amtKey]) : $postedBm[$amtKey];
+            }
+        }
+        // Fill code/branch from bank master when missing.
+        $bankId = (int) ($br['bank_id'] ?? 0);
+        if ($bankId > 0) {
+            $bank = \App\Models\GoalBank::query()->find($bankId);
+            if ($bank) {
+                if (! filled($br['suggested_bank'] ?? null)) {
+                    $br['suggested_bank'] = (string) $bank->name;
+                }
+                if (! filled($br['bank_code'] ?? null) && filled($bank->code)) {
+                    $br['bank_code'] = (string) $bank->code;
+                }
+                if (! filled($br['bank_branch'] ?? null) && filled($bank->branch)) {
+                    $br['bank_branch'] = (string) $bank->branch;
+                }
+            }
+        }
+        if ($msg = $this->recommendedAmountExceedsRequired($br)) {
+            return $this->ajaxFail([
+                'bm_reco.recommended_amount' => $msg,
+            ], 'recommendation');
+        }
 
         // Suggested Bank is optional at submit — BM/Cluster can select it during review if empty.
 
@@ -1644,6 +1675,12 @@ class GoalCaseWorkspaceController extends Controller
         if ($reviewAction === 'Rejected' && ! filled(trim((string) ($data['rejection_reason'] ?? '')))) {
             return $this->ajaxFail([
                 'rejection_reason' => 'Rejection reason is required.',
+            ], 'recommendation');
+        }
+
+        if ($msg = $this->recommendedAmountExceedsRequired($br)) {
+            return $this->ajaxFail([
+                'bm_reco.recommended_amount' => $msg,
             ], 'recommendation');
         }
 
@@ -1832,12 +1869,31 @@ class GoalCaseWorkspaceController extends Controller
         $recommendedAmt = \App\Helpers\MoneyFormatter::parseAmount($br['recommended_amount'] ?? null);
         if ($recommendedAmt === null || (float) $recommendedAmt <= 0) {
             $missing[] = 'Recommended Amount';
+        } elseif ($requiredAmt !== null && (float) $recommendedAmt > ((float) $requiredAmt + 0.009)) {
+            $missing[] = 'Recommended Amount (must be ≤ Required Amount)';
         }
         if (! filled($br['requirement'] ?? null)) {
             $missing[] = 'Product';
         }
 
         return $missing;
+    }
+
+    /**
+     * Recommended amount must be ≤ required amount when both are present.
+     */
+    protected function recommendedAmountExceedsRequired(array $br): ?string
+    {
+        $requiredAmt = \App\Helpers\MoneyFormatter::parseAmount($br['amount'] ?? $br['required_amount'] ?? null);
+        $recommendedAmt = \App\Helpers\MoneyFormatter::parseAmount($br['recommended_amount'] ?? null);
+        if ($requiredAmt === null || $recommendedAmt === null) {
+            return null;
+        }
+        if ((float) $recommendedAmt > ((float) $requiredAmt + 0.009)) {
+            return 'Recommended amount must be less than or equal to required amount.';
+        }
+
+        return null;
     }
 
     /** Prefill Branch MIS / report pack from recommendation bank details. */

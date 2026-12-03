@@ -2858,6 +2858,44 @@
             if (typeof bindAllDobAge === 'function') bindAllDobAge();
         }
 
+        function parseMoneyInput(v) {
+            var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
+            return isFinite(n) ? n : null;
+        }
+
+        function validateRecommendedAmount(form) {
+            var reqEl = document.getElementById('cwBmRequiredAmount');
+            var recEl = document.getElementById('cwBmRecommendedAmount');
+            if (!reqEl || !recEl) return true;
+            // Only gate recommendation-related forms.
+            var recoForms = {
+                cwRecommendationForm: 1,
+                cwBmRecoSubmitForm: 1,
+                cwBmRecoApproveForm: 1
+            };
+            if (!form || !recoForms[form.id]) return true;
+            var requiredAmt = parseMoneyInput(reqEl.value);
+            var recommendedAmt = parseMoneyInput(recEl.value);
+            if (requiredAmt === null || recommendedAmt === null) return true;
+            if (recommendedAmt <= requiredAmt + 0.009) return true;
+
+            var msg = 'Recommended amount must be less than or equal to required amount.';
+            applyErrors(form, { 'bm_reco.recommended_amount': msg });
+            if (window.Swal && typeof Swal.fire === 'function') {
+                var theme = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#009B80';
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Invalid recommended amount',
+                    text: msg,
+                    confirmButtonColor: theme,
+                    confirmButtonText: 'OK'
+                }).then(function () {
+                    try { recEl.focus(); } catch (e) {}
+                });
+            }
+            return false;
+        }
+
         function submitAjaxForm(form) {
             if (form.id === 'cwWorkspaceForm') {
                 var nameEl = form.querySelector('[name="customer_details[applicant][name]"]');
@@ -2866,6 +2904,10 @@
                 var hiddenMob = document.getElementById('cw_mobile');
                 if (nameEl && hiddenName && nameEl.value) hiddenName.value = nameEl.value;
                 if (mobEl && hiddenMob && mobEl.value) hiddenMob.value = mobEl.value;
+            }
+
+            if (!validateRecommendedAmount(form)) {
+                return;
             }
 
             clearFieldErrors(form);
@@ -3165,21 +3207,89 @@
         var $code = jQuery('#cwBmBankCode');
         var $branch = jQuery('#cwBmBankBranch');
 
-        function applyBank(data) {
-            var name = (data && (data.name || data.text)) ? String(data.name || data.text) : '';
-            var code = (data && data.code) ? String(data.code) : '';
-            var branch = (data && data.branch) ? String(data.branch) : '';
+        function todayRecoDate() {
+            var d = new Date();
+            var dd = String(d.getDate()).padStart(2, '0');
+            var mm = String(d.getMonth() + 1).padStart(2, '0');
+            var yyyy = d.getFullYear();
+            return dd + '-' + mm + '-' + yyyy;
+        }
+
+        function stampBankRecommendedBy() {
+            var byEl = document.getElementById('cwBmRecoBy');
+            var dateEl = document.getElementById('cwBmRecoDate');
+            if (byEl) {
+                var authName = String(byEl.getAttribute('data-auth-name') || '').trim();
+                if (authName) byEl.value = authName;
+            }
+            if (dateEl && !dateEl.readOnly && !dateEl.disabled) {
+                var next = todayRecoDate();
+                dateEl.value = next;
+                try {
+                    if (dateEl._flatpickr) {
+                        dateEl._flatpickr.setDate(next, true, 'd-m-Y');
+                    } else {
+                        dateEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    }
+                } catch (e) {
+                    dateEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+        }
+
+        function parseBankLabel(text) {
+            var raw = String(text || '').trim();
+            var m = raw.match(/^(.*)\s*\(([^)]+)\)\s*$/);
+            if (m) {
+                return { name: String(m[1] || '').trim(), code: String(m[2] || '').trim() };
+            }
+            return { name: raw, code: '' };
+        }
+
+        function applyBank(data, opts) {
+            opts = opts || {};
+            var rawText = (data && (data.text || data.name)) ? String(data.text || data.name) : '';
+            var parsed = parseBankLabel(rawText);
+            var name = (data && data.name) ? String(data.name) : parsed.name;
+            var code = (data && data.code != null && String(data.code) !== '') ? String(data.code) : parsed.code;
+            var branch = (data && data.branch != null) ? String(data.branch) : '';
             var id = (data && data.id != null && data.id !== '') ? String(data.id) : '';
-            if (name && name.indexOf(' (') !== -1 && !data.name) {
+            // Select2 change events often drop custom fields (code/branch) and only keep id/text.
+            // Never wipe values that were already filled from a full select payload.
+            if (!code) code = String($code.val() || '').trim();
+            if (!branch && $branch.length) {
+                // Keep user/master branch unless this payload explicitly clears it.
+                if (!(data && Object.prototype.hasOwnProperty.call(data, 'branch'))) {
+                    branch = String($branch.val() || '').trim();
+                }
+            }
+            if (name && name.indexOf(' (') !== -1 && !(data && data.name)) {
                 name = name.replace(/\s*\([^)]*\)\s*$/, '');
             }
-            $id.val(id);
-            $name.val(name);
-            $nameDisplay.val(name);
-            $code.val(code);
-            if ($branch.length) {
+            if (id) $id.val(id);
+            if (name) {
+                $name.val(name);
+                $nameDisplay.val(name);
+            }
+            if (code) $code.val(code);
+            if ($branch.length && (branch || (data && Object.prototype.hasOwnProperty.call(data, 'branch')))) {
                 $branch.val(branch);
                 $branch.data('from-master', branch ? 1 : 0);
+            }
+            // Keep option data attrs in sync so later syncBankFromSelect still has code/branch.
+            var selected = $sel.find('option:selected');
+            if (selected.length) {
+                if (name) selected.attr('data-name', name);
+                if (code) selected.attr('data-code', code);
+                if (branch || (data && Object.prototype.hasOwnProperty.call(data, 'branch'))) {
+                    selected.attr('data-branch', branch);
+                }
+                if (name || code) {
+                    selected.text(code ? (name + ' (' + code + ')') : name);
+                }
+            }
+            if (opts.stamp === true && (id || name)) {
+                stampBankRecommendedBy();
             }
         }
 
@@ -3194,7 +3304,12 @@
             }
         }
 
-        function syncBankFromSelect() {
+        function syncBankFromSelect(opts) {
+            opts = opts || {};
+            var selected = $sel.find('option:selected');
+            var optName = selected.length ? String(selected.attr('data-name') || selected.data('name') || '') : '';
+            var optCode = selected.length ? String(selected.attr('data-code') || selected.data('code') || '') : '';
+            var optBranch = selected.length ? String(selected.attr('data-branch') || selected.data('branch') || '') : '';
             var data = null;
             try {
                 data = $sel.select2('data');
@@ -3203,18 +3318,23 @@
                 data = null;
             }
             if (data && (data.id != null && String(data.id) !== '')) {
-                applyBank(data);
+                applyBank({
+                    id: data.id,
+                    text: data.text || optName,
+                    name: data.name || optName || undefined,
+                    code: (data.code != null && String(data.code) !== '') ? data.code : optCode,
+                    branch: (data.branch != null && String(data.branch) !== '') ? data.branch : optBranch
+                }, opts);
                 return;
             }
-            var selected = $sel.find('option:selected');
             if (selected.length && selected.val()) {
                 applyBank({
                     id: selected.val(),
-                    name: selected.data('name') || selected.text(),
-                    code: selected.data('code') || '',
-                    branch: selected.data('branch') || '',
+                    name: optName || undefined,
+                    code: optCode,
+                    branch: optBranch,
                     text: selected.text()
-                });
+                }, opts);
             }
         }
 
@@ -3244,7 +3364,9 @@
                 ['bm_reco[banker_mail]', fieldVal('#cwBmBankerMail')],
                 ['bm_reco[amount]', fieldVal('#cwBmRequiredAmount')],
                 ['bm_reco[recommended_amount]', fieldVal('#cwBmRecommendedAmount')],
-                ['bm_reco[requirement]', requirementVal]
+                ['bm_reco[requirement]', requirementVal],
+                ['bm_reco[by]', fieldVal('#cwBmRecoBy')],
+                ['bm_reco[date]', fieldVal('#cwBmRecoDate')]
             ].forEach(function (pair) {
                 var input = form.querySelector('input[name="' + pair[0] + '"]');
                 if (!input) {
@@ -3297,12 +3419,17 @@
         });
 
         $sel.on('select2:select', function (e) {
-            applyBank(e.params && e.params.data ? e.params.data : null);
+            applyBank(e.params && e.params.data ? e.params.data : null, { stamp: true });
         });
         $sel.on('select2:clear', clearBank);
-        $sel.on('change', syncBankFromSelect);
+        $sel.on('change', function () {
+            // User-driven change only (select2:select already stamps).
+            if ($sel.data('skip-stamp')) return;
+            syncBankFromSelect({ stamp: true });
+        });
 
-        syncBankFromSelect();
+        // Initial sync from existing selection — do not overwrite saved by/date.
+        syncBankFromSelect({ stamp: false });
 
         var submitForm = document.getElementById('cwBmRecoSubmitForm');
         if (submitForm) {
@@ -3324,6 +3451,33 @@
         if (recoForm) {
             recoForm.addEventListener('submit', ensureWorkspaceCarriesBank);
         }
+
+        function markRecommendedAmountValidity() {
+            var reqEl = document.getElementById('cwBmRequiredAmount');
+            var recEl = document.getElementById('cwBmRecommendedAmount');
+            if (!reqEl || !recEl) return;
+            var requiredAmt = parseFloat(String(reqEl.value || '').replace(/[^\d.\-]/g, ''));
+            var recommendedAmt = parseFloat(String(recEl.value || '').replace(/[^\d.\-]/g, ''));
+            var invalid = isFinite(requiredAmt) && isFinite(recommendedAmt) && recommendedAmt > requiredAmt + 0.009;
+            recEl.classList.toggle('is-invalid', invalid);
+            var hint = recEl.closest('div') && recEl.closest('div').parentElement
+                ? recEl.closest('div').parentElement.querySelector('.cw-field-hint')
+                : null;
+            if (hint) {
+                hint.classList.toggle('text-danger', invalid);
+                hint.textContent = invalid
+                    ? 'Recommended amount must be ≤ required amount.'
+                    : 'Must be less than or equal to required amount.';
+            }
+        }
+        ['cwBmRequiredAmount', 'cwBmRecommendedAmount'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            el.addEventListener('input', markRecommendedAmountValidity);
+            el.addEventListener('change', markRecommendedAmountValidity);
+            el.addEventListener('blur', markRecommendedAmountValidity);
+        });
+        markRecommendedAmountValidity();
 
         var rejectBtn = document.getElementById('cwBmRecoRejectBtn');
         if (rejectBtn) {

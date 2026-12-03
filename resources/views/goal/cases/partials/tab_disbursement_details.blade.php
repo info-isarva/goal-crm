@@ -947,7 +947,10 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
 
 @if($canEdit && $disbApp && $sanctionDone && ! $disbReported)
 @php
-    $modalAmount = $disb['amount'] ?? '';
+    $modalAmountRaw = $disb['amount'] ?? '';
+    $modalAmount = ($modalAmountRaw !== '' && $modalAmountRaw !== null && is_numeric($modalAmountRaw))
+        ? \App\Helpers\MoneyFormatter::formatIndian((float) $modalAmountRaw, 2)
+        : '';
     $modalPayin = $disb['payin_pct'] ?? $defaultPayin;
     $modalPayout = $disb['payout_pct'] ?? $defaultPayout;
     $modalDate = $disb['disbursed_on'] ?? now()->toDateString();
@@ -1008,7 +1011,10 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label" for="cwDisbAmount">Disbursed amount <span class="text-danger">*</span></label>
-                        <input type="text" name="amount" id="cwDisbAmount" class="form-control js-cw-disb-calc js-cw-num-only" required inputmode="decimal" autocomplete="off" value="{{ $modalAmount }}" placeholder="0.00">
+                        <input type="text" name="amount" id="cwDisbAmount"
+                               class="form-control js-cw-disb-calc js-decimal"
+                               data-decimals="2" required inputmode="decimal" autocomplete="off"
+                               value="{{ $modalAmount }}" placeholder="0.00">
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="cwDisbDate">Disbursement date <span class="text-danger">*</span></label>
@@ -1049,6 +1055,10 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         if (!isFinite(n)) return '—';
         return '₹ ' + Math.round(n).toLocaleString('en-IN');
     }
+    function parseNum(v) {
+        var n = parseFloat(String(v == null ? '' : v).replace(/[^\d.\-]/g, ''));
+        return isFinite(n) ? n : NaN;
+    }
     function sanitizeNum(el) {
         if (!el) return;
         var raw = String(el.value || '');
@@ -1060,9 +1070,9 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         if (cleaned !== raw) el.value = cleaned;
     }
     function recalc() {
-        var amount = parseFloat(document.getElementById('cwDisbAmount')?.value || '');
-        var payin = parseFloat(document.getElementById('cwDisbPayin')?.value || '');
-        var payout = parseFloat(document.getElementById('cwDisbPayout')?.value || '');
+        var amount = parseNum(document.getElementById('cwDisbAmount')?.value || '');
+        var payin = parseNum(document.getElementById('cwDisbPayin')?.value || '');
+        var payout = parseNum(document.getElementById('cwDisbPayout')?.value || '');
         var payinAmt = (isFinite(amount) && isFinite(payin)) ? (amount * payin / 100) : NaN;
         var payoutAmt = (isFinite(amount) && isFinite(payout)) ? (amount * payout / 100) : NaN;
         var net = (isFinite(payinAmt) && isFinite(payoutAmt)) ? (payinAmt - payoutAmt) : NaN;
@@ -1073,7 +1083,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         if (elPayout) elPayout.textContent = money(payoutAmt);
         if (elNet) elNet.textContent = money(net);
     }
-    document.querySelectorAll('.js-cw-num-only').forEach(function (el) {
+    document.querySelectorAll('#cwDisbursementDetailsModal .js-cw-num-only').forEach(function (el) {
         el.addEventListener('input', function () {
             sanitizeNum(el);
             recalc();
@@ -1084,7 +1094,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         });
         el.addEventListener('change', recalc);
     });
-    document.querySelectorAll('.js-cw-disb-calc:not(.js-cw-num-only)').forEach(function (el) {
+    document.querySelectorAll('#cwDisbursementDetailsModal .js-cw-disb-calc').forEach(function (el) {
         el.addEventListener('input', recalc);
         el.addEventListener('change', recalc);
     });
@@ -1094,6 +1104,9 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
             var btn = e.relatedTarget;
             var focus = btn ? (btn.getAttribute('data-focus') || 'amount') : 'amount';
             setTimeout(function () {
+                if (window.DecimalInput && typeof window.DecimalInput.init === 'function') {
+                    window.DecimalInput.init(modal);
+                }
                 recalc();
                 var map = { amount: 'cwDisbAmount', payin: 'cwDisbPayin', payout: 'cwDisbPayout' };
                 var id = map[focus] || 'cwDisbAmount';

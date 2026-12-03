@@ -1073,11 +1073,12 @@ body.ll-status-open{overflow:hidden}
                             @endif
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label" for="create_follow_up_at">Follow-up <span class="req" id="create_follow_req" style="display:none;">*</span></label>
+                            <label class="form-label" for="create_follow_up_at">Follow-up date &amp; time <span class="req" id="create_follow_req" style="display:none;">*</span></label>
                             <input type="text" name="follow_up_at" id="create_follow_up_at"
                                    class="form-control js-datetimepicker" data-min-date="today"
-                                   value="{{ old('follow_up_at') }}" placeholder="dd-mm-yyyy hh:mm" autocomplete="off">
-                            <div class="form-text text-muted" style="font-size:.72rem;">Required when disposition maps to Future / Callback.</div>
+                                   value="{{ old('follow_up_at', now()->format('Y-m-d H:i')) }}"
+                                   placeholder="dd-mm-yyyy --:--" autocomplete="off">
+                            <div class="form-text text-muted" style="font-size:.72rem;">Defaults to now. Required when disposition maps to Future / Callback.</div>
                             @error('follow_up_at')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                         <div class="col-md-6">
@@ -1447,6 +1448,25 @@ body.ll-status-open{overflow:hidden}
         window.jQuery(document).on('change', '#create_disposition', syncCreateDisposition);
     }
     syncCreateDisposition();
+
+    function stampCreateFollowUpNow() {
+        if (!followUpEl) return;
+        const d = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        // Match flatpickr / VRM datetime value format: Y-m-d H:i
+        const nowStr = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+            + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        if (followUpEl._flatpickr) followUpEl._flatpickr.setDate(nowStr, true);
+        else followUpEl.value = nowStr;
+    }
+
+    const createLeadModalEl = document.getElementById('createLeadModal');
+    createLeadModalEl?.addEventListener('shown.bs.modal', function () {
+        syncCreateDisposition();
+        if (!@json($errors->has('follow_up_at'))) {
+            stampCreateFollowUpNow();
+        }
+    });
 
     const mobileEl = document.getElementById('create_mobile');
     const matchBox = document.getElementById('create_party_matches');
