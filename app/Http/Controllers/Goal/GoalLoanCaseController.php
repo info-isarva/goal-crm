@@ -2189,12 +2189,18 @@ class GoalLoanCaseController extends Controller
         $hasBank = $nextBankKey !== '' && $nextBankKey !== '||';
         $bankChanged = $hasBank && $nextBankKey !== $prevBankKey;
         $firstSelect = $hasBank && ($prevBankKey === '' || $prevBankKey === '||');
+        // Bank present but Recommended by never saved (common on direct submit/approve).
+        $missingSelector = $hasBank && $prevBy === '';
 
-        // Bank actually selected or changed → stamp current user.
-        if ($firstSelect || $bankChanged) {
+        // Bank selected/changed, or first time filling missing by → stamp current user.
+        if ($firstSelect || $bankChanged || $missingSelector) {
             $incoming['by'] = (string) ($authUser->name ?? '');
             $incoming['by_user_id'] = (int) ($authUser->id ?? 0);
-            $incoming['date'] = now()->format('d-m-Y');
+            if ($firstSelect || $bankChanged || $prevDate === '') {
+                $incoming['date'] = now()->format('d-m-Y');
+            } elseif ($prevDate !== '') {
+                $incoming['date'] = $prevDate;
+            }
 
             return $incoming;
         }

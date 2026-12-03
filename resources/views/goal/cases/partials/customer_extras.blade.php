@@ -355,7 +355,7 @@
                                        name="bm_reco[recommended_amount]" value="{{ $recommendedAmountValue }}"
                                        placeholder="Recommended amount" {{ $roCore }}>
                             </div>
-                            <div class="cw-field-hint">Must be less than or equal to required amount.</div>
+                            <div class="cw-field-hint">Optional. If filled, must be ≤ required amount.</div>
                         </div>
                         <div>
                             <label class="cw-label">Requirement</label>

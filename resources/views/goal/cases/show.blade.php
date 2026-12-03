@@ -3237,17 +3237,23 @@
             var dateEl = document.getElementById('cwBmRecoDate');
             var prevKey = dateEl ? String(dateEl.getAttribute('data-prev-bank-key') || '') : '';
             var nextKey = currentBankKey();
-            var bankChanged = nextKey !== '' && nextKey !== '||' && nextKey !== prevKey;
-            if (!force && !bankChanged) return;
+            var hasBank = nextKey !== '' && nextKey !== '||';
+            var bankChanged = hasBank && nextKey !== prevKey;
+            var byEmpty = byEl && !String(byEl.value || '').trim();
+            var dateEmpty = dateEl && !String(dateEl.value || '').trim();
+            // Stamp on bank change, or when submitting/approving with bank but by/date still blank.
+            if (!force && !bankChanged && !(hasBank && byEmpty)) return;
+            if (!hasBank) return;
 
-            if (byEl) {
+            // Never overwrite an existing Recommended by unless the bank changed.
+            if (byEl && (bankChanged || byEmpty)) {
                 var authName = String(byEl.getAttribute('data-auth-name') || '').trim();
                 if (authName) {
                     byEl.value = authName;
                     byEl.setAttribute('data-by-locked', '1');
                 }
             }
-            if (dateEl && !dateEl.readOnly && !dateEl.disabled) {
+            if (dateEl && (bankChanged || dateEmpty)) {
                 var next = todayRecoDate();
                 dateEl.value = next;
                 dateEl.setAttribute('data-prev-bank-key', nextKey);
@@ -3260,6 +3266,8 @@
                 } catch (e) {
                     dateEl.dispatchEvent(new Event('change', { bubbles: true }));
                 }
+            } else if (dateEl && hasBank) {
+                dateEl.setAttribute('data-prev-bank-key', nextKey);
             }
         }
 
@@ -3372,6 +3380,8 @@
         function ensureFormCarriesBank(form) {
             if (!form) return;
             syncBankFromSelect();
+            // Direct submit/approve without Save — stamp by/date if bank is set but fields empty.
+            stampBankRecommendedBy(true);
             var requirementEl = document.getElementById('cwBmRequirement');
             var requirementVal = '';
             if (requirementEl) {
@@ -3493,7 +3503,7 @@
                 hint.classList.toggle('text-danger', invalid);
                 hint.textContent = invalid
                     ? 'Recommended amount must be ≤ required amount.'
-                    : 'Must be less than or equal to required amount.';
+                    : 'Optional. If filled, must be ≤ required amount.';
             }
         }
         ['cwBmRequiredAmount', 'cwBmRecommendedAmount'].forEach(function (id) {

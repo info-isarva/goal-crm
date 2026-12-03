@@ -1480,7 +1480,8 @@ class GoalCaseWorkspaceController extends Controller
             return $redirect;
         }
 
-        $br = is_array($case->bm_reco) ? $case->bm_reco : [];
+        $prevBr = is_array($case->bm_reco) ? $case->bm_reco : [];
+        $br = $prevBr;
         $status = $this->normalizeRecoStatus((string) ($br['approval_status'] ?? $br['status'] ?? 'Draft'));
         if (! in_array($status, ['Draft', 'Rejected'], true)) {
             return $this->ajaxFail([
@@ -1506,8 +1507,12 @@ class GoalCaseWorkspaceController extends Controller
             $br['bank_branch'] = $postedBranch;
         }
         $postedBm = is_array($request->input('bm_reco')) ? $request->input('bm_reco') : [];
-        foreach (['amount', 'recommended_amount', 'requirement', 'bank_code', 'bank_branch'] as $amtKey) {
-            if (array_key_exists($amtKey, $postedBm) && filled($postedBm[$amtKey] ?? null)) {
+        foreach (['amount', 'recommended_amount', 'requirement', 'bank_code', 'bank_branch', 'banker_name', 'banker_contact', 'banker_mail', 'remarks'] as $amtKey) {
+            if (! array_key_exists($amtKey, $postedBm)) {
+                continue;
+            }
+            // Recommended Amount may be submitted empty; other fields keep previous when blank.
+            if ($amtKey === 'recommended_amount' || filled($postedBm[$amtKey] ?? null)) {
                 $br[$amtKey] = is_string($postedBm[$amtKey]) ? trim($postedBm[$amtKey]) : $postedBm[$amtKey];
             }
         }
@@ -1559,7 +1564,9 @@ class GoalCaseWorkspaceController extends Controller
 
         $sendToCluster = $bmSubmittingToCluster || $assigneeResubmitToCluster || ($isSuper && $isBm);
 
-        // Do not overwrite Bank Recommended by — that is stamped when bank is selected.
+        // Stamp Bank Recommended by / date from bank select (or fill if still empty).
+        $br = $this->stampBmRecoBankSelector($br, $prevBr, $status, $user);
+
         $br['submitted_at'] = now()->toDateTimeString();
         $br['submitted_by'] = (string) ($user->name ?? '');
         $br['submitted_by_id'] = (int) $user->id;
@@ -1635,7 +1642,8 @@ class GoalCaseWorkspaceController extends Controller
         ]);
         $reviewAction = (string) ($data['review_action'] ?? $request->input('action') ?? '');
 
-        $br = is_array($case->bm_reco) ? $case->bm_reco : [];
+        $prevBr = is_array($case->bm_reco) ? $case->bm_reco : [];
+        $br = $prevBr;
         $status = $this->normalizeRecoStatus((string) ($br['approval_status'] ?? $br['status'] ?? 'Draft'));
 
         $role = (int) ($user->crm_role_type ?? -1);
@@ -1670,13 +1678,20 @@ class GoalCaseWorkspaceController extends Controller
         $coreKeys = [
             'bank_id', 'suggested_bank', 'bank_code', 'bank_branch',
             'banker_name', 'banker_contact', 'banker_mail',
-            'amount', 'recommended_amount', 'requirement',
+            'amount', 'recommended_amount', 'requirement', 'remarks',
         ];
         foreach ($coreKeys as $key) {
-            if (array_key_exists($key, $postedBm)) {
+            if (! array_key_exists($key, $postedBm)) {
+                continue;
+            }
+            // Recommended Amount is optional and may be cleared; other blank posts keep previous.
+            if ($key === 'recommended_amount' || filled($postedBm[$key] ?? null)) {
                 $br[$key] = is_string($postedBm[$key]) ? trim($postedBm[$key]) : $postedBm[$key];
             }
         }
+
+        // Stamp Bank Recommended by / date when bank selected/changed or still empty.
+        $br = $this->stampBmRecoBankSelector($br, $prevBr, $status, $user);
 
         if ($reviewAction === 'Rejected' && ! filled(trim((string) ($data['rejection_reason'] ?? '')))) {
             return $this->ajaxFail([
@@ -1827,6 +1842,55 @@ class GoalCaseWorkspaceController extends Controller
         return $this->ajaxOk($msg, $tab);
     }
 
+    /**
+     * Stamp "Bank Recommended by" / date to the user who selects or changes the bank.
+     * Also fills when bank is present but by was never saved (direct submit/approve).
+     *
+     * @param  array<string, mixed>  $incoming
+     * @param  array<string, mixed>  $previous
+     * @return array<string, mixed>
+     */
+    protected function stampBmRecoBankSelector(array $incoming, array $previous, string $prevStatus, $authUser): array
+    {
+        $prevBy = trim((string) ($previous['by'] ?? $previous['recommended_by'] ?? ''));
+        $prevById = (int) ($previous['by_user_id'] ?? 0);
+        $prevDate = trim((string) ($previous['date'] ?? ''));
+        $prevBankKey = strtolower(trim(
+            (string) ($previous['bank_id'] ?? '').'|'.(string) ($previous['suggested_bank'] ?? '').'|'.(string) ($previous['bank_code'] ?? '')
+        ));
+        $nextBankKey = strtolower(trim(
+            (string) ($incoming['bank_id'] ?? '').'|'.(string) ($incoming['suggested_bank'] ?? '').'|'.(string) ($incoming['bank_code'] ?? '')
+        ));
+        $hasBank = $nextBankKey !== '' && $nextBankKey !== '||';
+        $bankChanged = $hasBank && $nextBankKey !== $prevBankKey;
+        $firstSelect = $hasBank && ($prevBankKey === '' || $prevBankKey === '||');
+        $missingSelector = $hasBank && $prevBy === '';
+
+        if ($firstSelect || $bankChanged || $missingSelector) {
+            $incoming['by'] = (string) ($authUser->name ?? '');
+            $incoming['by_user_id'] = (int) ($authUser->id ?? 0);
+            if ($firstSelect || $bankChanged || $prevDate === '') {
+                $incoming['date'] = now()->format('d-m-Y');
+            } elseif ($prevDate !== '') {
+                $incoming['date'] = $prevDate;
+            }
+
+            return $incoming;
+        }
+
+        if ($prevBy !== '') {
+            $incoming['by'] = $prevBy;
+            if ($prevById > 0) {
+                $incoming['by_user_id'] = $prevById;
+            }
+        }
+        if ($prevDate !== '') {
+            $incoming['date'] = $prevDate;
+        }
+
+        return $incoming;
+    }
+
     /** Legacy "Submitted" = Pending BM. */
     protected function normalizeRecoStatus(string $status): string
     {
@@ -1872,10 +1936,14 @@ class GoalCaseWorkspaceController extends Controller
         if ($requiredAmt === null || (float) $requiredAmt <= 0) {
             $missing[] = 'Required Amount';
         }
+        // Recommended Amount is optional; only validate ≤ Required when filled.
         $recommendedAmt = \App\Helpers\MoneyFormatter::parseAmount($br['recommended_amount'] ?? null);
-        if ($recommendedAmt === null || (float) $recommendedAmt <= 0) {
-            $missing[] = 'Recommended Amount';
-        } elseif ($requiredAmt !== null && (float) $recommendedAmt > ((float) $requiredAmt + 0.009)) {
+        if (
+            $recommendedAmt !== null
+            && (float) $recommendedAmt > 0
+            && $requiredAmt !== null
+            && (float) $recommendedAmt > ((float) $requiredAmt + 0.009)
+        ) {
             $missing[] = 'Recommended Amount (must be ≤ Required Amount)';
         }
         if (! filled($br['requirement'] ?? null)) {
