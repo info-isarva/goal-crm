@@ -35,6 +35,18 @@ class GoalPmsItem extends Model
         'On Hold',
     ];
 
+    /** Loan Cases → PMS Review tab: open cycle + approve/reject outcomes. */
+    public const CASE_LIST_PMS_STATUSES = [
+        'Pending',
+        'Pending Verification',
+        'In Progress',
+        'Awaiting Bank Reply',
+        'On Hold',
+        'Verified',
+        'Rejected',
+        'Closed',
+    ];
+
     protected $table = 'goal_pms_items';
 
     protected $fillable = [

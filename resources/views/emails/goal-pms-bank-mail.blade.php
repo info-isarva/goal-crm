@@ -5,6 +5,7 @@
 
 ## Customer details
 - **Customer name:** {{ $snapshot['customer_name'] ?? ($case->customer_name ?: '—') }}
+- **Bank Login ID:** {{ $snapshot['bank_login_id'] ?? '—' }}
 - **Loan account number:** {{ $snapshot['loan_account_number'] ?? '—' }}
 - **Loan disbursement amount:** {{ $snapshot['disbursement_amount'] ?? '—' }}
 - **Disbursement date:** {{ $snapshot['disbursement_date'] ?? '—' }}

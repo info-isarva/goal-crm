@@ -88,15 +88,34 @@ class GoalLoanCase extends Model
         return $this->pmsItems()->whereIn('status', GoalPmsItem::REVIEW_STATUSES)->exists();
     }
 
+    public function hasPmsVerified(): bool
+    {
+        if ($this->relationLoaded('pmsItems')) {
+            return $this->pmsItems->contains(
+                fn ($item) => in_array($item->status, ['Verified', 'Closed'], true)
+            );
+        }
+
+        return $this->pmsItems()->whereIn('status', ['Verified', 'Closed'])->exists();
+    }
+
     /**
      * Loan-list / hero label when PMS queue drives the visible stage.
      */
     public function pmsProgressLabel(): ?string
     {
+        // Active PMS cycle first.
+        if ($this->hasPmsInReview()) {
+            return 'PMS Review Progress';
+        }
+        // Terminal outcomes stay under PMS Review tab, with clear labels.
+        if ($this->hasPmsVerified()) {
+            return 'Verified';
+        }
         if ($this->hasPmsRejected()) {
             return 'PMS Rejected';
         }
-        if ($this->hasPmsInReview() || $this->status === 'PMS') {
+        if ($this->status === 'PMS') {
             return 'PMS Review Progress';
         }
 

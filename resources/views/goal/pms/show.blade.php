@@ -2157,7 +2157,7 @@ body.pms-drawer-open{overflow:hidden}
                 <div>
                     <div class="mc-name">{{ $mailCustomerSnapshot['customer_name'] ?? '—' }}</div>
                     <div class="mc-sub">
-                        A/c {{ $mailCustomerSnapshot['loan_account_number'] ?? '—' }}
+                        Login ID {{ $mailCustomerSnapshot['bank_login_id'] ?? ($mailCustomerSnapshot['loan_account_number'] ?? '—') }}
                         · {{ $mailCustomerSnapshot['disbursement_amount'] ?? '—' }}
                         · {{ $mailCustomerSnapshot['disbursement_date'] ?? '—' }}
                     </div>

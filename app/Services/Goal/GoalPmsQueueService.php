@@ -429,12 +429,27 @@ class GoalPmsQueueService
      */
     public function bankMailCustomerSnapshot(GoalPmsItem $item): array
     {
-        $item->loadMissing(['loanCase', 'disbursement']);
+        $item->loadMissing(['loanCase.bankApplications', 'disbursement']);
         $case = $item->loanCase;
         $disb = $item->disbursement;
         $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
 
+        // Prefer Branch MIS LAN; fall back to Bank Login ID (application_ref).
         $lan = trim((string) ($mis['lan_number'] ?? ''));
+        $bankLoginId = '';
+        if ($case) {
+            $bankLoginApp = $case->bankApplications
+                ?->sortByDesc('id')
+                ->first(fn ($ba) => filled($ba->application_ref));
+            $bankLoginId = trim((string) (
+                $bankLoginApp?->application_ref
+                ?: ($case->application_ref ?? '')
+            ));
+        }
+        if ($lan === '' && $bankLoginId !== '') {
+            $lan = $bankLoginId;
+        }
+
         $amount = $disb?->amount ?? ($mis['disb_amount'] ?? $mis['disb_amt'] ?? null);
         $dateRaw = $disb?->disbursed_on ?? ($mis['disb_date'] ?? null);
         $dateLabel = '—';
@@ -450,6 +465,7 @@ class GoalPmsQueueService
             'case_no' => (string) ($case?->case_no ?: '—'),
             'customer_name' => (string) ($case?->customer_name ?: '—'),
             'loan_account_number' => $lan !== '' ? $lan : '—',
+            'bank_login_id' => $bankLoginId !== '' ? $bankLoginId : '—',
             'disbursement_amount' => $amount !== null && $amount !== ''
                 ? '₹ '.number_format((float) $amount, 0)
                 : '—',
@@ -467,6 +483,7 @@ class GoalPmsQueueService
             ."Please find attached an empty Mail-to-Bank Excel template. Kindly fill all fields in the sheet and reply with the completed Excel.\n\n"
             ."Customer details:\n"
             .'- Customer name: '.$s['customer_name']."\n"
+            .'- Bank Login ID: '.$s['bank_login_id']."\n"
             .'- Loan account number: '.$s['loan_account_number']."\n"
             .'- Loan disbursement amount: '.$s['disbursement_amount']."\n"
             .'- Disbursement date: '.$s['disbursement_date']."\n"

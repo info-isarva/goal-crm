@@ -509,6 +509,7 @@
             'Bank Query' => 'bank-query',
             'Sanctioned' => 'sanctioned',
             'Disbursed', 'PMS' => 'disbursed',
+            'Verified' => 'sanctioned',
             'PMS Review Progress' => 'pending-approval',
             'Rejected', 'Closed', 'Reco Rejected', 'PMS Rejected' => 'rejected',
             'Ready for Login' => 'ready',
@@ -816,14 +817,14 @@
             <div class="col-6 col-md">
                 <a class="stat-tile tone-amber {{ $tab === 'pms_review' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('pms_review')) }}">
                     <span class="stat-icon"><i class="bi bi-shield-check"></i></span>
-                    <div class="stat-meta"><p class="stat-label">PMS Review</p><span class="stat-chip">In progress</span></div>
+                    <div class="stat-meta"><p class="stat-label">PMS Review</p><span class="stat-chip">Open / Approved / Rejected</span></div>
                     <div class="stat-value">{{ number_format($kpis['pms_review'] ?? 0) }}</div>
                 </a>
             </div>
             <div class="col-6 col-md">
                 <a class="stat-tile tone-red {{ $tab === 'rejected' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('rejected')) }}">
                     <span class="stat-icon"><i class="bi bi-x-lg"></i></span>
-                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">Case / Reco / PMS</span></div>
+                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">Case / Reco</span></div>
                     <div class="stat-value">{{ number_format($kpis['rejected']) }}</div>
                 </a>
             </div>
@@ -945,6 +946,8 @@
                             — open a case to work in <strong>{{ $moduleView['title'] ?? 'workspace' }}</strong>
                         @elseif(($tab ?? '') === 'pending_approval')
                             — recommendations awaiting BM or Cluster review
+                        @elseif(($tab ?? '') === 'pms_review')
+                            — PMS in progress, approved, or rejected
                         @elseif(($tab ?? '') === 'rejected')
                             — case rejected or recommendation rejected
                         @endif

@@ -159,7 +159,7 @@ class GoalLoanCaseController extends Controller
                     ->orWhereIn('bm_reco->status', $pendingApprovalStatuses);
             });
         };
-        // Case Rejected OR BM reco rejected OR PMS bank reject.
+        // Case Rejected OR BM reco rejected — PMS outcomes belong under PMS Review.
         $applyRejectedFilter = function ($query) {
             $query->where(function ($q) {
                 $q->where('status', 'Rejected')
@@ -169,17 +169,16 @@ class GoalLoanCaseController extends Controller
                                 $reco->where('bm_reco->approval_status', 'Rejected')
                                     ->orWhere('bm_reco->status', 'Rejected');
                             });
-                    })
-                    ->orWhereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
+                    });
             });
         };
-        // Cases currently in PMS review cycle (queued / mailed / awaiting bank).
+        // PMS Review: open cycle + Verified / Rejected / Closed outcomes.
         $applyPmsReviewFilter = function ($query) {
             $query->where(function ($q) {
                 $q->where('status', 'PMS')
                     ->orWhereHas(
                         'pmsItems',
-                        fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::REVIEW_STATUSES)
+                        fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::CASE_LIST_PMS_STATUSES)
                     );
             });
         };
@@ -246,8 +245,10 @@ class GoalLoanCaseController extends Controller
                                 });
                         });
                 });
-            } elseif (in_array($status, ['Reco Rejected', 'Rejected', 'PMS Rejected'], true)) {
+            } elseif (in_array($status, ['Reco Rejected', 'Rejected'], true)) {
                 $applyRejectedFilter($baseQuery);
+            } elseif ($status === 'PMS Rejected') {
+                $baseQuery->whereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
             } elseif (in_array($status, ['PMS Review Progress', 'PMS'], true)) {
                 $applyPmsReviewFilter($baseQuery);
             } else {
@@ -496,7 +497,7 @@ class GoalLoanCaseController extends Controller
                     $q->where('status', 'PMS')
                         ->orWhereHas(
                             'pmsItems',
-                            fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::REVIEW_STATUSES)
+                            fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::CASE_LIST_PMS_STATUSES)
                         );
                 });
             } elseif ($tab === 'rejected') {
@@ -508,8 +509,7 @@ class GoalLoanCaseController extends Controller
                                     $reco->where('bm_reco->approval_status', 'Rejected')
                                         ->orWhere('bm_reco->status', 'Rejected');
                                 });
-                        })
-                        ->orWhereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
+                        });
                 });
             }
         }
@@ -2506,7 +2506,7 @@ class GoalLoanCaseController extends Controller
         } elseif ($pmsVerifiedOnly || $status === 'PMS') {
             $idx = max($idx, $pmsIdx);
             $pmsStepState = 'done';
-            $pmsStepLabel = 'PMS';
+            $pmsStepLabel = $pmsVerifiedOnly ? 'Verified' : 'PMS';
         }
 
         // Map stage label -> first time case entered that status (from audit events / created_at).
