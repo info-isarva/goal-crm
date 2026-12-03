@@ -170,9 +170,9 @@
 .pms-page .pms-filter-actions .pd-btn-ghost{border:1.5px solid #009B80;color:#009B80;background:#fff}
 .pms-page .pms-filter-actions .pd-btn-ghost:hover{background:#ecfdf5;color:#007F68}
 
-/* Main layout: left = KPIs/tabs/filters/table, right = snapshot stack (aligned to top) */
+/* Queue layout: full-width KPIs/tabs/filters/table (case detail lives on PMS show) */
 .pms-page .pms-layout{
-    display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:14px;align-items:start
+    display:block
 }
 .pms-page .pms-main{display:flex;flex-direction:column;gap:12px;min-width:0}
 .pms-page .pms-side{

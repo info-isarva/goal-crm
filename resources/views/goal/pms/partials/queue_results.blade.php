@@ -201,13 +201,12 @@
                         @php
                             $case = $item->loanCase;
                             $disb = $item->disbursement;
-                            $isSel = $selected && (int)$selected->id === (int)$item->id;
                             $nextFu = $item->followups->first();
                         @endphp
-                        <tr class="{{ $isSel ? 'pms-row-active' : '' }}">
+                        <tr>
                             <td data-label="#">{{ $items->firstItem() + $i }}</td>
                             <td data-label="Case Reference">
-                                <a class="pd-case" href="{{ route('goal.pms.index', $qs(['selected' => $item->id])) }}" data-pms-nav>{{ $case?->case_no ?: '—' }}</a>
+                                <a class="pd-case" href="{{ route('goal.pms.show', $item) }}">{{ $case?->case_no ?: '—' }}</a>
                             </td>
                             <td data-label="Customer"><div class="pd-cust">{{ $case?->customer_name ?: '—' }}</div></td>
                             <td data-label="Product">{{ $case?->product ?: '—' }}</td>
@@ -231,7 +230,7 @@
                                         <i class="bi bi-eye"></i> View
                                     </a>
                                     @if($item->canMailBanker() && ! $item->hasBankMailBeenSent())
-                                        <a href="{{ route('goal.pms.show', $item) }}#mail-banker" class="pms-abtn verify" title="Send to banker">
+                                        <a href="{{ route('goal.pms.show', $item) }}#mail-bank" class="pms-abtn verify" title="Send to banker">
                                             <i class="bi bi-send"></i> Mail
                                         </a>
                                     @elseif($item->canCompleteVerification())
@@ -280,169 +279,4 @@
             </div>
         </div>
     </div>
-
-    <aside class="pms-side">
-        <div class="pms-panel pms-panel-snap">
-            <div class="pms-panel-h">
-                <h3 class="pms-panel-title"><span class="pms-hico"><i class="bi bi-file-earmark-text"></i></span> Selected Case Snapshot</h3>
-            </div>
-            <div class="pms-panel-b">
-                @if($selected)
-                    @php $sc = $selected->loanCase; $sd = $selected->disbursement; @endphp
-                    <div class="pms-snap-rows">
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Case Reference</p>
-                            <p class="pms-snap-v mono">{{ $sc?->case_no ?: '—' }}</p>
-                        </div>
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Customer</p>
-                            <p class="pms-snap-v">{{ $sc?->customer_name ?: '—' }}</p>
-                        </div>
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Product</p>
-                            <p class="pms-snap-v">{{ $sc?->product ?: '—' }}</p>
-                        </div>
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Branch</p>
-                            <p class="pms-snap-v">{{ $sc?->orgUnit?->name ?: '—' }}</p>
-                        </div>
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Verified Disbursement (PD-01)</p>
-                            <p class="pms-snap-v">{{ optional($sd?->disbursed_on)->format('d M Y') ?: '—' }}</p>
-                        </div>
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Disbursed Amount</p>
-                            <p class="pms-snap-v">{{ $sd ? $inr($sd->amount) : '—' }}</p>
-                        </div>
-                        <div class="pms-snap-row">
-                            <p class="pms-snap-k">Linked Loan Case</p>
-                            <p class="pms-snap-v">
-                                @if($sc)
-                                    <a href="{{ route('goal.cases.show', $sc) }}">{{ $sc->case_no }}</a>
-                                @else
-                                    —
-                                @endif
-                            </p>
-                        </div>
-                    </div>
-                    @if($sc)
-                        <a href="{{ route('goal.cases.show', $sc) }}" class="pms-view-case">
-                            <i class="bi bi-box-arrow-up-right"></i> View Loan Case
-                        </a>
-                    @endif
-                @else
-                    <div class="pd-muted">Select a case from the queue.</div>
-                @endif
-            </div>
-        </div>
-
-        <div class="pms-side-stack">
-        <div class="pms-panel">
-            <div class="pms-panel-h">
-                <h3 class="pms-panel-title"><span class="pms-hico"><i class="bi bi-list-check"></i></span> Portfolio Follow-ups</h3>
-                @if($selected)
-                    <a href="{{ route('goal.pms.show', $selected) }}#followups" class="pms-panel-link">+ Add Follow-up</a>
-                @endif
-            </div>
-            <div class="pms-panel-b">
-                @if(($selected?->followups ?? collect())->count())
-                    <div style="overflow-x:auto">
-                        <table class="pms-fu-table">
-                            <thead>
-                                <tr>
-                                    <th>#</th>
-                                    <th>Follow-up Task</th>
-                                    <th>Due Date</th>
-                                    <th>Owner</th>
-                                    <th>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach(($selected->followups ?? collect())->take(5) as $fi => $fu)
-                                    <tr>
-                                        <td>{{ $fi + 1 }}</td>
-                                        <td class="task">{{ $fu->subject }}</td>
-                                        <td>{{ $fu->scheduled_date?->format('d M Y') }}</td>
-                                        <td>{{ $fu->assignee?->name ?: '—' }}</td>
-                                        <td><span class="pd-pill {{ $fmtPill($fu->displayStatus()) }}">{{ $fu->displayStatus() }}</span></td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
-                    </div>
-                @else
-                    <div class="pd-muted">No follow-ups yet.</div>
-                @endif
-            </div>
-        </div>
-
-        <div class="pms-panel">
-            <div class="pms-panel-h">
-                <h3 class="pms-panel-title"><span class="pms-hico"><i class="bi bi-shield-check"></i></span> PD-01 Workflow (Post-Disbursement)</h3>
-            </div>
-            <div class="pms-panel-b">
-                <ul class="pms-wf">
-                    @forelse($workflow as $ev)
-                        @php
-                            $state = $ev['state'] ?? (!empty($ev['done']) ? 'done' : 'pending');
-                            $badgeClass = match ($ev['badge'] ?? null) {
-                                'On Hold' => '',
-                                'Eligible', 'Paid', 'Verified', 'Approved' => 'ok',
-                                default => (($ev['badge'] ?? null) ? 'info' : null),
-                            };
-                        @endphp
-                        <li class="{{ $state }}">
-                            <span class="pms-wf-dot">
-                                @if($state === 'done')
-                                    <i class="bi bi-check-lg"></i>
-                                @elseif($state === 'hold')
-                                    <i class="bi bi-pause-fill" style="font-size:.55rem"></i>
-                                @endif
-                            </span>
-                            <div class="pms-wf-main">
-                                <p class="pms-wf-title">{{ $ev['label'] }}</p>
-                                @if(!empty($ev['detail']))
-                                    <p class="pms-wf-detail">{{ $ev['detail'] }}</p>
-                                @endif
-                            </div>
-                            <div class="pms-wf-meta">
-                                <span class="pms-wf-time">{{ $ev['at'] ? \Carbon\Carbon::parse($ev['at'])->format('d M Y, h:i A') : '—' }}</span>
-                                @if(!empty($ev['badge']))
-                                    <span class="pms-wf-badge {{ $badgeClass }}">{{ $ev['badge'] }}</span>
-                                @endif
-                            </div>
-                        </li>
-                    @empty
-                        <li class="pending">
-                            <span class="pms-wf-dot"></span>
-                            <div class="pms-wf-main"><p class="pms-wf-detail">Select a case to view workflow.</p></div>
-                            <div></div>
-                        </li>
-                    @endforelse
-                </ul>
-            </div>
-        </div>
-
-        <div class="pms-panel">
-            <div class="pms-panel-h">
-                <h3 class="pms-panel-title"><span class="pms-hico"><i class="bi bi-clock-history"></i></span> Recent PMS Activity</h3>
-                @if($selected)
-                    <a href="{{ route('goal.pms.show', $selected) }}#activity" class="pms-panel-link">View All</a>
-                @endif
-            </div>
-            <div class="pms-panel-b">
-                <ul class="pms-act">
-                    @forelse(($selected?->activityLogs ?? collect())->take(6) as $log)
-                        <li>
-                            <div class="t">{{ $log->description }}</div>
-                            <div class="m">by {{ $log->user?->name ?: 'System' }} | {{ $log->created_at?->format('d M Y, h:i A') }}</div>
-                        </li>
-                    @empty
-                        <li><div class="m" style="padding-left:0">No activity yet.</div></li>
-                    @endforelse
-                </ul>
-            </div>
-        </div>
-        </div>{{-- /.pms-side-stack --}}
-    </aside>
 </div>

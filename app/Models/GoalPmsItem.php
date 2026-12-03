@@ -43,7 +43,11 @@ class GoalPmsItem extends Model
         'notes', 'follow_up_at', 'activity_type', 'referral_org_unit_id',
         'verified_by', 'verified_at',
         'bank_mail_sent_at', 'bank_mail_sent_by', 'bank_mail_to',
-        'bank_reject_reason', 'resubmitted_at',
+        'bank_mail_cc', 'bank_mail_subject', 'bank_mail_body',
+        'bank_reply_path', 'bank_reply_file_name', 'bank_reply_message',
+        'bank_reply_received_at', 'bank_reply_uploaded_by', 'bank_reply_data',
+        'bank_reject_reason', 'bank_reject_attachment_path', 'bank_reject_attachment_name',
+        'resubmitted_at',
     ];
 
     protected $casts = [
@@ -51,6 +55,8 @@ class GoalPmsItem extends Model
         'follow_up_at' => 'datetime',
         'verification_started_at' => 'datetime',
         'bank_mail_sent_at' => 'datetime',
+        'bank_reply_received_at' => 'datetime',
+        'bank_reply_data' => 'array',
         'resubmitted_at' => 'datetime',
     ];
 
@@ -77,6 +83,11 @@ class GoalPmsItem extends Model
     public function bankMailSender()
     {
         return $this->belongsTo(User::class, 'bank_mail_sent_by');
+    }
+
+    public function bankReplyUploader()
+    {
+        return $this->belongsTo(User::class, 'bank_reply_uploaded_by');
     }
 
     public function referralOrgUnit()
@@ -140,31 +151,65 @@ class GoalPmsItem extends Model
         ], true);
     }
 
-    /**
-     * Record bank reply (Verified / Rejected) only after mail was sent.
-     */
-    public function canRecordBankReply(): bool
+    public function hasBankReply(): bool
     {
-        if (! $this->hasBankMailBeenSent()) {
+        return filled($this->bank_reply_path) && $this->bank_reply_received_at !== null;
+    }
+
+    /**
+     * Upload / replace filled Excel from the bank (after mail; also after reject for corrected reply).
+     */
+    public function canUploadBankReply(): bool
+    {
+        if (! $this->hasBankMailBeenSent() || $this->status === 'Verified' || $this->status === 'Closed') {
             return false;
         }
 
-        return in_array($this->status, ['Awaiting Bank Reply', 'In Progress'], true);
+        return in_array($this->status, [
+            'Awaiting Bank Reply',
+            'In Progress',
+            'Rejected',
+            'On Hold',
+        ], true);
     }
 
+    /**
+     * Approve / Reject only after mail + bank reply Excel are recorded.
+     * Sending mail alone must never complete verification.
+     * After Reject, a new/corrected reply upload (→ In Progress) is required before deciding again.
+     */
     public function canCompleteVerification(): bool
     {
-        // New path: reply after mail.
-        if ($this->canRecordBankReply()) {
-            return true;
+        if (! in_array($this->status, ['In Progress', 'Awaiting Bank Reply', 'On Hold'], true)) {
+            return false;
         }
 
-        // Legacy: allow complete without mail only for On Hold / Rejected reopen until migrated.
-        return in_array($this->status, ['On Hold'], true) && $this->hasBankMailBeenSent();
+        return $this->hasBankMailBeenSent() && $this->hasBankReply();
     }
 
     public function canResubmitToPms(): bool
     {
         return $this->status === 'Rejected';
+    }
+
+    /**
+     * Processing step index for UI stepper: 1 mail, 2 reply, 3 review, 4 decision.
+     */
+    public function processingStep(): int
+    {
+        if ($this->status === 'Verified') {
+            return 4;
+        }
+        if ($this->status === 'Rejected' && $this->hasBankReply()) {
+            return 4;
+        }
+        if ($this->hasBankReply()) {
+            return 3;
+        }
+        if ($this->hasBankMailBeenSent()) {
+            return 2;
+        }
+
+        return 1;
     }
 }

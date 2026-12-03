@@ -3,6 +3,7 @@
 namespace App\Services\Goal;
 
 use App\Exports\GoalPmsBankMailExport;
+use App\Helpers\MoneyFormatter;
 use App\Mail\GoalPmsBankMail;
 use App\Models\GoalPmsActivityLog;
 use App\Models\GoalPmsAssignmentHistory;
@@ -13,11 +14,14 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
 
 class GoalPmsQueueService
@@ -301,9 +305,11 @@ class GoalPmsQueueService
     {
         if (! $item->canCompleteVerification()) {
             throw new RuntimeException(
-                $item->hasBankMailBeenSent()
-                    ? 'This PMS item cannot be verified in its current status.'
-                    : 'Send the Excel pack to the banker before recording Verified or Rejected.'
+                ! $item->hasBankMailBeenSent()
+                    ? 'Send the empty Excel template to the banker first.'
+                    : (! $item->hasBankReply()
+                        ? 'Upload the bank reply Excel before approving or rejecting.'
+                        : 'This PMS item cannot be verified in its current status.')
             );
         }
 
@@ -340,6 +346,14 @@ class GoalPmsQueueService
                 $updates['bank_reject_reason'] = $remarks;
                 $updates['verified_by'] = null;
                 $updates['verified_at'] = null;
+                if (! empty($data['bank_reject_attachment_path'])) {
+                    $updates['bank_reject_attachment_path'] = $data['bank_reject_attachment_path'];
+                    $updates['bank_reject_attachment_name'] = $data['bank_reject_attachment_name'] ?? null;
+                }
+            }
+
+            if ($result === 'Verified' && is_array($item->bank_reply_data) && $item->bank_reply_data !== []) {
+                $this->applyBankReplyToCaseMis($item, $item->bank_reply_data);
             }
 
             if ($result === 'Verified' && ! empty($data['follow_up_at'])) {
@@ -463,7 +477,10 @@ class GoalPmsQueueService
             'status' => 'Awaiting Bank Reply',
             'bank_mail_sent_at' => now(),
             'bank_mail_sent_by' => $actor->id,
-            'bank_mail_to' => $to.($ccList !== [] ? ' (cc: '.implode(', ', $ccList).')' : ''),
+            'bank_mail_to' => $to,
+            'bank_mail_cc' => $ccList !== [] ? implode(', ', $ccList) : null,
+            'bank_mail_subject' => $subject,
+            'bank_mail_body' => $body,
             'assigned_to' => $item->assigned_to ?: $actor->id,
             'verification_started_at' => $item->verification_started_at ?: now(),
         ]);
@@ -476,6 +493,299 @@ class GoalPmsQueueService
         ]);
 
         return $item->fresh();
+    }
+
+    /**
+     * Upload filled bank Excel reply, validate template columns, store file + parsed pairs.
+     * Does NOT mark Verified — only explicit Approve completes verification.
+     *
+     * @param  array{message?:string|null,received_at?:string|null}  $meta
+     */
+    public function recordBankReply(GoalPmsItem $item, User $actor, UploadedFile $file, array $meta = []): GoalPmsItem
+    {
+        if (! $item->canUploadBankReply()) {
+            throw new RuntimeException('Bank reply upload is not available for this PMS status. Send the empty template first.');
+        }
+
+        $parsed = $this->parseBankReplyExcel($file);
+        $receivedAt = ! empty($meta['received_at'])
+            ? Carbon::parse($meta['received_at'])
+            : now();
+        $message = trim((string) ($meta['message'] ?? ''));
+
+        $dir = 'goal/pms/'.$item->id.'/bank-replies';
+        $storedName = 'bank-reply-'.now()->format('Ymd-His').'.'.$file->getClientOriginalExtension();
+        $path = $file->storeAs($dir, $storedName, 'local');
+
+        if ($item->bank_reply_path && $item->bank_reply_path !== $path && Storage::disk('local')->exists($item->bank_reply_path)) {
+            Storage::disk('local')->delete($item->bank_reply_path);
+        }
+
+        $old = $item->status;
+        $item->update([
+            'status' => 'In Progress',
+            'bank_reply_path' => $path,
+            'bank_reply_file_name' => $file->getClientOriginalName(),
+            'bank_reply_message' => $message !== '' ? $message : null,
+            'bank_reply_received_at' => $receivedAt,
+            'bank_reply_uploaded_by' => $actor->id,
+            'bank_reply_data' => $parsed,
+            'assigned_to' => $item->assigned_to ?: $actor->id,
+            'verification_started_at' => $item->verification_started_at ?: now(),
+            // Clear prior reject stamp when a corrected reply arrives.
+            'bank_reject_reason' => $old === 'Rejected' ? $item->bank_reject_reason : $item->bank_reject_reason,
+        ]);
+
+        GoalPmsVerification::create([
+            'goal_pms_item_id' => $item->id,
+            'verification_result' => 'Bank Reply Received',
+            'verification_remarks' => 'Bank reply Excel uploaded: '.$file->getClientOriginalName(),
+            'verified_by' => $actor->id,
+            'verified_at' => now(),
+        ]);
+
+        $this->log($item, 'bank_reply_received', 'Bank reply Excel uploaded', $actor, $old, 'In Progress');
+        $this->auditCase($item, 'PMS bank reply received', $actor, [
+            'to' => 'In Progress',
+            'body' => $file->getClientOriginalName(),
+            'meta' => ['received_at' => $receivedAt->toDateTimeString()],
+        ]);
+
+        return $item->fresh();
+    }
+
+    /**
+     * Parse vertical Mail-to-Bank Excel (label | value). Validates required column labels.
+     *
+     * @return array<string, string>
+     */
+    public function parseBankReplyExcel(UploadedFile $file): array
+    {
+        $ext = strtolower($file->getClientOriginalExtension());
+        if (! in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+            throw new RuntimeException('Upload an Excel file (.xlsx / .xls) matching the Mail-to-Bank template.');
+        }
+
+        try {
+            $spreadsheet = IOFactory::load($file->getRealPath());
+        } catch (\Throwable $e) {
+            throw new RuntimeException('Could not read the Excel file. Use the empty template format.');
+        }
+
+        $sheet = $spreadsheet->getActiveSheet();
+        $labelsFound = [];
+        $pairs = [];
+        $highest = (int) $sheet->getHighestRow();
+        for ($r = 1; $r <= max($highest, 1); $r++) {
+            $label = trim((string) $sheet->getCell('A'.$r)->getFormattedValue());
+            $value = trim((string) $sheet->getCell('B'.$r)->getFormattedValue());
+            if ($label === '') {
+                continue;
+            }
+            $labelsFound[] = $label;
+            $pairs[$label] = $value;
+        }
+
+        $required = GoalBranchMisService::bankMailHeadings();
+        $missing = [];
+        foreach ($required as $heading) {
+            if ($heading === 'Code') {
+                continue;
+            }
+            $hit = false;
+            foreach ($labelsFound as $found) {
+                if (mb_strtolower($found) === mb_strtolower($heading)) {
+                    $hit = true;
+                    break;
+                }
+            }
+            if (! $hit) {
+                $missing[] = $heading;
+            }
+        }
+        if ($missing !== []) {
+            throw new RuntimeException(
+                'Excel is missing required columns/labels: '.implode(', ', array_slice($missing, 0, 6))
+                .(count($missing) > 6 ? '…' : '').'. Use the empty Mail-to-Bank template.'
+            );
+        }
+
+        // Soft-check a few numeric fields when present.
+        foreach (['Sanction Amount', 'Disbursed Amount', 'Insurance Amt if any', 'DSA Payout Amount'] as $amtLabel) {
+            $raw = $this->replyValue($pairs, $amtLabel);
+            if ($raw !== '' && MoneyFormatter::parseAmount($raw) === null) {
+                throw new RuntimeException($amtLabel.' must be a valid number when filled.');
+            }
+        }
+        foreach (['PF Collected %', 'DSA Payout%'] as $pctLabel) {
+            $raw = $this->replyValue($pairs, $pctLabel);
+            if ($raw === '') {
+                continue;
+            }
+            $n = MoneyFormatter::parseAmount(str_replace('%', '', $raw));
+            if ($n === null || $n < 0 || $n > 100) {
+                throw new RuntimeException($pctLabel.' must be a percentage between 0 and 100 when filled.');
+            }
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * @param  array<string, string>  $pairs
+     */
+    protected function replyValue(array $pairs, string $label): string
+    {
+        foreach ($pairs as $k => $v) {
+            if (mb_strtolower(trim((string) $k)) === mb_strtolower($label)) {
+                return trim((string) $v);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Persist approved bank Excel values into Branch MIS for reports.
+     *
+     * @param  array<string, string>  $pairs
+     */
+    protected function applyBankReplyToCaseMis(GoalPmsItem $item, array $pairs): void
+    {
+        $case = $item->loanCase;
+        if (! $case) {
+            return;
+        }
+
+        $map = [
+            'Application Number' => 'application_number',
+            'Loan A/c /LOS ID/CBS NO' => 'lan_number',
+            'OTC/PDD' => 'otc_pdd',
+            'Insurance Amt if any' => 'insurance_amt',
+            'PF Collected %' => 'pf_collected_pct',
+            'DSA Payout%' => 'dsa_payout_pct',
+            'DSA Payout Amount' => 'dsa_payout_amount',
+            'Branch' => 'bank_branch',
+            'Any Subvention' => 'subvention',
+            'Bank Name' => 'bank_name',
+        ];
+        $incoming = [];
+        foreach ($map as $label => $key) {
+            $val = $this->replyValue($pairs, $label);
+            if ($val === '') {
+                continue;
+            }
+            if (in_array($key, ['insurance_amt', 'pf_collected_pct', 'dsa_payout_pct', 'dsa_payout_amount'], true)) {
+                $incoming[$key] = MoneyFormatter::parseAmount(str_replace('%', '', $val));
+            } else {
+                $incoming[$key] = $val;
+            }
+        }
+        if ($incoming === []) {
+            return;
+        }
+        $case->branch_mis = app(GoalBranchMisService::class)->apply($case, $incoming);
+        $case->save();
+    }
+
+    /**
+     * Build CRM vs bank Excel comparison rows for Review & Verify UI.
+     *
+     * @return list<array{label:string,crm:string,bank:string,match:bool|null}>
+     */
+    public function bankReplyComparison(GoalPmsItem $item): array
+    {
+        $item->loadMissing(['loanCase.orgUnit', 'loanCase.owner', 'disbursement']);
+        $case = $item->loanCase;
+        $disb = $item->disbursement;
+        $pairs = is_array($item->bank_reply_data) ? $item->bank_reply_data : [];
+        if ($pairs === [] || ! $case) {
+            return [];
+        }
+
+        $fmtAmt = static function ($v): string {
+            $n = MoneyFormatter::parseAmount($v);
+            if ($n === null) {
+                return $v === null || $v === '' ? '—' : (string) $v;
+            }
+
+            return '₹ '.number_format((float) $n, 2);
+        };
+        $fmtDate = static function ($v): string {
+            if ($v === null || $v === '') {
+                return '—';
+            }
+            try {
+                return Carbon::parse($v)->format('d M Y');
+            } catch (\Throwable $e) {
+                return (string) $v;
+            }
+        };
+        $normAmt = static function ($v): ?float {
+            return MoneyFormatter::parseAmount(is_string($v) ? str_replace(['₹', ','], '', $v) : $v);
+        };
+
+        $rows = [
+            [
+                'label' => 'Client Name',
+                'crm' => (string) ($case->customer_name ?: '—'),
+                'bank' => $this->replyValue($pairs, 'Client Name') ?: '—',
+            ],
+            [
+                'label' => 'Product',
+                'crm' => (string) ($case->product ?: '—'),
+                'bank' => $this->replyValue($pairs, 'Product (HL/BL/PL/LAP)') ?: '—',
+            ],
+            [
+                'label' => 'Sanction Amount',
+                'crm' => $fmtAmt($case->sanction_amount),
+                'bank' => $fmtAmt($this->replyValue($pairs, 'Sanction Amount')),
+                'crm_raw' => $case->sanction_amount,
+                'bank_raw' => $this->replyValue($pairs, 'Sanction Amount'),
+                'numeric' => true,
+            ],
+            [
+                'label' => 'Disbursed Amount',
+                'crm' => $fmtAmt($disb?->amount),
+                'bank' => $fmtAmt($this->replyValue($pairs, 'Disbursed Amount')),
+                'crm_raw' => $disb?->amount,
+                'bank_raw' => $this->replyValue($pairs, 'Disbursed Amount'),
+                'numeric' => true,
+            ],
+            [
+                'label' => 'Date of Disb',
+                'crm' => $fmtDate($disb?->disbursed_on),
+                'bank' => $this->replyValue($pairs, 'Date of Disb') !== ''
+                    ? $fmtDate($this->replyValue($pairs, 'Date of Disb'))
+                    : '—',
+            ],
+            [
+                'label' => 'Bank Name',
+                'crm' => (string) ($case->lender_name ?: '—'),
+                'bank' => $this->replyValue($pairs, 'Bank Name') ?: '—',
+            ],
+            [
+                'label' => 'UTR Details',
+                'crm' => (string) ($disb?->bank_reference ?: '—'),
+                'bank' => $this->replyValue($pairs, 'UTR Details') ?: '—',
+            ],
+        ];
+
+        foreach ($rows as &$row) {
+            if (! empty($row['numeric'])) {
+                $a = $normAmt($row['crm_raw'] ?? null);
+                $b = $normAmt($row['bank_raw'] ?? null);
+                $row['match'] = ($a !== null && $b !== null) ? abs($a - $b) < 0.01 : null;
+            } else {
+                $crm = mb_strtolower(trim((string) ($row['crm'] === '—' ? '' : $row['crm'])));
+                $bank = mb_strtolower(trim((string) ($row['bank'] === '—' ? '' : $row['bank'])));
+                $row['match'] = ($crm !== '' && $bank !== '') ? $crm === $bank : null;
+            }
+            unset($row['crm_raw'], $row['bank_raw'], $row['numeric']);
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -496,6 +806,13 @@ class GoalPmsQueueService
             'verified_at' => null,
             'verification_remarks' => null,
             'resubmitted_at' => now(),
+            // Fresh mail cycle — clear previous bank reply so corrected Excel can be uploaded after re-mail.
+            'bank_reply_path' => null,
+            'bank_reply_file_name' => null,
+            'bank_reply_message' => null,
+            'bank_reply_received_at' => null,
+            'bank_reply_uploaded_by' => null,
+            'bank_reply_data' => null,
             // Keep bank_reject_reason visible until next reject/verify clears it.
         ]);
 
@@ -679,6 +996,50 @@ class GoalPmsQueueService
         );
 
         return $followup;
+    }
+
+    public function updateFollowup(GoalPmsFollowup $followup, User $actor, array $data): GoalPmsFollowup
+    {
+        if (in_array($followup->status, ['Completed', 'Cancelled'], true)) {
+            throw new RuntimeException('Completed or cancelled follow-ups cannot be edited.');
+        }
+
+        $followup->update([
+            'followup_type' => $data['followup_type'] ?? $followup->followup_type,
+            'subject' => $data['subject'] ?? $followup->subject,
+            'description' => array_key_exists('description', $data) ? ($data['description'] ?: null) : $followup->description,
+            'scheduled_date' => $data['scheduled_date'] ?? $followup->scheduled_date,
+            'scheduled_time' => array_key_exists('scheduled_time', $data) ? ($data['scheduled_time'] ?: null) : $followup->scheduled_time,
+            'assigned_to' => $data['assigned_to'] ?? $followup->assigned_to,
+            'priority' => $data['priority'] ?? $followup->priority,
+            'status' => 'Scheduled',
+        ]);
+
+        $item = $followup->pmsItem;
+        if ($item) {
+            $item->update([
+                'follow_up_at' => Carbon::parse(
+                    ($data['scheduled_date'] ?? $followup->scheduled_date->format('Y-m-d'))
+                    .' '.($data['scheduled_time'] ?? $followup->scheduled_time ?? '09:00')
+                ),
+            ]);
+            $this->log($item, 'followup_updated', 'Follow-up updated: '.$followup->subject, $actor);
+            $this->auditCase($item, 'PMS follow-up updated', $actor, ['body' => $followup->subject]);
+        }
+
+        return $followup->fresh();
+    }
+
+    public function deleteFollowup(GoalPmsFollowup $followup, User $actor): void
+    {
+        $item = $followup->pmsItem;
+        $subject = $followup->subject;
+        $followup->delete();
+
+        if ($item) {
+            $this->log($item, 'followup_deleted', 'Follow-up deleted: '.$subject, $actor);
+            $this->auditCase($item, 'PMS follow-up deleted', $actor, ['body' => $subject]);
+        }
     }
 
     public function completeFollowup(GoalPmsFollowup $followup, User $actor, ?string $remarks = null): GoalPmsFollowup

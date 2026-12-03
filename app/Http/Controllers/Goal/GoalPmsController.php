@@ -47,25 +47,12 @@ class GoalPmsController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $selectedId = (int) ($filters['selected'] ?? ($items->first()?->id ?? 0));
-        $selected = null;
-        if ($selectedId > 0) {
-            $selected = (clone $base)->with([
-                'loanCase.orgUnit',
-                'disbursement',
-                'assignee',
-                'followups' => fn ($q) => $q->with('assignee')->orderBy('scheduled_date')->orderBy('id'),
-                'activityLogs' => fn ($q) => $q->with('user')->latest('created_at')->limit(8),
-            ])->find($selectedId);
-        }
-
-        $workflow = $selected ? $this->pms->workflowEvents($selected) : [];
         $branches = $this->scopedBranches();
         $pmsUsers = $this->pmsUsers();
         $missingOrgScope = $this->scopedOrgIds() === [];
 
         $payload = compact(
-            'items', 'kpis', 'tabCounts', 'filters', 'branches', 'pmsUsers', 'selected', 'workflow', 'missingOrgScope'
+            'items', 'kpis', 'tabCounts', 'filters', 'branches', 'pmsUsers', 'missingOrgScope'
         );
 
         if ($request->boolean('partial') || $request->ajax()) {
@@ -91,6 +78,7 @@ class GoalPmsController extends Controller
             'assignee',
             'verifier',
             'bankMailSender',
+            'bankReplyUploader',
             'verifications.verifier',
             'followups.assignee',
             'followups.completer',
@@ -106,9 +94,9 @@ class GoalPmsController extends Controller
         $missingOrgScope = false;
 
         $bankMailHeadings = GoalBranchMisService::bankMailHeadings();
-        $bankMailRow = [];
         $bankMailPairs = [];
         $bankerEmailDefault = '';
+        $bankReplyCompare = [];
         if ($item->loanCase) {
             $case = $item->loanCase;
             $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
@@ -124,14 +112,15 @@ class GoalPmsController extends Controller
                 $bankApp = $case->bankApplications?->sortByDesc('id')->first();
                 $bankerEmailDefault = trim((string) ($bankApp?->banker_email ?? ''));
             }
-            // Empty template preview — bank fills these fields in the Excel reply.
             foreach ($bankMailHeadings as $label) {
-                $bankMailPairs[] = [
-                    'label' => $label,
-                    'value' => '',
-                ];
+                $bankMailPairs[] = ['label' => $label, 'value' => ''];
+            }
+            if ($item->hasBankReply()) {
+                $bankReplyCompare = $this->pms->bankReplyComparison($item);
             }
         }
+
+        $processingStep = $item->processingStep();
 
         return view('goal.pms.show', compact(
             'item',
@@ -140,9 +129,10 @@ class GoalPmsController extends Controller
             'branches',
             'missingOrgScope',
             'bankMailHeadings',
-            'bankMailRow',
             'bankMailPairs',
-            'bankerEmailDefault'
+            'bankerEmailDefault',
+            'bankReplyCompare',
+            'processingStep'
         ));
     }
 
@@ -276,6 +266,50 @@ class GoalPmsController extends Controller
         return back()->with('success', 'Excel mailed to banker. Status set to Awaiting Bank Reply.');
     }
 
+    public function uploadBankReply(Request $request, GoalPmsItem $item)
+    {
+        $this->requireGoalPermission('pms_verification_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'bank_reply_file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'bank_reply_message' => 'nullable|string|max:4000',
+            'received_at' => 'nullable|date',
+        ], [
+            'bank_reply_file.required' => 'Upload the completed Excel from the bank.',
+            'bank_reply_file.mimes' => 'Upload an Excel file (.xlsx / .xls).',
+        ]);
+
+        try {
+            $this->pms->recordBankReply($item, auth()->user(), $data['bank_reply_file'], [
+                'message' => $data['bank_reply_message'] ?? null,
+                'received_at' => $data['received_at'] ?? null,
+            ]);
+        } catch (Throwable $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'Bank reply Excel uploaded. Review & Verify is now available. Approval is still required.');
+    }
+
+    public function downloadBankReply(GoalPmsItem $item)
+    {
+        $this->requireGoalPermission('pms_verification_guard');
+        $this->assertItemInScope($item);
+
+        $path = (string) ($item->bank_reply_path ?? '');
+        if ($path === '' || ! \Illuminate\Support\Facades\Storage::disk('local')->exists($path)) {
+            return back()->with('error', 'Bank reply file not found.');
+        }
+
+        $name = (string) ($item->bank_reply_file_name ?: 'bank-reply.xlsx');
+        $mime = \Illuminate\Support\Facades\Storage::disk('local')->mimeType($path) ?: 'application/octet-stream';
+
+        return \Illuminate\Support\Facades\Storage::disk('local')->response($path, $name, [
+            'Content-Type' => $mime,
+        ]);
+    }
+
     public function verify(Request $request, GoalPmsItem $item, Pd01Service $pd01)
     {
         $this->requireGoalPermission('pms_verification_guard');
@@ -297,11 +331,23 @@ class GoalPmsController extends Controller
                 'required_if:activity_type,branch_referral',
                 Rule::in($this->scopedBranchIds()),
             ],
+            'reject_attachment' => 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx,xlsx,xls',
         ], [
             'verification_remarks.required' => 'Reject reason is required when result is Rejected.',
             'referral_org_unit_id.required_if' => 'Select a referral branch for branch referral activity.',
             'referral_org_unit_id.in' => 'Selected referral branch is outside your organizational scope.',
         ]);
+
+        if ($request->hasFile('reject_attachment')) {
+            $file = $request->file('reject_attachment');
+            $path = $file->storeAs(
+                'goal/pms/'.$item->id.'/reject',
+                'reject-'.now()->format('Ymd-His').'.'.$file->getClientOriginalExtension(),
+                'local'
+            );
+            $data['bank_reject_attachment_path'] = $path;
+            $data['bank_reject_attachment_name'] = $file->getClientOriginalName();
+        }
 
         try {
             $this->pms->completeVerification($item, auth()->user(), $data, $pd01);
@@ -315,7 +361,7 @@ class GoalPmsController extends Controller
             'success',
             $result === 'Rejected'
                 ? 'Marked Rejected. Sales owner and BM have been notified.'
-                : 'PMS verification saved.'
+                : 'PMS approved. Verified bank details saved — Accounts notified via payout eligibility.'
         );
     }
 
@@ -360,7 +406,48 @@ class GoalPmsController extends Controller
 
         $this->pms->createFollowup($item, auth()->user(), $data);
 
-        return back()->with('success', 'Follow-up scheduled.');
+        return back()->with('success', 'Follow-up scheduled.')->withFragment('followups');
+    }
+
+    public function updateFollowup(Request $request, GoalPmsFollowup $followup)
+    {
+        $this->requireGoalPermission('pms_verification_guard');
+        $followup->loadMissing('pmsItem.loanCase');
+        $this->assertItemInScope($followup->pmsItem);
+
+        $allowedIds = $this->pmsUserIdsForItem($followup->pmsItem);
+        $data = $request->validate([
+            'followup_type' => 'required|in:'.implode(',', array_keys(GoalPmsFollowup::TYPES)),
+            'subject' => 'required|string|max:180',
+            'description' => 'nullable|string|max:2000',
+            'scheduled_date' => 'required|date',
+            'scheduled_time' => 'nullable|date_format:H:i',
+            'assigned_to' => ['nullable', 'integer', Rule::in($allowedIds)],
+            'priority' => 'nullable|in:Low,Medium,High',
+        ], [
+            'subject.required' => 'Follow-up subject is required.',
+            'scheduled_date.required' => 'Follow-up date is required.',
+            'assigned_to.in' => 'Follow-up owner must be a PMS user within your organizational scope.',
+        ]);
+
+        try {
+            $this->pms->updateFollowup($followup, auth()->user(), $data);
+        } catch (Throwable $e) {
+            return back()->with('error', $e->getMessage())->withFragment('followups');
+        }
+
+        return back()->with('success', 'Follow-up updated.')->withFragment('followups');
+    }
+
+    public function destroyFollowup(GoalPmsFollowup $followup)
+    {
+        $this->requireGoalPermission('pms_verification_guard');
+        $followup->loadMissing('pmsItem.loanCase');
+        $this->assertItemInScope($followup->pmsItem);
+
+        $this->pms->deleteFollowup($followup, auth()->user());
+
+        return back()->with('success', 'Follow-up deleted.')->withFragment('followups');
     }
 
     public function completeFollowup(Request $request, GoalPmsFollowup $followup)
@@ -375,7 +462,7 @@ class GoalPmsController extends Controller
 
         $this->pms->completeFollowup($followup, auth()->user(), $data['completion_remarks'] ?? null);
 
-        return back()->with('success', 'Follow-up completed.');
+        return back()->with('success', 'Follow-up completed.')->withFragment('followups');
     }
 
     public function cancelFollowup(Request $request, GoalPmsFollowup $followup)
@@ -390,7 +477,7 @@ class GoalPmsController extends Controller
 
         $this->pms->cancelFollowup($followup, auth()->user(), $data['completion_remarks'] ?? null);
 
-        return back()->with('success', 'Follow-up cancelled.');
+        return back()->with('success', 'Follow-up cancelled.')->withFragment('followups');
     }
 
     public function rescheduleFollowup(Request $request, GoalPmsFollowup $followup)
@@ -413,7 +500,7 @@ class GoalPmsController extends Controller
             $data['scheduled_time'] ?? null
         );
 
-        return back()->with('success', 'Follow-up rescheduled.');
+        return back()->with('success', 'Follow-up rescheduled.')->withFragment('followups');
     }
 
     /**

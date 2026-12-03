@@ -179,11 +179,15 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('pms/{item}', [GoalPmsController::class, 'show'])->name('pms.show');
     Route::get('pms/{item}/mail-to-bank', [GoalPmsController::class, 'exportBankMail'])->name('pms.mail-to-bank');
     Route::post('pms/{item}/mail-banker', [GoalPmsController::class, 'mailBanker'])->name('pms.mail-banker');
+    Route::post('pms/{item}/bank-reply', [GoalPmsController::class, 'uploadBankReply'])->name('pms.bank-reply');
+    Route::get('pms/{item}/bank-reply/download', [GoalPmsController::class, 'downloadBankReply'])->name('pms.bank-reply.download');
     Route::post('pms/{item}/start', [GoalPmsController::class, 'start'])->name('pms.start');
     Route::post('pms/{item}/verify', [GoalPmsController::class, 'verify'])->name('pms.verify');
     Route::post('pms/{item}/resubmit', [GoalCaseWorkspaceController::class, 'resubmitPms'])->name('pms.resubmit');
     Route::post('pms/{item}/reassign', [GoalPmsController::class, 'reassign'])->name('pms.reassign');
     Route::post('pms/{item}/followups', [GoalPmsController::class, 'storeFollowup'])->name('pms.followups.store');
+    Route::put('pms/followups/{followup}', [GoalPmsController::class, 'updateFollowup'])->name('pms.followups.update');
+    Route::delete('pms/followups/{followup}', [GoalPmsController::class, 'destroyFollowup'])->name('pms.followups.destroy');
     Route::post('pms/followups/{followup}/complete', [GoalPmsController::class, 'completeFollowup'])->name('pms.followups.complete');
     Route::post('pms/followups/{followup}/cancel', [GoalPmsController::class, 'cancelFollowup'])->name('pms.followups.cancel');
     Route::post('pms/followups/{followup}/reschedule', [GoalPmsController::class, 'rescheduleFollowup'])->name('pms.followups.reschedule');

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class GoalPmsFollowup extends Model
 {
     public const TYPES = [
+        'verification' => 'Verification',
         'emi_confirmation' => 'EMI Confirmation',
         'customer_welcome' => 'Customer Welcome',
         'loan_account_activation' => 'Loan Account Activation',
@@ -96,6 +97,9 @@ class GoalPmsFollowup extends Model
     {
         if ($this->isOverdue()) {
             return 'Overdue';
+        }
+        if (in_array($this->status, ['Scheduled', 'Due', 'In Progress'], true)) {
+            return 'Open';
         }
 
         return (string) $this->status;
