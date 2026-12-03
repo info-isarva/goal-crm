@@ -414,13 +414,74 @@ class GoalPmsQueueService
      *
      * @param  array{to:string,cc?:string|null,subject?:string|null,body?:string|null}  $data
      */
+    /**
+     * Customer snapshot included in banker mail (body + HTML template).
+     *
+     * @return array{
+     *     case_no:string,
+     *     customer_name:string,
+     *     loan_account_number:string,
+     *     disbursement_amount:string,
+     *     disbursement_date:string,
+     *     product:string,
+     *     lender:string
+     * }
+     */
+    public function bankMailCustomerSnapshot(GoalPmsItem $item): array
+    {
+        $item->loadMissing(['loanCase', 'disbursement']);
+        $case = $item->loanCase;
+        $disb = $item->disbursement;
+        $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
+
+        $lan = trim((string) ($mis['lan_number'] ?? ''));
+        $amount = $disb?->amount ?? ($mis['disb_amount'] ?? $mis['disb_amt'] ?? null);
+        $dateRaw = $disb?->disbursed_on ?? ($mis['disb_date'] ?? null);
+        $dateLabel = '—';
+        if ($dateRaw) {
+            try {
+                $dateLabel = Carbon::parse($dateRaw)->format('d M Y');
+            } catch (\Throwable) {
+                $dateLabel = (string) $dateRaw;
+            }
+        }
+
+        return [
+            'case_no' => (string) ($case?->case_no ?: '—'),
+            'customer_name' => (string) ($case?->customer_name ?: '—'),
+            'loan_account_number' => $lan !== '' ? $lan : '—',
+            'disbursement_amount' => $amount !== null && $amount !== ''
+                ? '₹ '.number_format((float) $amount, 0)
+                : '—',
+            'disbursement_date' => $dateLabel,
+            'product' => (string) ($case?->product ?: '—'),
+            'lender' => (string) ($case?->lender_name ?: '—'),
+        ];
+    }
+
+    public function defaultBankMailBody(GoalPmsItem $item): string
+    {
+        $s = $this->bankMailCustomerSnapshot($item);
+
+        return "Dear Banker,\n\n"
+            ."Please find attached an empty Mail-to-Bank Excel template. Kindly fill all fields in the sheet and reply with the completed Excel.\n\n"
+            ."Customer details:\n"
+            .'- Customer name: '.$s['customer_name']."\n"
+            .'- Loan account number: '.$s['loan_account_number']."\n"
+            .'- Loan disbursement amount: '.$s['disbursement_amount']."\n"
+            .'- Disbursement date: '.$s['disbursement_date']."\n"
+            .'- Case reference: '.$s['case_no']."\n"
+            .'- Product: '.$s['product']."\n"
+            .'- Lender: '.$s['lender']."\n";
+    }
+
     public function mailBanker(GoalPmsItem $item, User $actor, array $data): GoalPmsItem
     {
         if (! $item->canMailBanker()) {
             throw new RuntimeException('Banker mail is not available for this PMS status.');
         }
 
-        $item->loadMissing(['loanCase.orgUnit', 'loanCase.owner', 'loanCase.disbursements']);
+        $item->loadMissing(['loanCase.orgUnit', 'loanCase.owner', 'loanCase.disbursements', 'disbursement']);
         $case = $item->loanCase;
         if (! $case) {
             throw new RuntimeException('No loan case linked to this PMS item.');
@@ -458,9 +519,7 @@ class GoalPmsQueueService
         }
         $body = trim((string) ($data['body'] ?? ''));
         if ($body === '') {
-            $body = 'Please find attached an empty Mail-to-Bank Excel template for '.$caseNo
-                .' ('.($case->customer_name ?: 'Customer').').'
-                .' Kindly fill all fields in the sheet and reply with the completed Excel.';
+            $body = $this->defaultBankMailBody($item);
         }
 
         $filename = 'pms-mail-to-bank-'.preg_replace('/[^A-Za-z0-9\-]+/', '-', $caseNo).'-'.now()->format('Ymd-His').'.xlsx';
@@ -636,9 +695,24 @@ class GoalPmsQueueService
      */
     protected function replyValue(array $pairs, string $label): string
     {
+        $want = mb_strtolower(trim($label));
         foreach ($pairs as $k => $v) {
-            if (mb_strtolower(trim((string) $k)) === mb_strtolower($label)) {
+            if (mb_strtolower(trim((string) $k)) === $want) {
                 return trim((string) $v);
+            }
+        }
+
+        // Soft match: bank sheet label contains / starts with the CRM compare label.
+        foreach ($pairs as $k => $v) {
+            $have = mb_strtolower(trim((string) $k));
+            if ($have === '' || $want === '') {
+                continue;
+            }
+            if (str_starts_with($have, $want) || str_contains($have, $want) || str_contains($want, $have)) {
+                $val = trim((string) $v);
+                if ($val !== '') {
+                    return $val;
+                }
             }
         }
 
@@ -1096,16 +1170,82 @@ class GoalPmsQueueService
         return $followup->fresh();
     }
 
+    /**
+     * PD-01 / PMS workflow for the case sidebar.
+     * PMS steps are sequential for the current mail cycle; Accounts + Payout run in parallel from PD-01.
+     *
+     * @return array{pms: list<array<string,mixed>>, parallel: list<array<string,mixed>>}
+     */
     public function workflowEvents(GoalPmsItem $item): array
     {
         $item->loadMissing(['disbursement', 'loanCase.accountsItems', 'loanCase.payouts']);
         $disb = $item->disbursement;
         $accounts = $disb?->accountsItem;
         $payout = $disb?->payout;
-
         $payoutStatus = $payout?->status;
 
-        return [
+        $mailSent = $item->hasBankMailBeenSent();
+        $hasReply = $item->hasBankReply();
+        $isVerified = $item->status === 'Verified';
+        $isRejected = $item->status === 'Rejected';
+
+        if ($isVerified) {
+            $decisionState = 'done';
+            $decisionDetail = 'PMS verification completed';
+            $decisionBadge = 'Verified';
+            $decisionAt = $item->verified_at;
+        } elseif ($isRejected) {
+            $decisionState = 'bad';
+            $decisionDetail = $item->bank_reject_reason ?: 'Rejected — awaiting resubmit';
+            $decisionBadge = 'Rejected';
+            $decisionAt = $item->verified_at;
+        } elseif ($hasReply && $mailSent) {
+            $decisionState = 'pending';
+            $decisionDetail = 'Approve or reject after review';
+            $decisionBadge = 'Pending decision';
+            $decisionAt = null;
+        } else {
+            $decisionState = 'pending';
+            $decisionDetail = 'Locked until mail + bank reply';
+            $decisionBadge = null;
+            $decisionAt = null;
+        }
+
+        if ($hasReply && $mailSent) {
+            $replyState = 'done';
+            $replyDetail = 'Bank Excel uploaded';
+            $replyBadge = null;
+            $replyAt = $item->bank_reply_received_at;
+        } elseif ($mailSent) {
+            $replyState = 'hold';
+            $replyDetail = 'Awaiting bank Excel';
+            $replyBadge = 'Awaiting reply';
+            $replyAt = null;
+        } else {
+            $replyState = 'pending';
+            $replyDetail = $item->wasResubmitted() ? 'Locked until re-mail' : 'Locked until mail sent';
+            $replyBadge = null;
+            $replyAt = null;
+        }
+
+        if ($mailSent) {
+            $mailState = $item->status === 'Awaiting Bank Reply' ? 'hold' : 'done';
+            $mailDetail = $item->bank_mail_to ?: 'Sent to banker';
+            $mailBadge = $item->status === 'Awaiting Bank Reply' ? 'Awaiting reply' : null;
+            $mailAt = $item->bank_mail_sent_at;
+        } elseif ($item->wasResubmitted()) {
+            $mailState = 'pending';
+            $mailDetail = 'Re-mail required for this cycle';
+            $mailBadge = 'Awaiting re-mail';
+            $mailAt = null;
+        } else {
+            $mailState = 'pending';
+            $mailDetail = 'Awaiting send';
+            $mailBadge = null;
+            $mailAt = null;
+        }
+
+        $pms = [
             [
                 'label' => 'Verified Disbursement',
                 'detail' => 'PD-01 completed',
@@ -1116,38 +1256,62 @@ class GoalPmsQueueService
             ],
             [
                 'label' => 'PMS Queue Created',
-                'detail' => $item->statusLabel(),
-                'at' => $item->created_at,
+                'detail' => $item->wasResubmitted()
+                    ? 'Resubmitted · '.$item->statusLabel()
+                    : $item->statusLabel(),
+                'at' => $item->wasResubmitted() ? $item->resubmitted_at : $item->created_at,
                 'done' => true,
                 'state' => 'done',
-                'badge' => null,
+                'badge' => $item->wasResubmitted() ? 'Resubmitted' : null,
             ],
             [
-                'label' => 'Excel mailed to banker',
-                'detail' => $item->bank_mail_to ?: 'Awaiting send',
-                'at' => $item->bank_mail_sent_at,
-                'done' => (bool) $item->bank_mail_sent_at,
-                'state' => $item->bank_mail_sent_at
-                    ? ($item->status === 'Awaiting Bank Reply' ? 'hold' : 'done')
-                    : 'pending',
-                'badge' => $item->bank_mail_sent_at ? ($item->status === 'Awaiting Bank Reply' ? 'Awaiting reply' : null) : null,
+                'label' => 'Mail to banker',
+                'detail' => $mailDetail,
+                'at' => $mailAt,
+                'done' => $mailSent,
+                'state' => $mailState,
+                'badge' => $mailBadge,
             ],
             [
-                'label' => 'Accounts Queue Created',
-                'detail' => 'Opened in parallel',
+                'label' => 'Bank reply received',
+                'detail' => $replyDetail,
+                'at' => $replyAt,
+                'done' => $hasReply && $mailSent,
+                'state' => $replyState,
+                'badge' => $replyBadge,
+            ],
+            [
+                'label' => 'PMS decision',
+                'detail' => $decisionDetail,
+                'at' => $decisionAt,
+                'done' => $isVerified,
+                'state' => $decisionState,
+                'badge' => $decisionBadge,
+            ],
+        ];
+
+        $parallel = [
+            [
+                'label' => 'Accounts Queue',
+                'detail' => 'Opened with PD-01 (parallel to PMS)',
                 'at' => $accounts?->created_at,
                 'done' => (bool) $accounts,
                 'state' => $accounts ? 'done' : 'pending',
                 'badge' => $accounts?->status,
             ],
             [
-                'label' => 'Payout placed On Hold',
-                'detail' => 'Awaiting Accounts + PMS clearance',
+                'label' => 'Payout',
+                'detail' => 'Clears after Accounts + PMS',
                 'at' => $payout?->created_at,
                 'done' => (bool) $payout,
                 'state' => ($payoutStatus === 'On Hold') ? 'hold' : (($payoutStatus === 'Eligible' || $payoutStatus === 'Paid') ? 'done' : 'pending'),
                 'badge' => $payoutStatus,
             ],
+        ];
+
+        return [
+            'pms' => $pms,
+            'parallel' => $parallel,
         ];
     }
 

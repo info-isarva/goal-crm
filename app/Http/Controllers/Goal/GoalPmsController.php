@@ -121,6 +121,8 @@ class GoalPmsController extends Controller
         }
 
         $processingStep = $item->processingStep();
+        $defaultMailBody = $this->pms->defaultBankMailBody($item);
+        $mailCustomerSnapshot = $this->pms->bankMailCustomerSnapshot($item);
 
         return view('goal.pms.show', compact(
             'item',
@@ -132,7 +134,9 @@ class GoalPmsController extends Controller
             'bankMailPairs',
             'bankerEmailDefault',
             'bankReplyCompare',
-            'processingStep'
+            'processingStep',
+            'defaultMailBody',
+            'mailCustomerSnapshot'
         ));
     }
 

@@ -4,11 +4,14 @@
 {{ $bodyText }}
 
 ## Customer details
-- **Case:** {{ $case->case_no ?: '—' }}
-- **Customer:** {{ $case->customer_name ?: '—' }}
-- **Product:** {{ $case->product ?: '—' }}
+- **Customer name:** {{ $snapshot['customer_name'] ?? ($case->customer_name ?: '—') }}
+- **Loan account number:** {{ $snapshot['loan_account_number'] ?? '—' }}
+- **Loan disbursement amount:** {{ $snapshot['disbursement_amount'] ?? '—' }}
+- **Disbursement date:** {{ $snapshot['disbursement_date'] ?? '—' }}
+- **Case reference:** {{ $snapshot['case_no'] ?? ($case->case_no ?: '—') }}
+- **Product:** {{ $snapshot['product'] ?? ($case->product ?: '—') }}
+- **Lender:** {{ $snapshot['lender'] ?? ($case->lender_name ?: '—') }}
 - **Branch:** {{ $case->orgUnit?->name ?: '—' }}
-- **Loan amount:** {{ $case->loan_amount !== null ? number_format((float) $case->loan_amount, 2) : '—' }}
 
 An empty Mail-to-Bank Excel template is attached (field labels only). Please fill the sheet and reply with the completed file.
 

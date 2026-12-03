@@ -331,21 +331,46 @@
     font-size:.72rem;font-weight:700;background:#ecfdf5;color:#047857;white-space:nowrap;
     border:1px solid #a7f3d0;flex:0 0 auto;margin-left:auto
 }
-.pms-page .pms-qtable{min-width:1020px;width:100%}
+.pms-page .pms-qcard .pd-table-wrap{overflow-x:auto;overflow-y:visible}
+.pms-page .pms-qtable{
+    min-width:1100px;width:100%;table-layout:auto;border-collapse:separate;border-spacing:0
+}
+.pms-page .pms-qtable thead th,
+.pms-page .pms-qtable tbody td{
+    text-align:left;vertical-align:middle;box-sizing:border-box;
+    padding:.7rem .75rem
+}
 .pms-page .pms-qtable thead th{
-    font-size:.66rem;font-weight:750;letter-spacing:.02em;text-transform:none;
-    padding:.62rem .65rem;background:#f0f7ff;color:#1e3a5f;
-    white-space:nowrap;border-bottom:1px solid #dbeafe
+    font-size:.72rem;font-weight:750;letter-spacing:.01em;text-transform:none;
+    line-height:1.35;background:#f0f7ff;color:#1e3a5f;
+    white-space:nowrap;border-bottom:1px solid #dbeafe;
+    overflow:visible;height:auto
 }
 .pms-page .pms-qtable tbody td{
-    padding:.48rem .65rem;font-size:.78rem;vertical-align:middle;white-space:nowrap;
-    color:#334155;border-bottom:1px solid #f1f5f9;line-height:1.3
+    font-size:.78rem;white-space:nowrap;color:#334155;
+    border-bottom:1px solid #f1f5f9;line-height:1.35
 }
 .pms-page .pms-qtable tbody tr:hover td{background:#f8fafc}
 .pms-page .pms-qtable .pd-case{font-size:.78rem;font-weight:700;color:#009B80;text-decoration:none}
 .pms-page .pms-qtable .pd-case:hover{color:#007F68;text-decoration:underline}
-.pms-page .pms-qtable .pd-cust{font-size:.8rem;font-weight:700;color:#0f172a}
-.pms-page .pms-qtable .pd-pill{font-size:.66rem;padding:.2rem .55rem;white-space:nowrap;border-radius:999px;font-weight:700}
+.pms-page .pms-qtable .pd-cust{font-size:.8rem;font-weight:700;color:#0f172a;line-height:1.35}
+.pms-page .pms-qtable th.col-num,
+.pms-page .pms-qtable td.col-num{width:44px;text-align:center;color:#64748b;font-weight:650}
+.pms-page .pms-qtable th.col-amt,
+.pms-page .pms-qtable td.col-amt{text-align:right}
+.pms-page .pms-qtable th.col-status,
+.pms-page .pms-qtable td.col-status{min-width:168px;white-space:normal}
+.pms-page .pms-qtable .pd-pill{
+    font-size:.66rem;padding:.22rem .55rem;white-space:nowrap;border-radius:999px;font-weight:700;
+    display:inline-flex;align-items:center;gap:4px;line-height:1.15;height:22px;box-sizing:border-box
+}
+.pms-page .pms-status-stack{
+    display:inline-flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px
+}
+.pms-page .pms-status-stack .pd-pill.resub{
+    background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe
+}
+.pms-page .pms-status-stack .pd-pill.resub i{font-size:.7rem;line-height:1}
 .pms-page .pms-qtable thead th:last-child,
 .pms-page .pms-qtable tbody td.pd-col-actions{
     position:sticky;right:0;z-index:2;width:1%;white-space:nowrap;

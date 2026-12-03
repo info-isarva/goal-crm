@@ -33,12 +33,16 @@ class GoalPmsBankMail extends Mailable
 
     public function content(): Content
     {
+        $snapshot = app(\App\Services\Goal\GoalPmsQueueService::class)
+            ->bankMailCustomerSnapshot($this->item);
+
         return new Content(
             markdown: 'emails.goal-pms-bank-mail',
             with: [
                 'case' => $this->case,
                 'item' => $this->item,
                 'bodyText' => $this->bodyText,
+                'snapshot' => $snapshot,
             ],
         );
     }

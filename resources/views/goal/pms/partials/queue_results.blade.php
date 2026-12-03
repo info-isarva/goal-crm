@@ -180,20 +180,20 @@
                 <span class="pms-qbadge">Total Records: {{ number_format($items->total()) }}</span>
             </div>
             <div class="pd-table-wrap">
-                <table class="pd-table pms-qtable align-middle">
+                <table class="pd-table pms-qtable">
                     <thead>
                         <tr>
-                            <th>#</th>
-                            <th>Case Reference</th>
-                            <th>Customer</th>
-                            <th>Product</th>
-                            <th>Branch</th>
-                            <th>Disbursement Date</th>
-                            <th>Disbursed Amount</th>
-                            <th>PMS Status</th>
-                            <th>Next Follow-up</th>
-                            <th>Assigned To</th>
-                            <th>Actions</th>
+                            <th class="col-num" scope="col">#</th>
+                            <th scope="col">Case Reference</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Product</th>
+                            <th scope="col">Branch</th>
+                            <th scope="col">Disbursement Date</th>
+                            <th class="col-amt" scope="col">Disbursed Amount</th>
+                            <th class="col-status" scope="col">PMS Status</th>
+                            <th scope="col">Next Follow-up</th>
+                            <th scope="col">Assigned To</th>
+                            <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -204,7 +204,7 @@
                             $nextFu = $item->followups->first();
                         @endphp
                         <tr>
-                            <td data-label="#">{{ $items->firstItem() + $i }}</td>
+                            <td class="col-num" data-label="#">{{ $items->firstItem() + $i }}</td>
                             <td data-label="Case Reference">
                                 <a class="pd-case" href="{{ route('goal.pms.show', $item) }}">{{ $case?->case_no ?: '—' }}</a>
                             </td>
@@ -212,8 +212,17 @@
                             <td data-label="Product">{{ $case?->product ?: '—' }}</td>
                             <td data-label="Branch">{{ $case?->orgUnit?->name ?: '—' }}</td>
                             <td data-label="Disbursement Date">{{ optional($disb?->disbursed_on)->format('d M Y') ?: '—' }}</td>
-                            <td data-label="Disbursed Amount"><span class="pms-amt">{{ $disb ? $inr($disb->amount) : '—' }}</span></td>
-                            <td data-label="PMS Status"><span class="pd-pill {{ $fmtPill($item->statusLabel()) }}">{{ $item->statusLabel() }}</span></td>
+                            <td class="col-amt" data-label="Disbursed Amount"><span class="pms-amt">{{ $disb ? $inr($disb->amount) : '—' }}</span></td>
+                            <td class="col-status" data-label="PMS Status">
+                                <div class="pms-status-stack">
+                                    <span class="pd-pill {{ $fmtPill($item->statusLabel()) }}">{{ $item->statusLabel() }}</span>
+                                    @if($item->wasResubmitted())
+                                        <span class="pd-pill resub" title="Resubmitted on {{ optional($item->resubmitted_at)->format('d M Y, h:i A') }}">
+                                            <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Resubmitted
+                                        </span>
+                                    @endif
+                                </div>
+                            </td>
                             <td data-label="Next Follow-up">
                                 @if($nextFu)
                                     {{ $nextFu->scheduled_date?->format('d M Y') }}
@@ -230,8 +239,8 @@
                                         <i class="bi bi-eye"></i> View
                                     </a>
                                     @if($item->canMailBanker() && ! $item->hasBankMailBeenSent())
-                                        <a href="{{ route('goal.pms.show', $item) }}#mail-bank" class="pms-abtn verify" title="Send to banker">
-                                            <i class="bi bi-send"></i> Mail
+                                        <a href="{{ route('goal.pms.show', $item) }}#mail-bank" class="pms-abtn verify" title="{{ $item->wasResubmitted() ? 'Re-mail banker after resubmit' : 'Send to banker' }}">
+                                            <i class="bi bi-send"></i> {{ $item->wasResubmitted() ? 'Re-mail' : 'Mail' }}
                                         </a>
                                     @elseif($item->canCompleteVerification())
                                         <a href="{{ route('goal.pms.show', $item) }}#verify" class="pms-abtn verify" title="Record bank reply">

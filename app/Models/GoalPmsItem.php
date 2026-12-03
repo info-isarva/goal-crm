@@ -125,7 +125,24 @@ class GoalPmsItem extends Model
         return in_array($this->status, ['Pending', 'Pending Verification'], true);
     }
 
+    /**
+     * True when banker mail was sent in the current verification cycle.
+     * After resubmit, the prior mail does not count until PMS mails again.
+     */
     public function hasBankMailBeenSent(): bool
+    {
+        if ($this->bank_mail_sent_at === null) {
+            return false;
+        }
+        if ($this->resubmitted_at === null) {
+            return true;
+        }
+
+        return $this->bank_mail_sent_at->greaterThanOrEqualTo($this->resubmitted_at);
+    }
+
+    /** Any stored banker mail snapshot (including from a previous cycle). */
+    public function hasStoredBankMail(): bool
     {
         return $this->bank_mail_sent_at !== null;
     }
@@ -192,8 +209,15 @@ class GoalPmsItem extends Model
         return $this->status === 'Rejected';
     }
 
+    /** True when Sales/BM has resubmitted this item after a prior reject. */
+    public function wasResubmitted(): bool
+    {
+        return $this->resubmitted_at !== null;
+    }
+
     /**
      * Processing step index for UI stepper: 1 mail, 2 reply, 3 review, 4 decision.
+     * Resubmit resets the cycle to step 1 until a new mail is sent after resubmitted_at.
      */
     public function processingStep(): int
     {
@@ -203,7 +227,7 @@ class GoalPmsItem extends Model
         if ($this->status === 'Rejected' && $this->hasBankReply()) {
             return 4;
         }
-        if ($this->hasBankReply()) {
+        if ($this->hasBankReply() && $this->hasBankMailBeenSent()) {
             return 3;
         }
         if ($this->hasBankMailBeenSent()) {

@@ -110,6 +110,7 @@
 .pd-page .pd-pill.slate{background:#e2e8f0;color:#334155}
 .pd-page .pd-pill.eligible{background:#dcfce7;color:#15803d}
 .pd-page .pd-pill.processing{background:#dbeafe;color:#1d4ed8}
+.pd-page .pd-pill.resub{background:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe}
 
 .pd-page .pd-action-form{
     display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;

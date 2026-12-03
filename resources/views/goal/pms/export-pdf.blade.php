@@ -41,7 +41,7 @@
                     <td>{{ $item->loanCase?->orgUnit?->name }}</td>
                     <td>{{ optional($item->disbursement?->disbursed_on)->format('d M Y') }}</td>
                     <td>{{ number_format((float) ($item->disbursement?->amount ?? 0), 2) }}</td>
-                    <td>{{ $item->statusLabel() }}</td>
+                    <td>{{ $item->statusLabel() }}{{ $item->wasResubmitted() ? ' · Resubmitted' : '' }}</td>
                     <td>{{ $item->assignee?->name }}</td>
                     <td>{{ optional($item->follow_up_at)->format('d M Y') }}</td>
                 </tr>
