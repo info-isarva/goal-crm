@@ -3,11 +3,14 @@
 
 {{ $bodyText }}
 
-**Customer:** {{ $case->customer_name ?: '—' }}  
-**Product:** {{ $case->product ?: '—' }}  
-**Branch:** {{ $case->orgUnit?->name ?: '—' }}
+## Customer details
+- **Case:** {{ $case->case_no ?: '—' }}
+- **Customer:** {{ $case->customer_name ?: '—' }}
+- **Product:** {{ $case->product ?: '—' }}
+- **Branch:** {{ $case->orgUnit?->name ?: '—' }}
+- **Loan amount:** {{ $case->loan_amount !== null ? number_format((float) $case->loan_amount, 2) : '—' }}
 
-Please find the Mail-to-Bank Excel pack attached. Reply to your CRM contact with confirmation or rejection notes.
+An empty Mail-to-Bank Excel template is attached (field labels only). Please fill the sheet and reply with the completed file.
 
 Thanks,<br>
 {{ config('app.name') }}

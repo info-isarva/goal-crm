@@ -86,6 +86,7 @@ class GoalPmsController extends Controller
             'loanCase.orgUnit',
             'loanCase.owner',
             'loanCase.disbursements',
+            'loanCase.bankApplications',
             'disbursement.verifier',
             'assignee',
             'verifier',
@@ -109,13 +110,25 @@ class GoalPmsController extends Controller
         $bankMailPairs = [];
         $bankerEmailDefault = '';
         if ($item->loanCase) {
-            $mis = is_array($item->loanCase->branch_mis) ? $item->loanCase->branch_mis : [];
-            $bankerEmailDefault = trim((string) ($mis['banker_mail'] ?? $mis['banker_email'] ?? ''));
-            $bankMailRow = app(GoalBranchMisService::class)->bankMailRow($item->loanCase);
-            foreach ($bankMailHeadings as $i => $label) {
+            $case = $item->loanCase;
+            $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
+            $br = is_array($case->bm_reco) ? $case->bm_reco : [];
+            $bankerEmailDefault = trim((string) (
+                $mis['banker_mail']
+                ?? $mis['banker_email']
+                ?? $br['banker_mail']
+                ?? $br['banker_email']
+                ?? ''
+            ));
+            if ($bankerEmailDefault === '') {
+                $bankApp = $case->bankApplications?->sortByDesc('id')->first();
+                $bankerEmailDefault = trim((string) ($bankApp?->banker_email ?? ''));
+            }
+            // Empty template preview — bank fills these fields in the Excel reply.
+            foreach ($bankMailHeadings as $label) {
                 $bankMailPairs[] = [
                     'label' => $label,
-                    'value' => (string) ($bankMailRow[$i] ?? ''),
+                    'value' => '',
                 ];
             }
         }

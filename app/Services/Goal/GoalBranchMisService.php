@@ -301,14 +301,23 @@ class GoalBranchMisService
     }
 
     /**
-     * Vertical form pairs for banker Excel: [label, value] per row.
+     * Vertical banker Excel template: [label, value] per row.
+     * Values are left empty — bank fills and returns the sheet. Header row keeps company title.
      *
      * @return list<array{0:string,1:string}>
      */
-    public function bankMailVerticalPairs(GoalLoanCase $case): array
+    public function bankMailVerticalPairs(GoalLoanCase $case, bool $emptyForBank = true): array
     {
         $labels = self::bankMailHeadings();
-        $values = $this->bankMailRow($case);
+        $values = $emptyForBank
+            ? array_fill(0, count($labels), '')
+            : $this->bankMailRow($case);
+
+        // Ops template: first row "Code" value is company title (branding), not bank data.
+        if ($emptyForBank && isset($labels[0]) && $labels[0] === 'Code') {
+            $values[0] = \App\Exports\GoalPmsBankMailExport::companyHeaderTitle();
+        }
+
         $pairs = [];
         foreach ($labels as $i => $label) {
             $pairs[] = [(string) $label, (string) ($values[$i] ?? '')];

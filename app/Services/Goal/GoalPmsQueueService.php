@@ -444,8 +444,9 @@ class GoalPmsQueueService
         }
         $body = trim((string) ($data['body'] ?? ''));
         if ($body === '') {
-            $body = 'Please find attached the Mail-to-Bank pack for '.$caseNo
-                .' ('.($case->customer_name ?: 'Customer').'). Kindly confirm or reject with remarks.';
+            $body = 'Please find attached an empty Mail-to-Bank Excel template for '.$caseNo
+                .' ('.($case->customer_name ?: 'Customer').').'
+                .' Kindly fill all fields in the sheet and reply with the completed Excel.';
         }
 
         $filename = 'pms-mail-to-bank-'.preg_replace('/[^A-Za-z0-9\-]+/', '-', $caseNo).'-'.now()->format('Ymd-His').'.xlsx';

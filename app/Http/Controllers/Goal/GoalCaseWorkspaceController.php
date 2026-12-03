@@ -544,17 +544,8 @@ class GoalCaseWorkspaceController extends Controller
             return $this->ajaxOk('Already reported to Accounts, PMS and Cluster.', 'lenders');
         }
 
-        $mailData = $request->validate([
-            'code' => 'nullable|string|max:80',
-            'application_number' => 'nullable|string|max:100',
-            'lan_number' => 'nullable|string|max:100',
-            'otc_pdd' => 'nullable|string|max:40',
-            'bank_branch' => 'nullable|string|max:150',
-            'insurance_amt' => 'nullable|numeric|min:0',
-            'pf_collected_pct' => 'nullable|numeric|min:0|max:100',
-            'dsa_payout_pct' => 'nullable|numeric|min:0|max:100',
-            'subvention' => 'nullable|string|max:500',
-        ]);
+        // Bank-reply fields (LAN, OTC/PDD, insurance, PF, DSA, etc.) are filled by the bank
+        // via empty Excel template — not collected from the user on Confirm Report.
 
         // Ensure case is at least Sanctioned before PD-01.
         GoalWorkflow::syncCaseFromLenderApplication($case->fresh(), $application->fresh(), auth()->user());
@@ -567,41 +558,10 @@ class GoalCaseWorkspaceController extends Controller
             ? $details['bank_reference']
             : 'DISB-'.$case->id.'-'.now()->format('ymdHis');
 
-        $dsaPct = isset($mailData['dsa_payout_pct']) && $mailData['dsa_payout_pct'] !== null && $mailData['dsa_payout_pct'] !== ''
-            ? round((float) $mailData['dsa_payout_pct'], 4)
-            : null;
-        $dsaAmt = ($dsaPct !== null) ? round($amount * ($dsaPct / 100), 2) : null;
-        $insuranceAmt = isset($mailData['insurance_amt']) && $mailData['insurance_amt'] !== null && $mailData['insurance_amt'] !== ''
-            ? round((float) $mailData['insurance_amt'], 2)
-            : null;
-        $pfPct = isset($mailData['pf_collected_pct']) && $mailData['pf_collected_pct'] !== null && $mailData['pf_collected_pct'] !== ''
-            ? round((float) $mailData['pf_collected_pct'], 4)
-            : null;
+        $mailSnapshot = [];
 
-        $mailSnapshot = [
-            'code' => trim((string) ($mailData['code'] ?? '')),
-            'application_number' => trim((string) ($mailData['application_number'] ?? '')),
-            'lan_number' => trim((string) ($mailData['lan_number'] ?? '')),
-            'otc_pdd' => trim((string) ($mailData['otc_pdd'] ?? '')),
-            'bank_branch' => trim((string) ($mailData['bank_branch'] ?? '')),
-            'insurance_amt' => $insuranceAmt,
-            'pf_collected_pct' => $pfPct,
-            'dsa_payout_pct' => $dsaPct,
-            'dsa_payout_amount' => $dsaAmt,
-            'subvention' => trim((string) ($mailData['subvention'] ?? '')),
-        ];
-
-        // Persist into Branch MIS so PMS / Mail-to-Bank pack has the reported values.
+        // Keep Branch MIS disbursement commercials in sync for Accounts / MIS.
         $misIncoming = array_filter([
-            'code' => $mailSnapshot['code'] !== '' ? $mailSnapshot['code'] : null,
-            'application_number' => $mailSnapshot['application_number'] !== '' ? $mailSnapshot['application_number'] : null,
-            'lan_number' => $mailSnapshot['lan_number'] !== '' ? $mailSnapshot['lan_number'] : null,
-            'otc_pdd' => $mailSnapshot['otc_pdd'] !== '' ? $mailSnapshot['otc_pdd'] : null,
-            'bank_branch' => $mailSnapshot['bank_branch'] !== '' ? $mailSnapshot['bank_branch'] : null,
-            'insurance_amt' => $insuranceAmt,
-            'pf_collected_pct' => $pfPct,
-            'dsa_payout_pct' => $dsaPct,
-            'subvention' => $mailSnapshot['subvention'] !== '' ? $mailSnapshot['subvention'] : null,
             'disb_amount' => $amount,
             'disb_amt' => $amount,
             'disb_date' => $disbursedOn,
@@ -1263,7 +1223,8 @@ class GoalCaseWorkspaceController extends Controller
     }
 
     /**
-     * After PMS reject: update Mail-to-Bank pack (branch_mis) without unlocking full Disbursed workspace.
+     * After PMS reject: resubmit to PMS so they can mail the empty Excel template again.
+     * Bank-reply fields are not collected from the user — bank fills the Excel.
      */
     public function updateMailToBankPack(Request $request, GoalBankApplication $application)
     {
@@ -1272,7 +1233,7 @@ class GoalCaseWorkspaceController extends Controller
         $case->loadMissing('pmsItems', 'owner');
 
         if (! $case->hasPmsRejected()) {
-            return $this->ajaxFail(['pms' => 'Mail-to-Bank corrections are only allowed after a PMS bank reject.'], 'banking');
+            return $this->ajaxFail(['pms' => 'Resubmit is only allowed after a PMS bank reject.'], 'banking');
         }
 
         $user = auth()->user();
@@ -1280,121 +1241,40 @@ class GoalCaseWorkspaceController extends Controller
         $canBanking = $this->userCanEditCaseBanking($case, $user);
         $canOverride = $user->hasCrmPermission('manage_permissions_guard');
         if (! $isOwner && ! $canBanking && ! $canOverride) {
-            abort(403, 'Only the case Sales owner or a Banking editor (BM) can correct Mail-to-Bank fields.');
+            abort(403, 'Only the case Sales owner or a Banking editor (BM) can resubmit to PMS.');
         }
 
-        $cleanNum = static function ($v): ?float {
-            if ($v === null || $v === '') {
-                return null;
-            }
-            $n = preg_replace('/[^\d.\-]/', '', (string) $v);
-
-            return $n === '' || $n === '.' || $n === '-' ? null : (float) $n;
-        };
-        $request->merge([
-            'insurance_amt' => $cleanNum($request->input('insurance_amt')),
-            'pf_collected_pct' => $cleanNum($request->input('pf_collected_pct')),
-            'dsa_payout_pct' => $cleanNum($request->input('dsa_payout_pct')),
-        ]);
-
-        $mailData = $request->validate([
-            'application_number' => 'nullable|string|max:100',
-            'lan_number' => 'nullable|string|max:100',
-            'otc_pdd' => 'nullable|string|max:40',
-            'bank_branch' => 'nullable|string|max:150',
-            'insurance_amt' => 'nullable|numeric|min:0',
-            'pf_collected_pct' => 'nullable|numeric|min:0|max:100',
-            'dsa_payout_pct' => 'nullable|numeric|min:0|max:100',
-            'subvention' => 'nullable|string|max:500',
-            'banker_mail' => 'nullable|email|max:255',
-            'banker_name' => 'nullable|string|max:120',
-            'banker_contact' => 'nullable|string|max:40',
+        $data = $request->validate([
             'resubmit' => 'nullable|boolean',
             'pms_item_id' => 'nullable|integer',
         ]);
 
-        $details = $application->normalizedDisbursementDetails();
-        $amount = (float) ($details['amount'] ?? 0);
-        $dsaPct = isset($mailData['dsa_payout_pct']) && $mailData['dsa_payout_pct'] !== null
-            ? round((float) $mailData['dsa_payout_pct'], 4)
-            : null;
-        $dsaAmt = ($dsaPct !== null && $amount > 0) ? round($amount * ($dsaPct / 100), 2) : null;
-        $insuranceAmt = isset($mailData['insurance_amt']) && $mailData['insurance_amt'] !== null
-            ? round((float) $mailData['insurance_amt'], 2)
-            : null;
-        $pfPct = isset($mailData['pf_collected_pct']) && $mailData['pf_collected_pct'] !== null
-            ? round((float) $mailData['pf_collected_pct'], 4)
-            : null;
-
-        $snapshot = [
-            'application_number' => trim((string) ($mailData['application_number'] ?? '')),
-            'lan_number' => trim((string) ($mailData['lan_number'] ?? '')),
-            'otc_pdd' => trim((string) ($mailData['otc_pdd'] ?? '')),
-            'bank_branch' => trim((string) ($mailData['bank_branch'] ?? '')),
-            'insurance_amt' => $insuranceAmt,
-            'pf_collected_pct' => $pfPct,
-            'dsa_payout_pct' => $dsaPct,
-            'dsa_payout_amount' => $dsaAmt,
-            'subvention' => trim((string) ($mailData['subvention'] ?? '')),
-            'banker_mail' => strtolower(trim((string) ($mailData['banker_mail'] ?? ''))),
-            'banker_name' => trim((string) ($mailData['banker_name'] ?? '')),
-            'banker_contact' => trim((string) ($mailData['banker_contact'] ?? '')),
-        ];
-
-        $misIncoming = array_filter([
-            'application_number' => $snapshot['application_number'] !== '' ? $snapshot['application_number'] : null,
-            'lan_number' => $snapshot['lan_number'] !== '' ? $snapshot['lan_number'] : null,
-            'otc_pdd' => $snapshot['otc_pdd'] !== '' ? $snapshot['otc_pdd'] : null,
-            'bank_branch' => $snapshot['bank_branch'] !== '' ? $snapshot['bank_branch'] : null,
-            'insurance_amt' => $insuranceAmt,
-            'pf_collected_pct' => $pfPct,
-            'dsa_payout_pct' => $dsaPct,
-            'subvention' => $snapshot['subvention'] !== '' ? $snapshot['subvention'] : null,
-            'banker_mail' => $snapshot['banker_mail'] !== '' ? $snapshot['banker_mail'] : null,
-            'banker_email' => $snapshot['banker_mail'] !== '' ? $snapshot['banker_mail'] : null,
-            'banker_name' => $snapshot['banker_name'] !== '' ? $snapshot['banker_name'] : null,
-            'banker_contact' => $snapshot['banker_contact'] !== '' ? $snapshot['banker_contact'] : null,
-        ], static fn ($v) => $v !== null && $v !== '');
-
-        $case->branch_mis = app(\App\Services\Goal\GoalBranchMisService::class)->apply($case, $misIncoming);
-        $case->save();
-
-        $stages = is_array($application->process_stages) ? $application->process_stages : [];
-        $prev = is_array($stages['disbursement'] ?? null) ? $stages['disbursement'] : [];
-        $stages['disbursement'] = array_merge($prev, $snapshot, [
-            'mail_corrected_at' => now()->toDateTimeString(),
-            'mail_corrected_by' => auth()->id(),
-        ]);
-        $application->process_stages = $stages;
-        $application->save();
-
-        GoalCaseAudit::record($case, 'disbursement', 'Mail-to-Bank pack corrected after PMS reject', $user, [
-            'related_type' => GoalBankApplication::class,
-            'related_id' => $application->id,
-            'meta' => $snapshot,
-        ]);
-
-        $shouldResubmit = $request->boolean('resubmit');
-        if ($shouldResubmit) {
-            $itemId = (int) ($mailData['pms_item_id'] ?? 0);
-            $item = $case->pmsItems->first(
-                fn ($p) => (int) $p->id === $itemId && $p->status === 'Rejected'
-            ) ?: $case->pmsItems->first(fn ($p) => $p->status === 'Rejected');
-
-            if (! $item) {
-                return $this->ajaxFail(['pms' => 'No rejected PMS item found to resubmit.'], 'banking');
-            }
-
-            try {
-                app(GoalPmsQueueService::class)->resubmitToPms($item, $user);
-            } catch (Throwable $e) {
-                return $this->ajaxFail(['pms' => $e->getMessage()], 'banking');
-            }
-
-            return $this->ajaxOk('Resubmitted to PMS. PMS will review and mail the banker again.', 'banking', true);
+        if (! $request->boolean('resubmit')) {
+            return $this->ajaxFail(['pms' => 'Nothing to save — bank reply fields are filled by the bank in Excel.'], 'banking');
         }
 
-        return $this->ajaxOk('Mail-to-Bank pack saved.', 'banking', true);
+        $itemId = (int) ($data['pms_item_id'] ?? 0);
+        $item = $case->pmsItems->first(
+            fn ($p) => (int) $p->id === $itemId && $p->status === 'Rejected'
+        ) ?: $case->pmsItems->first(fn ($p) => $p->status === 'Rejected');
+
+        if (! $item) {
+            return $this->ajaxFail(['pms' => 'No rejected PMS item found to resubmit.'], 'banking');
+        }
+
+        try {
+            app(GoalPmsQueueService::class)->resubmitToPms($item, $user);
+        } catch (Throwable $e) {
+            return $this->ajaxFail(['pms' => $e->getMessage()], 'banking');
+        }
+
+        GoalCaseAudit::record($case, 'disbursement', 'Resubmitted to PMS after bank reject', $user, [
+            'related_type' => GoalBankApplication::class,
+            'related_id' => $application->id,
+            'meta' => ['pms_item_id' => $item->id],
+        ]);
+
+        return $this->ajaxOk('Resubmitted to PMS. PMS will review and mail the empty Excel template again.', 'banking', true);
     }
 
     /**

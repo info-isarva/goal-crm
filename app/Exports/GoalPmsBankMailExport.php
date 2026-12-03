@@ -15,7 +15,7 @@ use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
- * Vertical Mail-to-Bank form (label | value), matching ops Excel template.
+ * Vertical Mail-to-Bank Excel template (label | empty value) for the bank to fill and return.
  */
 class GoalPmsBankMailExport implements FromArray, WithTitle, WithStyles, WithColumnWidths
 {
@@ -24,7 +24,7 @@ class GoalPmsBankMailExport implements FromArray, WithTitle, WithStyles, WithCol
 
     public function __construct(GoalLoanCase $case, ?GoalBranchMisService $mis = null)
     {
-        $this->pairs = ($mis ?? app(GoalBranchMisService::class))->bankMailVerticalPairs($case);
+        $this->pairs = ($mis ?? app(GoalBranchMisService::class))->bankMailVerticalPairs($case, true);
     }
 
     public function array(): array

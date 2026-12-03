@@ -701,111 +701,12 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                 </div>
             </div>
 
-            <div class="cw-report-sec is-mail">
-                <div class="cw-report-sec-head">
-                    <span class="cw-report-sec-ico is-mail"><i class="bi bi-envelope-paper"></i></span>
-                    <span class="cw-report-sec-title">Mail to Bank (goes to PMS)</span>
-                </div>
-                @if($showMailEditForm)
-                    @php
-                        $mailFormId = $canCorrectPmsMail && $disbReported
-                            ? 'cwMailToBankCorrectForm'
-                            : 'cwDisbursementReportForm';
-                        $otcChoices = ['Pending PDD', 'PDD Cleared', 'OTC Cleared'];
-                    @endphp
-                    <div class="cw-report-mail-form" id="cwDisbursementReportMailFields">
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportAppNo">Application Number</label>
-                                <input form="{{ $mailFormId }}" type="text" name="application_number" id="cwReportAppNo" class="form-control form-control-sm" maxlength="100" value="{{ $mailAppNo }}" placeholder="Enter application number">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportLan">LAN / LOS / CBS</label>
-                                <input form="{{ $mailFormId }}" type="text" name="lan_number" id="cwReportLan" class="form-control form-control-sm" maxlength="100" value="{{ $mailLan }}" placeholder="Loan A/c / LOS / CBS">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportOtc">OTC / PDD</label>
-                                <div class="cw-otc-dd" id="cwReportOtcDd" data-otc-dd>
-                                    <input form="{{ $mailFormId }}" type="hidden" name="otc_pdd" id="cwReportOtc" value="{{ $mailOtc }}">
-                                    <button type="button" class="cw-otc-trigger" id="cwReportOtcTrigger" aria-haspopup="listbox" aria-expanded="false">
-                                        <span class="lbl {{ $mailOtc === '' ? 'is-ph' : '' }}">{{ $mailOtc !== '' ? $mailOtc : 'Select status' }}</span>
-                                        <i class="bi bi-chevron-down chev" aria-hidden="true"></i>
-                                    </button>
-                                    <ul class="cw-otc-menu" role="listbox" aria-label="OTC / PDD status">
-                                        @foreach($otcChoices as $choice)
-                                            <li role="none">
-                                                <button type="button"
-                                                        role="option"
-                                                        data-value="{{ $choice }}"
-                                                        class="{{ $mailOtc === $choice ? 'is-active' : '' }}"
-                                                        aria-selected="{{ $mailOtc === $choice ? 'true' : 'false' }}">
-                                                    {{ $choice }}
-                                                </button>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportBankBranch">Bank Branch (lender)</label>
-                                <input form="{{ $mailFormId }}" type="text" name="bank_branch" id="cwReportBankBranch" class="form-control form-control-sm" maxlength="150" value="{{ $mailBankBranch }}" placeholder="{{ $masterBranch !== '' ? $masterBranch : 'From Bank Master' }}">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportBankerName">Banker Name</label>
-                                <input form="{{ $mailFormId }}" type="text" name="banker_name" id="cwReportBankerName" class="form-control form-control-sm" maxlength="120" value="{{ $mailBankerName }}">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportBankerContact">Banker Contact</label>
-                                <input form="{{ $mailFormId }}" type="text" name="banker_contact" id="cwReportBankerContact" class="form-control form-control-sm" maxlength="40" value="{{ $mailBankerContact }}">
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label mb-1" for="cwReportBankerMail">Banker Mail ID</label>
-                                <input form="{{ $mailFormId }}" type="email" name="banker_mail" id="cwReportBankerMail" class="form-control form-control-sm" maxlength="255" value="{{ $mailBankerMail }}" placeholder="banker@bank.com">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportInsurance">Insurance Amt</label>
-                                <input form="{{ $mailFormId }}" type="text" name="insurance_amt" id="cwReportInsurance" class="form-control form-control-sm js-cw-report-inr" inputmode="decimal" value="{{ $mailInsurance !== null && $mailInsurance !== '' ? $indianAmt($mailInsurance, 2) : '' }}" placeholder="0.00" autocomplete="off">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportPf">PF Collected %</label>
-                                <input form="{{ $mailFormId }}" type="text" name="pf_collected_pct" id="cwReportPf" class="form-control form-control-sm js-cw-report-pct" inputmode="decimal" value="{{ $mailPf !== null && $mailPf !== '' ? $mailPf : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportDsaPct">DSA Payout %</label>
-                                <input form="{{ $mailFormId }}" type="text" name="dsa_payout_pct" id="cwReportDsaPct" class="form-control form-control-sm js-cw-report-dsa js-cw-report-pct" inputmode="decimal" value="{{ $mailDsaPct !== null && $mailDsaPct !== '' ? $mailDsaPct : '' }}" placeholder="0.00" maxlength="6" autocomplete="off">
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label mb-1" for="cwReportDsaAmt">DSA Payout Amount</label>
-                                <input type="text" id="cwReportDsaAmt" class="form-control form-control-sm" value="{{ $mailDsaAmt !== null && $mailDsaAmt !== '' ? $indianAmt($mailDsaAmt, 2) : '' }}" readonly tabindex="-1">
-                                <input type="hidden" id="cwReportDisbAmt" value="{{ $disb['amount'] ?? '' }}">
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label mb-1" for="cwReportSubvention">Any Subvention</label>
-                                <input form="{{ $mailFormId }}" type="text" name="subvention" id="cwReportSubvention" class="form-control form-control-sm" maxlength="500" value="{{ $mailSubvention }}" placeholder="Subvention note or amount">
-                            </div>
-                        </div>
-                    </div>
-                @else
-                    <div class="cw-report-rows">
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><span class="meta"><span class="k">Application Number</span><span class="v">{{ $mailAppNo !== '' ? $mailAppNo : '—' }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-hash"></i></span><span class="meta"><span class="k">LAN / LOS / CBS</span><span class="v">{{ $mailLan !== '' ? $mailLan : '—' }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-clipboard-check"></i></span><span class="meta"><span class="k">OTC / PDD</span><span class="v">{{ $mailOtc !== '' ? $mailOtc : '—' }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-building"></i></span><span class="meta"><span class="k">Bank Branch</span><span class="v">{{ $mailBankBranch !== '' ? $mailBankBranch : '—' }}</span></span></div>
-                        <div class="cw-report-row is-wide"><span class="ico"><i class="bi bi-envelope"></i></span><span class="meta"><span class="k">Banker Mail</span><span class="v">{{ $mailBankerMail !== '' ? $mailBankerMail : '—' }}</span></span></div>
-                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-shield"></i></span><span class="meta"><span class="k">Insurance</span><span class="v">{{ $money($mailInsurance) }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">PF Collected %</span><span class="v">{{ $pct($mailPf) }}</span></span></div>
-                        <div class="cw-report-row"><span class="ico"><i class="bi bi-percent"></i></span><span class="meta"><span class="k">DSA Payout %</span><span class="v">{{ $pct($mailDsaPct) }}</span></span></div>
-                        <div class="cw-report-row is-amt"><span class="ico"><i class="bi bi-cash"></i></span><span class="meta"><span class="k">DSA Payout Amt</span><span class="v">{{ $money($mailDsaAmt) }}</span></span></div>
-                        <div class="cw-report-row is-wide"><span class="ico"><i class="bi bi-chat-left-text"></i></span><span class="meta"><span class="k">Subvention</span><span class="v">{{ $mailSubvention !== '' ? $mailSubvention : '—' }}</span></span></div>
-                    </div>
-                @endif
-            </div>
         </div>
 
         @unless($disbReported)
             <div class="cw-report-note">
                 <i class="bi bi-info-circle"></i>
-                <span>Notifies <strong>Accounts</strong>, <strong>PMS</strong> & <strong>Cluster</strong> with these fields, then locks edits.</span>
+                <span>Notifies <strong>Accounts</strong>, <strong>PMS</strong> & <strong>Cluster</strong>, then locks edits.</span>
             </div>
         @endunless
     </div>

@@ -259,8 +259,8 @@
     $remarksRequired = $oldResult === 'Rejected';
     $bankerEmailDefault = $bankerEmailDefault ?? '';
     $defaultMailSubject = 'Mail to Bank — '.($case?->case_no ?: 'Case').' — '.($case?->customer_name ?: 'Customer');
-    $defaultMailBody = 'Please find attached the Mail-to-Bank pack for '.($case?->case_no ?: 'this case')
-        .' ('.($case?->customer_name ?: 'Customer').'). Kindly confirm or reject with remarks.';
+    $defaultMailBody = 'Please find attached an empty Mail-to-Bank Excel template for '.($case?->case_no ?: 'this case')
+        .' ('.($case?->customer_name ?: 'Customer').'). Kindly fill all fields in the sheet and reply with the completed Excel.';
 @endphp
 <div class="container-fluid p-4 pd-page pms-show">
     <div class="pd-hero">
@@ -567,29 +567,62 @@
                         <span class="sec-ico ico-amber"><i class="bi bi-envelope-paper"></i></span>
                         <div>
                             <h5>1. Review pack</h5>
-                            <p>Read-only Mail-to-Bank fields — Sales/BM can update and resubmit after a bank hold or reject</p>
+                            <p>Customer details go in the mail · Excel is an empty template for the bank to fill and return</p>
                         </div>
                     </div>
                     @if($case)
                         <a href="{{ route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) }}" class="pd-link-btn" style="height:34px;padding:0 12px;font-size:.75rem">
-                            <i class="bi bi-download"></i> Excel
+                            <i class="bi bi-download"></i> Empty Excel
                         </a>
                     @endif
                 </div>
                 <div class="sec-body">
-                    @if($bankMailPairs === [])
+                    @if(! $case)
                         <div class="sec-warn mb-0"><i class="bi bi-exclamation-triangle"></i><div>No loan case linked — bank mail pack unavailable.</div></div>
                     @else
-                        <dl class="kv-grid cols-3">
-                            @foreach($bankMailPairs as $pair)
-                                <div class="kv-item">
-                                    <i class="kv-ico bi bi-dot ico-slate" aria-hidden="true"></i>
-                                    <div class="kv-text">
-                                        <dt class="kv-label">{{ $pair['label'] }}</dt>
-                                        <dd class="kv-value {{ $pair['value'] !== '' ? '' : 'muted' }}">{{ $pair['value'] !== '' ? $pair['value'] : '—' }}</dd>
-                                    </div>
+                        <dl class="kv-grid cols-3 mb-3">
+                            <div class="kv-item">
+                                <i class="kv-ico bi bi-person ico-sky" aria-hidden="true"></i>
+                                <div class="kv-text">
+                                    <dt class="kv-label">Customer</dt>
+                                    <dd class="kv-value">{{ $case->customer_name ?: '—' }}</dd>
                                 </div>
-                            @endforeach
+                            </div>
+                            <div class="kv-item">
+                                <i class="kv-ico bi bi-briefcase ico-teal" aria-hidden="true"></i>
+                                <div class="kv-text">
+                                    <dt class="kv-label">Product</dt>
+                                    <dd class="kv-value">{{ $case->product ?: '—' }}</dd>
+                                </div>
+                            </div>
+                            <div class="kv-item">
+                                <i class="kv-ico bi bi-building ico-amber" aria-hidden="true"></i>
+                                <div class="kv-text">
+                                    <dt class="kv-label">Branch</dt>
+                                    <dd class="kv-value">{{ $case->orgUnit?->name ?: '—' }}</dd>
+                                </div>
+                            </div>
+                            <div class="kv-item">
+                                <i class="kv-ico bi bi-hash ico-slate" aria-hidden="true"></i>
+                                <div class="kv-text">
+                                    <dt class="kv-label">Case No</dt>
+                                    <dd class="kv-value">{{ $case->case_no ?: '—' }}</dd>
+                                </div>
+                            </div>
+                            <div class="kv-item">
+                                <i class="kv-ico bi bi-currency-rupee ico-green" aria-hidden="true"></i>
+                                <div class="kv-text">
+                                    <dt class="kv-label">Loan Amount</dt>
+                                    <dd class="kv-value">{{ $case->loan_amount !== null ? '₹ '.number_format((float) $case->loan_amount, 2) : '—' }}</dd>
+                                </div>
+                            </div>
+                            <div class="kv-item">
+                                <i class="kv-ico bi bi-bank ico-blue" aria-hidden="true"></i>
+                                <div class="kv-text">
+                                    <dt class="kv-label">Lender</dt>
+                                    <dd class="kv-value">{{ $case->lender_name ?: '—' }}</dd>
+                                </div>
+                            </div>
                         </dl>
                     @endif
                 </div>
@@ -602,7 +635,7 @@
                         <span class="sec-ico ico-blue"><i class="bi bi-send"></i></span>
                         <div>
                             <h5>2. Mail to banker</h5>
-                            <p>CRM emails the Excel pack to the banker via SMTP</p>
+                            <p>Emails customer details + empty Excel template for the bank to complete</p>
                         </div>
                     </div>
                 </div>
@@ -625,9 +658,13 @@
                         @if($bankerEmailDefault === '')
                             <div class="sec-warn mb-3">
                                 <i class="bi bi-exclamation-triangle-fill"></i>
-                                <div>Banker Mail ID is empty on Banking Confirm Report. Enter it there, or type the To address below.</div>
+                                <div>Banker Mail ID is empty on Recommendation. Enter the To address below.</div>
                             </div>
                         @endif
+                        <div class="sec-note mb-3">
+                            <i class="bi bi-info-circle"></i>
+                            <div>Attachment is an empty field template. Do not pre-fill bank reply data in CRM.</div>
+                        </div>
                         <form method="POST" action="{{ route('goal.pms.mail-banker', $item) }}" class="row g-3" id="pmsMailBankerForm">
                             @csrf
                             <div class="col-md-6">
