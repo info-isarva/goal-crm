@@ -200,10 +200,29 @@
         stripFormDecimals(form);
     }, true);
 
+    function setValue(el, value, opts) {
+        if (!el) return;
+        opts = opts || {};
+        bind(el);
+        var maxDecimalsAttr = el.getAttribute('data-decimals');
+        var maxDecimals = maxDecimalsAttr !== null && maxDecimalsAttr !== ''
+            ? parseInt(maxDecimalsAttr, 10)
+            : null;
+        var raw = value == null ? '' : String(value);
+        if (String(raw).trim() === '') {
+            el.value = '';
+            return;
+        }
+        el.value = formatIndian(raw, Number.isFinite(maxDecimals) ? maxDecimals : null, {
+            forceDecimals: opts.forceDecimals !== false && Number.isFinite(maxDecimals) && maxDecimals > 0
+        });
+    }
+
     window.DecimalInput = {
         init: init,
         sanitize: sanitizeRaw,
         formatIndian: formatIndian,
+        setValue: setValue,
         stripFormDecimals: stripFormDecimals
     };
 })();

@@ -540,6 +540,14 @@
     $bmReco = function ($case) {
         return \App\Helpers\MoneyFormatter::parseAmount(data_get($case->bm_reco, 'amount'));
     };
+    $fmtInr = function ($amount, int $decimals = 0) {
+        $n = \App\Helpers\MoneyFormatter::parseAmount($amount);
+        if ($n === null) {
+            return '—';
+        }
+
+        return '₹ '.\App\Helpers\MoneyFormatter::formatIndian($n, $decimals);
+    };
     $roleLabel = function ($user) {
         if (!$user) return null;
         return match ((int) ($user->crm_role_type ?? -1)) {
@@ -1029,19 +1037,19 @@
                                 <td data-label="Applications">{{ number_format($mStats['applications'] ?? 0) }}</td>
                                 <td data-label="Open Queries">{{ number_format($mStats['open_queries'] ?? 0) }}</td>
                                 <td data-label="Amount" class="amount-cell">
-                                    {{ $case->loan_amount !== null ? '₹ ' . number_format((float) $case->loan_amount, 0) : '—' }}
+                                    {{ $case->loan_amount !== null ? $fmtInr($case->loan_amount) : '—' }}
                                 </td>
                             @elseif(in_array($workspaceTab, ['sanction', 'disbursement'], true))
                                 <td data-label="Sanction" class="amount-cell">
                                     {{ isset($mStats['sanction_amount']) && $mStats['sanction_amount'] !== null
-                                        ? '₹ ' . number_format((float) $mStats['sanction_amount'], 0)
+                                        ? $fmtInr($mStats['sanction_amount'])
                                         : '—' }}
                                 </td>
                                 <td data-label="Verified Disb." class="amount-cell">
-                                    ₹ {{ number_format((float) ($mStats['verified_disb'] ?? 0), 0) }}
+                                    {{ $fmtInr($mStats['verified_disb'] ?? 0) }}
                                 </td>
                                 <td data-label="Pending Disb." class="amount-cell">
-                                    ₹ {{ number_format((float) ($mStats['pending_disb'] ?? 0), 0) }}
+                                    {{ $fmtInr($mStats['pending_disb'] ?? 0) }}
                                 </td>
                             @else
                                 <td data-label="Lead Ref">
@@ -1052,7 +1060,7 @@
                                     @endif
                                 </td>
                                 <td data-label="Amount" class="amount-cell">
-                                    {{ $case->loan_amount !== null ? '₹ ' . number_format((float) $case->loan_amount, 0) : '—' }}
+                                    {{ $case->loan_amount !== null ? $fmtInr($case->loan_amount) : '—' }}
                                 </td>
                                 <td data-label="Branch">
                                     <span class="branch-cell">
@@ -1081,7 +1089,7 @@
                                     @endif
                                 </td>
                                 <td data-label="BM Reco" class="reco-cell">
-                                    {{ $reco !== null ? '₹ ' . number_format($reco, 0) : '—' }}
+                                    {{ $reco !== null ? $fmtInr($reco) : '—' }}
                                 </td>
                             @endif
                             <td data-label="Case Status">

@@ -172,7 +172,14 @@ class GoalVrmController extends Controller
 
         $perPage = (int) ($validated['per_page'] ?? 25);
         $logs = (clone $baseQuery)
-            ->with(['orgUnit', 'lead.orgUnit', 'user:id,name,crm_role_type,goal_org_unit_id', 'user.crmRole:id,name', 'user.orgUnit:id,name'])
+            ->with([
+                'orgUnit',
+                'lead.orgUnit',
+                'lead.loanCase:id,goal_loan_lead_id,case_no',
+                'user:id,name,crm_role_type,goal_org_unit_id',
+                'user.crmRole:id,name',
+                'user.orgUnit:id,name',
+            ])
             ->latest('called_at')
             ->paginate($perPage, ['*'], 'calls_page')
             ->withQueryString();
@@ -433,13 +440,14 @@ class GoalVrmController extends Controller
         $this->requireGoalPermission('vrm_calling_guard');
         $this->assertCanViewCallLog($log);
 
-        $log->load(['orgUnit', 'lead.orgUnit', 'user.crmRole', 'user.orgUnit']);
+        $log->load(['orgUnit', 'lead.orgUnit', 'lead.loanCase', 'user.crmRole', 'user.orgUnit']);
         $lead = $log->lead;
         $isOwner = (int) $log->user_id === (int) auth()->id();
         $branchName = $log->resolvedBranchName();
         $branchId = $log->goal_org_unit_id
             ?: ($lead?->goal_org_unit_id)
             ?: optional($log->user)->goal_org_unit_id;
+        $hasCase = (bool) $lead?->loanCase;
 
         $historyQuery = GoalVrmCallLog::query()
             ->whereIn('user_id', $this->visibleCallLogUserIds())
@@ -470,7 +478,7 @@ class GoalVrmController extends Controller
 
         $loanAmount = $lead?->loan_amount;
         $loanAmountFormatted = $loanAmount !== null
-            ? '₹ ' . number_format((float) $loanAmount, 0, '.', ',')
+            ? '₹ '.\App\Helpers\MoneyFormatter::formatIndian($loanAmount, 0)
             : null;
 
         return response()->json([
@@ -485,16 +493,19 @@ class GoalVrmController extends Controller
             'callback_at' => optional($log->callback_at)->format('d M Y, h:i A'),
             'lead' => $log->goal_loan_lead_id ? 'Yes' : 'No',
             'lead_id' => $log->goal_loan_lead_id,
-            'lead_url' => $log->goal_loan_lead_id ? route('goal.leads.show', $log->goal_loan_lead_id) : null,
+            // Hide open-lead once a loan case exists for this lead.
+            'lead_url' => ($log->goal_loan_lead_id && ! $hasCase)
+                ? route('goal.leads.show', $log->goal_loan_lead_id)
+                : null,
             'lead_type' => $lead?->lead_type ? ucfirst($lead->lead_type) : null,
             'product' => $lead?->product,
             'loan_amount' => $loanAmountFormatted,
             'branch' => $branchName,
             'logged_by' => optional($log->user)->name,
             'logged_by_role' => optional($log->user)->goalCrmRoleLabel(),
-            'can_edit' => $isOwner,
+            'can_edit' => $this->callLogIsEditable($log),
             'can_delete' => $isOwner && ! $log->goal_loan_lead_id,
-            'update_url' => $isOwner ? route('goal.vrm.calls.update', $log) : null,
+            'update_url' => $this->callLogIsEditable($log) ? route('goal.vrm.calls.update', $log) : null,
             'delete_url' => ($isOwner && ! $log->goal_loan_lead_id)
                 ? route('goal.vrm.calls.destroy', $log)
                 : null,
@@ -512,6 +523,8 @@ class GoalVrmController extends Controller
     {
         $this->requireGoalPermission('vrm_calling_guard');
         abort_unless((int) $log->user_id === (int) auth()->id(), 403);
+        $log->loadMissing('lead');
+        abort_unless($this->callLogIsEditable($log), 403, 'This call log cannot be edited after BM allocation.');
 
         $allowedDispositions = GoalVrmCallLog::allowedDispositionNames();
         if ($log->disposition && !in_array($log->disposition, $allowedDispositions, true)) {
@@ -520,6 +533,7 @@ class GoalVrmController extends Controller
 
         $request->merge([
             'callback_at' => $this->normalizeDateTimeInput($request->input('callback_at')),
+            'loan_amount' => \App\Helpers\MoneyFormatter::parseAmount($request->input('loan_amount')),
         ]);
 
         $data = $request->validate([
@@ -532,15 +546,35 @@ class GoalVrmController extends Controller
                 'after_or_equal:'.now()->startOfDay()->toDateTimeString(),
             ],
             'notes' => 'nullable|string',
-            'product' => 'nullable|string|max:100',
-            'loan_amount' => 'nullable|numeric|min:0',
+            'create_lead' => 'nullable|boolean',
+            'product' => [
+                Rule::requiredIf(fn () => $request->boolean('create_lead') && ! $log->goal_loan_lead_id),
+                'nullable',
+                'string',
+                'max:100',
+                Rule::in($this->activeProducts()->pluck('product_name')->all()),
+            ],
+            'loan_amount' => [
+                Rule::requiredIf(fn () => $request->boolean('create_lead') && ! $log->goal_loan_lead_id),
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
             'goal_org_unit_id' => ['nullable', Rule::in($this->allowedBranchIds())],
         ], array_merge(PhoneNumber::messages('mobile'), [
             'callback_at.after_or_equal' => 'Follow-up must be today or a future date/time.',
+            'product.required' => 'Please select a product when creating a lead.',
+            'loan_amount.required' => 'Please enter loan amount when creating a lead.',
         ]));
 
         $data['goal_org_unit_id'] = $this->resolveBranchId($data['goal_org_unit_id'] ?? null);
 
+        $dispositionMaster = GoalVrmDisposition::findByName($data['disposition']);
+        $canCreateLeadFromDisposition = $dispositionMaster
+            ? (bool) $dispositionMaster->creates_lead
+            : in_array($data['disposition'], ['Interested', 'Callback', 'Hot Lead'], true);
+
+        $createdLead = false;
         $log->update([
             'customer_name' => $data['customer_name'],
             'mobile' => $data['mobile'] ?? null,
@@ -573,15 +607,57 @@ class GoalVrmController extends Controller
                 }
                 $lead->update($leadUpdates);
             }
+        } elseif ($request->boolean('create_lead') && $canCreateLeadFromDisposition) {
+            $this->requireGoalPermission('create_lead_guard');
+
+            $mobile = trim((string) ($data['mobile'] ?? ''));
+            $name = trim((string) $data['customer_name']);
+            $dup = $mobile !== ''
+                ? GoalLoanLead::query()->where('mobile', $mobile)->orderByDesc('id')->first()
+                : GoalLoanLead::query()
+                    ->whereRaw('LOWER(customer_name) = ?', [mb_strtolower($name)])
+                    ->whereDate('created_at', today())
+                    ->orderByDesc('id')
+                    ->first();
+
+            if ($dup) {
+                return back()->withInput()->withErrors([
+                    'mobile' => 'Possible duplicate lead '.$dup->ref_no.' ('.$dup->customer_name.'). Clear create-lead or use the existing record.',
+                ]);
+            }
+
+            $leadType = $dispositionMaster
+                ? $dispositionMaster->resolveLeadType()
+                : ($data['disposition'] === 'Callback' ? 'future' : 'immediate');
+            $lead = GoalLoanLead::create([
+                'ref_no' => 'LD-'.now()->format('ymd').'-'.Str::upper(Str::random(4)),
+                'customer_name' => $data['customer_name'],
+                'mobile' => $data['mobile'] ?? null,
+                'source' => LeadSource::resolveCanonicalName('VRM') ?: 'VRM',
+                'product' => $data['product'] ?? null,
+                'loan_amount' => $data['loan_amount'] ?? null,
+                'lead_type' => $leadType,
+                'status' => $leadType === 'immediate' ? 'Pending BM Allocation' : 'Future Prospect',
+                'disposition' => $data['disposition'],
+                'follow_up_at' => $data['callback_at'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'goal_org_unit_id' => $data['goal_org_unit_id'] ?? auth()->user()->goal_org_unit_id,
+                'created_by' => auth()->id(),
+            ]);
+            app(\App\Services\Goal\GoalPartyService::class)->attachLead($lead);
+            $log->update(['goal_loan_lead_id' => $lead->id]);
+            $createdLead = true;
         }
 
+        $message = $createdLead ? 'Call log updated and lead created.' : 'Call log updated.';
+
         if ($request->expectsJson()) {
-            return response()->json(['ok' => true, 'message' => 'Call log updated.']);
+            return response()->json(['ok' => true, 'message' => $message]);
         }
 
         return redirect()
             ->back()
-            ->with('success', 'Call log updated.');
+            ->with('success', $message);
     }
 
     public function destroyCall(Request $request, GoalVrmCallLog $log)
@@ -942,6 +1018,7 @@ class GoalVrmController extends Controller
         $request->merge([
             'called_at' => $this->normalizeDateTimeInput($request->input('called_at')),
             'callback_at' => $this->normalizeDateTimeInput($request->input('callback_at')),
+            'loan_amount' => \App\Helpers\MoneyFormatter::parseAmount($request->input('loan_amount')),
         ]);
 
         $callbackRequired = in_array($request->input('disposition'), ['Callback'], true);
@@ -1309,6 +1386,26 @@ class GoalVrmController extends Controller
             'product_name' => $product->product_name,
             'reused' => false,
         ], 201);
+    }
+
+    /**
+     * Own call logs stay editable until a linked lead has been BM-allocated
+     * into the sales pipeline (Assigned and beyond).
+     */
+    protected function callLogIsEditable(GoalVrmCallLog $log): bool
+    {
+        if ((int) $log->user_id !== (int) auth()->id()) {
+            return false;
+        }
+
+        if (! $log->goal_loan_lead_id) {
+            return true;
+        }
+
+        $log->loadMissing('lead');
+        $status = (string) ($log->lead?->status ?? '');
+
+        return in_array($status, ['Pending BM Allocation', 'Future Prospect', 'New'], true);
     }
 
     protected function activeProducts()

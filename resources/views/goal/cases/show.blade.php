@@ -2190,6 +2190,8 @@
                         Status: <strong>Draft</strong> — save first if you changed fields, then submit for Cluster review (BM step skipped).
                     @elseif($canSubmitReco)
                         Status: <strong>Draft</strong> — save first if you changed fields, then submit for BM review.
+                    @elseif($recoStatus === 'Draft' && !empty($canEditRecoCore))
+                        Status: <strong>Draft</strong> — you can set bank and recommendation details, then save. Assignee submits for review.
                     @elseif($recoStatus === 'Draft')
                         Status: <strong>Draft</strong> — awaiting case assignee to complete and submit.
                     @else
@@ -3215,16 +3217,31 @@
             return dd + '-' + mm + '-' + yyyy;
         }
 
-        function stampBankRecommendedBy() {
+        function currentBankKey() {
+            return String($id.val() || '').trim().toLowerCase()
+                + '|' + String($name.val() || '').trim().toLowerCase()
+                + '|' + String($code.val() || '').trim().toLowerCase();
+        }
+
+        function stampBankRecommendedBy(force) {
             var byEl = document.getElementById('cwBmRecoBy');
             var dateEl = document.getElementById('cwBmRecoDate');
+            var prevKey = dateEl ? String(dateEl.getAttribute('data-prev-bank-key') || '') : '';
+            var nextKey = currentBankKey();
+            var bankChanged = nextKey !== '' && nextKey !== '||' && nextKey !== prevKey;
+            if (!force && !bankChanged) return;
+
             if (byEl) {
                 var authName = String(byEl.getAttribute('data-auth-name') || '').trim();
-                if (authName) byEl.value = authName;
+                if (authName) {
+                    byEl.value = authName;
+                    byEl.setAttribute('data-by-locked', '1');
+                }
             }
             if (dateEl && !dateEl.readOnly && !dateEl.disabled) {
                 var next = todayRecoDate();
                 dateEl.value = next;
+                dateEl.setAttribute('data-prev-bank-key', nextKey);
                 try {
                     if (dateEl._flatpickr) {
                         dateEl._flatpickr.setDate(next, true, 'd-m-Y');
@@ -3733,6 +3750,26 @@
             equifaxFileName.textContent = file ? file.name : 'No file chosen';
         });
     }
+
+    // Requested Amount: auto-fill from lead when case amount is blank.
+    (function fillRequestedAmountFromLead() {
+        var el = document.getElementById('cwRequestedAmount');
+        if (!el || el.readOnly || el.disabled) return;
+        var current = String(el.value || '').replace(/[^\d.]/g, '');
+        if (current !== '' && parseFloat(current) > 0) {
+            if (window.DecimalInput && typeof window.DecimalInput.setValue === 'function') {
+                window.DecimalInput.setValue(el, current);
+            }
+            return;
+        }
+        var leadAmt = el.getAttribute('data-lead-amount') || '';
+        if (!leadAmt) return;
+        if (window.DecimalInput && typeof window.DecimalInput.setValue === 'function') {
+            window.DecimalInput.setValue(el, leadAmt);
+        } else {
+            el.value = leadAmt;
+        }
+    })();
 })();
 </script>
 @endpush

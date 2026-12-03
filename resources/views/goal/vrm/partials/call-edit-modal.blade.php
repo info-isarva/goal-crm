@@ -97,8 +97,8 @@
                             </div>
                             <div class="field check-align">
                                 <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="edit_has_lead" disabled>
-                                    <label class="form-check-label" for="edit_has_lead">Lead already linked to this call</label>
+                                    <input class="form-check-input" type="checkbox" name="create_lead" value="1" id="edit_create_lead">
+                                    <label class="form-check-label" for="edit_create_lead" id="edit_create_lead_label">Create lead from this disposition</label>
                                 </div>
                             </div>
                         </div>
@@ -108,7 +108,7 @@
                         <div class="section-bar"><i class="bi bi-bullseye"></i> Lead Information</div>
                         <div class="field-grid">
                             <div class="field">
-                                <label class="form-label" for="edit_product">Product</label>
+                                <label class="form-label" for="edit_product">Product <span class="req" id="edit_product_req" hidden>*</span></label>
                                 <div class="input-icon">
                                     <i class="bi bi-layers"></i>
                                     <select name="product" id="edit_product"
@@ -128,11 +128,11 @@
                         <div class="section-bar"><i class="bi bi-cash-coin"></i> Loan Details</div>
                         <div class="field-grid">
                             <div class="field">
-                                <label class="form-label" for="edit_loan_amount">Loan Amount</label>
+                                <label class="form-label" for="edit_loan_amount">Loan Amount <span class="req" id="edit_loan_req" hidden>*</span></label>
                                 <div class="input-icon">
                                     <span class="rupee">₹</span>
                                     <input type="text" inputmode="decimal" data-decimals="2" name="loan_amount" id="edit_loan_amount"
-                                           class="form-control js-decimal" placeholder="Enter loan amount">
+                                           class="form-control js-decimal" placeholder="e.g. 5,00,000.00" autocomplete="off">
                                 </div>
                             </div>
                             <div class="field">
@@ -167,6 +167,8 @@
     if (window.__vrmCallEditBound) return;
     window.__vrmCallEditBound = true;
 
+    var editHasLead = false;
+
     function setSelectValue(id, value) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -185,10 +187,64 @@
         }
     }
 
+    function dispositionCreatesLead() {
+        var disp = document.getElementById('edit_disposition');
+        if (!disp) return false;
+        var opt = disp.options[disp.selectedIndex];
+        return !!(opt && opt.getAttribute('data-creates-lead') === '1');
+    }
+
+    function syncEditCreateLead(opts) {
+        var options = opts || {};
+        var box = document.getElementById('edit_create_lead');
+        var label = document.getElementById('edit_create_lead_label');
+        var productReq = document.getElementById('edit_product_req');
+        var loanReq = document.getElementById('edit_loan_req');
+        var productEl = document.getElementById('edit_product');
+        var loanEl = document.getElementById('edit_loan_amount');
+        if (!box) return;
+
+        if (editHasLead) {
+            box.checked = true;
+            box.disabled = true;
+            box.name = ''; // do not submit create_lead when already linked
+            if (label) label.textContent = 'Lead already linked to this call';
+            if (productReq) productReq.hidden = true;
+            if (loanReq) loanReq.hidden = true;
+            if (productEl) productEl.removeAttribute('required');
+            if (loanEl) loanEl.removeAttribute('required');
+            return;
+        }
+
+        box.name = 'create_lead';
+        var allows = dispositionCreatesLead();
+        box.disabled = !allows;
+        if (!allows) {
+            box.checked = false;
+            if (label) label.textContent = 'Create lead (not available for this disposition)';
+        } else {
+            if (options.autoCheck !== false) box.checked = true;
+            if (label) label.textContent = 'Create lead from this disposition';
+        }
+
+        var needLeadFields = allows && box.checked;
+        if (productReq) productReq.hidden = !needLeadFields;
+        if (loanReq) loanReq.hidden = !needLeadFields;
+        if (productEl) {
+            if (needLeadFields) productEl.setAttribute('required', 'required');
+            else productEl.removeAttribute('required');
+        }
+        if (loanEl) {
+            if (needLeadFields) loanEl.setAttribute('required', 'required');
+            else loanEl.removeAttribute('required');
+        }
+    }
+
     function fillEditForm(data) {
         var form = document.getElementById('editVrmCallForm');
         if (!form) return;
         form.action = data.update_url || '';
+        editHasLead = !!(data.has_lead || data.lead_id);
         var customerEl = document.getElementById('edit_customer_name');
         var mobileEl = document.getElementById('edit_mobile');
         var callbackEl = document.getElementById('edit_callback_at');
@@ -221,10 +277,16 @@
             branchLabel.value = data.branch_name || branchLabel.value || 'Your branch';
         }
         setSelectValue('edit_product', data.product || '');
-        if (loanEl) loanEl.value = data.loan_amount || '';
+        if (loanEl) {
+            if (data.loan_amount != null && data.loan_amount !== ''
+                && window.DecimalInput && typeof window.DecimalInput.setValue === 'function') {
+                window.DecimalInput.setValue(loanEl, data.loan_amount);
+            } else {
+                loanEl.value = data.loan_amount || '';
+            }
+        }
         if (notesEl) notesEl.value = data.notes || '';
-        var hasLead = document.getElementById('edit_has_lead');
-        if (hasLead) hasLead.checked = !!(data.has_lead || data.lead_id);
+        syncEditCreateLead({ autoCheck: true });
     }
 
     document.addEventListener('click', function (e) {
@@ -253,6 +315,20 @@
 
         bootstrap.Modal.getOrCreateInstance(editModalEl).show();
     });
+
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.id === 'edit_disposition') {
+            syncEditCreateLead({ autoCheck: true });
+        }
+        if (e.target && e.target.id === 'edit_create_lead') {
+            syncEditCreateLead({ autoCheck: false });
+        }
+    });
+    if (window.jQuery) {
+        window.jQuery(document).on('select2:select select2:clear change', '#edit_disposition', function () {
+            syncEditCreateLead({ autoCheck: true });
+        });
+    }
 
     window.__vrmFillEditCallForm = fillEditForm;
 })();

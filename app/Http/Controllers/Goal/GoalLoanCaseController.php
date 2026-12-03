@@ -1350,8 +1350,12 @@ class GoalLoanCaseController extends Controller
                 || ($recoReviewStage === 'cluster' && ($isClusterReviewer || $isSuperOps))
             );
 
-        // BM/Cluster can complete bank + requirement fields while reviewing (sales may submit incomplete).
-        $canEditRecoCore = $canEditReco || $canApproveReco;
+        // BM/Cluster can complete bank + requirement fields in Draft/Rejected or while reviewing
+        // (sales may leave recommendation incomplete and still save).
+        $canHigherFillReco = ($isBmReviewer || $isClusterReviewer || $isSuperOps)
+            && in_array($recoStatus, ['Draft', 'Rejected'], true)
+            && (! $workspaceLocked || $canOverrideLock);
+        $canEditRecoCore = $canEditReco || $canApproveReco || $canHigherFillReco;
         $recoBankEmpty = ! filled($brShow['suggested_bank'] ?? null) && ! filled($brShow['bank_id'] ?? null);
         $canSelectRecoBank = $canEditRecoCore
             || (
@@ -1666,18 +1670,36 @@ class GoalLoanCaseController extends Controller
 
     public function updateWorkspace(Request $request, GoalLoanCase $case)
     {
-        $this->requireGoalPermission('edit_case_workspace_guard');
+        $user = auth()->user();
+        $cwTabGate = (string) $request->input('cw_tab', 'overview');
+        $roleGate = (int) ($user->crm_role_type ?? -1);
+        $jobGate = strtolower(trim((string) ($user->job_role ?? '')));
+        $isRecoHigherAuth = $cwTabGate === 'recommendation' && (
+            $user->isSuperAdmin()
+            || $user->hasCrmPermission('manage_permissions_guard')
+            || $user->hasCrmPermission('bm_allocation_guard')
+            || $user->hasCrmPermission('approve_bm_reco_guard')
+            || $roleGate === 8
+            || $roleGate === 7
+            || in_array($jobGate, ['bm', 'branch_manager'], true)
+        );
+        if (! $user->hasCrmPermission('edit_case_workspace_guard') && ! $isRecoHigherAuth) {
+            $this->requireGoalPermission('edit_case_workspace_guard');
+        }
         $this->assertCaseInScope($case);
-        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, (string) $request->input('cw_tab', 'overview'))) {
+        if ($redirect = $this->assertCaseWorkspaceUnlocked($case, $cwTabGate)) {
             return $redirect;
         }
 
         $mobileRule = PhoneNumber::mobileRules(false);
+        $request->merge([
+            'loan_amount' => $this->parseAmount($request->input('loan_amount')),
+        ]);
         $data = $request->validate([
             'customer_name' => 'required|string|max:150',
             'mobile' => PhoneNumber::mobileRules(true),
             'product' => 'nullable|string|max:100',
-            'loan_amount' => ['nullable', 'string', 'max:20', 'regex:/^\d{1,12}(\.\d{1,2})?$/'],
+            'loan_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'lender_name' => 'nullable|string|max:150',
             'application_ref' => 'nullable|string|max:100',
             'customer_details' => 'nullable|array',
@@ -1701,7 +1723,8 @@ class GoalLoanCaseController extends Controller
             'cw_tab' => 'nullable|string|max:40',
         ], array_merge([
             'customer_name.required' => 'Customer name is required.',
-            'loan_amount.regex' => 'Enter a valid amount (digits, optional 2 decimals).',
+            'loan_amount.numeric' => 'Enter a valid requested amount.',
+            'loan_amount.min' => 'Requested amount must be zero or greater.',
         ], PhoneNumber::messages('mobile'), PhoneNumber::messages('customer_details.applicant.mobile'), PhoneNumber::messages('customer_details.co_applicant.mobile')));
 
         // Use the full posted customer_details payload. $request->validate() / validated()
@@ -1835,62 +1858,73 @@ class GoalLoanCaseController extends Controller
         $prevRecoNorm = in_array($prevRecoStatus, ['Submitted', ''], true)
             ? ($prevRecoStatus === 'Submitted' ? 'Pending BM' : 'Draft')
             : $prevRecoStatus;
-        if ($cwTabEarly === 'recommendation' && in_array($prevRecoNorm, ['Pending BM', 'Pending Cluster', 'Approved'], true)) {
-            // BM/Cluster may complete bank / requirement fields while reviewing (sales can submit incomplete).
-            $authUser = auth()->user();
-            $roleFill = (int) ($authUser->crm_role_type ?? -1);
-            $jobFill = strtolower(trim((string) ($authUser->job_role ?? '')));
-            $isSuperFill = $authUser->isSuperAdmin() || $authUser->hasCrmPermission('manage_permissions_guard');
-            $isBmFill = $roleFill === 8 || in_array($jobFill, ['bm', 'branch_manager'], true)
-                || $authUser->hasCrmPermission('bm_allocation_guard');
-            $isClusterFill = $roleFill === 7 || $authUser->hasCrmPermission('approve_bm_reco_guard');
-            $canReviewerEditCore = $prevRecoNorm !== 'Approved'
-                && ($isBmFill || $isClusterFill || $isSuperFill)
-                && is_array($incomingBm);
+        $authUser = auth()->user();
+        $roleFill = (int) ($authUser->crm_role_type ?? -1);
+        $jobFill = strtolower(trim((string) ($authUser->job_role ?? '')));
+        $isSuperFill = $authUser->isSuperAdmin() || $authUser->hasCrmPermission('manage_permissions_guard');
+        $isBmFill = $roleFill === 8 || in_array($jobFill, ['bm', 'branch_manager'], true)
+            || $authUser->hasCrmPermission('bm_allocation_guard');
+        $isClusterFill = $roleFill === 7 || $authUser->hasCrmPermission('approve_bm_reco_guard');
+        $isHigherRecoFill = $isBmFill || $isClusterFill || $isSuperFill;
+        $isCaseAssigneeFill = (int) ($case->owner_id ?? 0) === (int) $authUser->id;
 
-            if ($canReviewerEditCore) {
-                $filledBm = $prevBm;
-                $coreKeys = [
-                    'bank_id', 'suggested_bank', 'bank_code', 'bank_branch',
-                    'banker_name', 'banker_contact', 'banker_mail',
-                    'amount', 'recommended_amount', 'requirement',
-                ];
-                foreach ($coreKeys as $key) {
-                    if (array_key_exists($key, $incomingBm)) {
-                        $filledBm[$key] = is_string($incomingBm[$key])
-                            ? trim($incomingBm[$key])
-                            : $incomingBm[$key];
-                    }
+        // BM/Cluster may complete bank / requirement / remarks while Draft/Rejected or while reviewing.
+        if (
+            $cwTabEarly === 'recommendation'
+            && is_array($incomingBm)
+            && $isHigherRecoFill
+            && ! $isCaseAssigneeFill
+            && in_array($prevRecoNorm, ['Draft', 'Rejected', 'Pending BM', 'Pending Cluster', 'Submitted'], true)
+        ) {
+            $filledBm = $prevBm;
+            $coreKeys = [
+                'bank_id', 'suggested_bank', 'bank_code', 'bank_branch',
+                'banker_name', 'banker_contact', 'banker_mail',
+                'amount', 'recommended_amount', 'requirement',
+                'remarks', 'by', 'date',
+            ];
+            foreach ($coreKeys as $key) {
+                if (array_key_exists($key, $incomingBm)) {
+                    $filledBm[$key] = is_string($incomingBm[$key])
+                        ? trim($incomingBm[$key])
+                        : $incomingBm[$key];
                 }
-                $filledBm = $this->hydrateBmRecoBankFromMaster($filledBm);
-                $reqAmt = \App\Helpers\MoneyFormatter::parseAmount($filledBm['amount'] ?? $filledBm['required_amount'] ?? null);
-                $recAmt = \App\Helpers\MoneyFormatter::parseAmount($filledBm['recommended_amount'] ?? null);
-                if (
-                    $reqAmt !== null
-                    && $recAmt !== null
-                    && (float) $recAmt > ((float) $reqAmt + 0.009)
-                ) {
-                    return $this->ajaxFail([
-                        'bm_reco.recommended_amount' => 'Recommended amount must be less than or equal to required amount.',
-                    ], 'recommendation');
-                }
-                $case->bm_reco = $filledBm;
-                if (filled($filledBm['suggested_bank'] ?? null)) {
-                    $case->lender_name = (string) $filledBm['suggested_bank'];
-                }
-                if (filled($filledBm['requirement'] ?? null)) {
-                    $case->product = (string) $filledBm['requirement'];
-                }
-                $case->save();
-                GoalCaseAudit::record($case, 'bm_reco', 'Recommendation bank details updated by reviewer', $authUser, [
-                    'suggested_bank' => $filledBm['suggested_bank'] ?? null,
-                    'bank_code' => $filledBm['bank_code'] ?? null,
-                    'bank_branch' => $filledBm['bank_branch'] ?? null,
-                ]);
-
-                return $this->ajaxOk('Recommendation details saved.', 'recommendation', true);
             }
+            $filledBm = $this->hydrateBmRecoBankFromMaster($filledBm);
+            $reqAmt = \App\Helpers\MoneyFormatter::parseAmount($filledBm['amount'] ?? $filledBm['required_amount'] ?? null);
+            $recAmt = \App\Helpers\MoneyFormatter::parseAmount($filledBm['recommended_amount'] ?? null);
+            if (
+                $reqAmt !== null
+                && $recAmt !== null
+                && (float) $recAmt > ((float) $reqAmt + 0.009)
+            ) {
+                return $this->ajaxFail([
+                    'bm_reco.recommended_amount' => 'Recommended amount must be less than or equal to required amount.',
+                ], 'recommendation');
+            }
+            $filledBm = $this->stampBmRecoBankSelector($filledBm, $prevBm, $prevRecoNorm, $authUser);
+            if (! filled($filledBm['approval_status'] ?? null) && ! filled($filledBm['status'] ?? null)) {
+                $filledBm['approval_status'] = 'Draft';
+                $filledBm['status'] = 'Draft';
+            }
+            $case->bm_reco = $filledBm;
+            if (filled($filledBm['suggested_bank'] ?? null)) {
+                $case->lender_name = (string) $filledBm['suggested_bank'];
+            }
+            if (filled($filledBm['requirement'] ?? null)) {
+                $case->product = (string) $filledBm['requirement'];
+            }
+            $case->save();
+            GoalCaseAudit::record($case, 'bm_reco', 'Recommendation details updated by BM / Cluster', $authUser, [
+                'suggested_bank' => $filledBm['suggested_bank'] ?? null,
+                'bank_code' => $filledBm['bank_code'] ?? null,
+                'bank_branch' => $filledBm['bank_branch'] ?? null,
+            ]);
 
+            return $this->ajaxOk('Recommendation details saved.', 'recommendation', true);
+        }
+
+        if ($cwTabEarly === 'recommendation' && in_array($prevRecoNorm, ['Pending BM', 'Pending Cluster', 'Approved'], true)) {
             return $this->ajaxFail([
                 'bm_reco' => 'Recommendation is '.$prevRecoNorm.' and locked. Reject at the current stage to allow edits, or wait for Cluster final approval.',
             ], 'recommendation');
@@ -1912,15 +1946,16 @@ class GoalLoanCaseController extends Controller
         if ($cwTabEarly === 'recommendation') {
             $authUser = auth()->user();
             $mergedBmStamp = is_array($case->bm_reco) ? $case->bm_reco : [];
-            $mergedBmStamp['by'] = (string) ($authUser->name ?? '');
-            $mergedBmStamp['by_user_id'] = (int) $authUser->id;
-            // Prefer posted recommendation date; otherwise stamp today when bank is present / first save.
+            // Prefer posted recommendation date only when selector stamp allows / first fill.
             $postedDate = is_array($incomingBm) ? trim((string) ($incomingBm['date'] ?? '')) : '';
-            if ($postedDate !== '') {
+            if ($postedDate !== '' && ! filled($prevBm['date'] ?? null)) {
                 $mergedBmStamp['date'] = $postedDate;
-            } elseif (! filled($mergedBmStamp['date'] ?? null)) {
-                $mergedBmStamp['date'] = now()->format('d-m-Y');
+            } elseif ($postedDate !== '' && $prevRecoNorm === 'Rejected') {
+                $mergedBmStamp['date'] = $postedDate;
+            } elseif (filled($prevBm['date'] ?? null)) {
+                $mergedBmStamp['date'] = $prevBm['date'];
             }
+            $mergedBmStamp = $this->stampBmRecoBankSelector($mergedBmStamp, $prevBm, $prevRecoNorm, $authUser);
             if (! filled($mergedBmStamp['approval_status'] ?? null) && ! filled($mergedBmStamp['status'] ?? null)) {
                 $mergedBmStamp['approval_status'] = 'Draft';
                 $mergedBmStamp['status'] = 'Draft';
@@ -2106,6 +2141,52 @@ class GoalLoanCaseController extends Controller
      * @param  array<string, mixed>  $br
      * @return array<string, mixed>
      */
+    /**
+     * Stamp "Bank Recommended by" / date to the user who selects or changes the bank.
+     * Viewing or saving other fields does not change the name.
+     *
+     * @param  array<string, mixed>  $incoming
+     * @param  array<string, mixed>  $previous
+     * @return array<string, mixed>
+     */
+    protected function stampBmRecoBankSelector(array $incoming, array $previous, string $prevStatus, $authUser): array
+    {
+        $prevBy = trim((string) ($previous['by'] ?? $previous['recommended_by'] ?? ''));
+        $prevById = (int) ($previous['by_user_id'] ?? 0);
+        $prevDate = trim((string) ($previous['date'] ?? ''));
+        $prevBankKey = strtolower(trim(
+            (string) ($previous['bank_id'] ?? '').'|'.(string) ($previous['suggested_bank'] ?? '').'|'.(string) ($previous['bank_code'] ?? '')
+        ));
+        $nextBankKey = strtolower(trim(
+            (string) ($incoming['bank_id'] ?? '').'|'.(string) ($incoming['suggested_bank'] ?? '').'|'.(string) ($incoming['bank_code'] ?? '')
+        ));
+        $hasBank = $nextBankKey !== '' && $nextBankKey !== '||';
+        $bankChanged = $hasBank && $nextBankKey !== $prevBankKey;
+        $firstSelect = $hasBank && ($prevBankKey === '' || $prevBankKey === '||');
+
+        // Bank actually selected or changed → stamp current user.
+        if ($firstSelect || $bankChanged) {
+            $incoming['by'] = (string) ($authUser->name ?? '');
+            $incoming['by_user_id'] = (int) ($authUser->id ?? 0);
+            $incoming['date'] = now()->format('d-m-Y');
+
+            return $incoming;
+        }
+
+        // No bank change: keep previous selector (ignore posted/logged-in name).
+        if ($prevBy !== '') {
+            $incoming['by'] = $prevBy;
+            if ($prevById > 0) {
+                $incoming['by_user_id'] = $prevById;
+            }
+        }
+        if ($prevDate !== '') {
+            $incoming['date'] = $prevDate;
+        }
+
+        return $incoming;
+    }
+
     protected function hydrateBmRecoBankFromMaster(array $br): array
     {
         $bankId = (int) ($br['bank_id'] ?? 0);

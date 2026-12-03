@@ -616,14 +616,25 @@
             <div>
                 <label class="cw-label">Requested Amount</label>
                 @php
-                    $requestedAmount = old('loan_amount', $case->loan_amount);
-                    if ($requestedAmount === null || $requestedAmount === '' || (is_numeric($requestedAmount) && (float) $requestedAmount == 0.0)) {
-                        $requestedAmount = $case->lead->loan_amount ?? $requestedAmount;
+                    $caseAmt = \App\Helpers\MoneyFormatter::parseAmount(old('loan_amount', $case->loan_amount));
+                    $leadAmt = \App\Helpers\MoneyFormatter::parseAmount($case->lead->loan_amount ?? null);
+                    if ($caseAmt === null || $caseAmt <= 0) {
+                        $caseAmt = ($leadAmt !== null && $leadAmt > 0) ? $leadAmt : null;
                     }
+                    $requestedAmount = $caseAmt !== null
+                        ? \App\Helpers\MoneyFormatter::formatIndian($caseAmt, 2)
+                        : '';
+                    $leadAmountAttr = ($leadAmt !== null && $leadAmt > 0)
+                        ? \App\Helpers\MoneyFormatter::formatIndian($leadAmt, 2)
+                        : '';
                 @endphp
                 <div class="cw-input-group">
                     <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                    <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal" name="loan_amount" value="{{ $requestedAmount }}" placeholder="From lead loan amount" {{ $ro }}>
+                    <input type="text" inputmode="decimal" data-decimals="2"
+                           class="cw-input js-decimal" name="loan_amount" id="cwRequestedAmount"
+                           value="{{ $requestedAmount }}"
+                           data-lead-amount="{{ $leadAmountAttr }}"
+                           placeholder="From lead loan amount" {{ $ro }}>
                 </div>
             </div>
             <div>

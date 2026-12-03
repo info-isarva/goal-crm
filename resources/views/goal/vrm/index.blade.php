@@ -2281,6 +2281,12 @@
                                 ? ($cb->isToday() ? 'Today, '.$cb->format('g:i A') : ($cb->isTomorrow() ? 'Tomorrow, '.$cb->format('g:i A') : $cb->format('d M, g:i A')))
                                 : null;
                             $isOwnLog = (int) $log->user_id === (int) auth()->id();
+                            $leadStatus = (string) ($log->lead?->status ?? '');
+                            // Hide Edit once lead exists and BM has allocated it into the pipeline.
+                            $bmAllocated = $log->goal_loan_lead_id
+                                && $leadStatus !== ''
+                                && ! in_array($leadStatus, ['Pending BM Allocation', 'Future Prospect', 'New'], true);
+                            $canEditCall = $isOwnLog && ! $bmAllocated;
                             $calledByName = optional($log->user)->name;
                             $calledByRole = optional($log->user)->goalCrmRoleLabel();
                         @endphp
@@ -2349,7 +2355,7 @@
                                             data-url="{{ route('goal.vrm.calls.show', $log) }}">
                                         <i class="bi bi-eye"></i>
                                     </button>
-                                    @if($isOwnLog)
+                                    @if($canEditCall)
                                     <button type="button"
                                             class="action-btn edit btn-edit-call"
                                             data-tip="Edit"
@@ -2370,7 +2376,8 @@
                                             data-lead-id="{{ $log->goal_loan_lead_id }}">
                                         <i class="bi bi-pencil-fill"></i>
                                     </button>
-                                    @unless($log->goal_loan_lead_id)
+                                    @endif
+                                    @if($isOwnLog && ! $log->goal_loan_lead_id)
                                     <form method="POST" action="{{ route('goal.vrm.calls.destroy', $log) }}" class="d-inline"
                                           onsubmit="return confirm('Delete this call log?');">
                                         @csrf
@@ -2382,9 +2389,8 @@
                                             <i class="bi bi-trash3-fill"></i>
                                         </button>
                                     </form>
-                                    @endunless
                                     @endif
-                                    @if($log->goal_loan_lead_id)
+                                    @if($log->goal_loan_lead_id && ! $log->lead?->loanCase)
                                         <a href="{{ route('goal.leads.show', $log->goal_loan_lead_id) }}"
                                            class="action-btn lead"
                                            data-tip="Open lead"
@@ -2628,8 +2634,10 @@
                                     <span class="rupee">₹</span>
                                     <input type="text" inputmode="decimal" data-decimals="2" name="loan_amount" id="loan_amount"
                                            class="form-control js-decimal {{ $errors->has('loan_amount') ? 'is-invalid' : '' }}"
-                                           placeholder="Enter loan amount" value="{{ old('loan_amount') }}"
-                                           data-required-message="Please enter loan amount when creating a lead.">
+                                           placeholder="e.g. 5,00,000.00"
+                                           value="{{ old('loan_amount') !== null && old('loan_amount') !== '' ? \App\Helpers\MoneyFormatter::formatIndian(old('loan_amount'), 2) : '' }}"
+                                           data-required-message="Please enter loan amount when creating a lead."
+                                           autocomplete="off">
                                 </div>
                                 <div class="field-error {{ $errors->has('loan_amount') ? 'show' : '' }}" data-error-for="loan_amount">{{ $errors->first('loan_amount') }}</div>
                             </div>
@@ -3308,7 +3316,11 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
         }
         const loanAmt = document.getElementById('loan_amount');
         if (loanAmt && item.loan_amount != null && item.loan_amount !== '') {
-            loanAmt.value = item.loan_amount;
+            if (window.DecimalInput && typeof window.DecimalInput.setValue === 'function') {
+                window.DecimalInput.setValue(loanAmt, item.loan_amount);
+            } else {
+                loanAmt.value = item.loan_amount;
+            }
         }
         setContactSourceHint('assigned', item);
         hideSuggestMenus();

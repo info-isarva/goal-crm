@@ -689,7 +689,7 @@
     }
 
     .cw-input-group .cw-input {
-        @apply border-0 focus:ring-0 rounded-none h-full min-h-0;
+        @apply min-w-0 w-auto flex-1 border-0 focus:ring-0 rounded-none h-full min-h-0;
     }
 
     .cw-select {

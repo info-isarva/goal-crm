@@ -13,9 +13,8 @@
                 default => 'is-draft',
             };
             $authName = auth()->user()?->name ?? '';
-            $recommendedBy = (!empty($canEditReco) || in_array($recoStatusUi, ['Draft', 'Rejected'], true))
-                ? ($authName !== '' ? $authName : ($br['by'] ?? $br['recommended_by'] ?? ''))
-                : ($br['by'] ?? $br['recommended_by'] ?? $authName);
+            // Show who last selected/changed the bank — not whoever is merely viewing.
+            $recommendedBy = trim((string) ($br['by'] ?? $br['recommended_by'] ?? ''));
             $fmtRecoAt = static function ($raw): ?string {
                 if (! filled($raw)) {
                     return null;
@@ -375,17 +374,12 @@
 
                     <div>
                         <label class="cw-label">Remarks</label>
-                        <textarea class="cw-textarea" rows="3" name="bm_reco[remarks]" placeholder="Remarks" {{ $ro }}>{{ $br['remarks'] ?? '' }}</textarea>
+                        <textarea class="cw-textarea" rows="3" name="bm_reco[remarks]" placeholder="Remarks" {{ $roCore }}>{{ $br['remarks'] ?? '' }}</textarea>
                     </div>
 
                     @php
-                        $recoDatePrefill = filled($br['date'] ?? null)
-                            ? (string) $br['date']
-                            : (
-                                (! empty($canEditReco) || in_array($recoStatusUi, ['Draft', 'Rejected'], true))
-                                    ? now()->format('d-m-Y')
-                                    : ''
-                            );
+                        // Keep saved date; do not invent "today" for every viewer.
+                        $recoDatePrefill = filled($br['date'] ?? null) ? (string) $br['date'] : '';
                     @endphp
                     <div class="cw-reco-req-bottom">
                         <div>
@@ -397,16 +391,18 @@
                                        data-auth-name="{{ $authName }}"
                                        placeholder="User who selects the bank" readonly tabindex="-1">
                             </div>
-                            <div class="cw-field-hint">Auto-filled with the user who selects / changes the suggested bank.</div>
+                            <div class="cw-field-hint">Updates when Suggested Bank is selected or changed, then saved.</div>
                         </div>
                         <div>
                             <label class="cw-label">Recommendation Date</label>
                             <div class="cw-input-group">
                                 <span class="cw-input-group-ico"><i class="bi bi-calendar3"></i></span>
                                 <input type="text" class="cw-input js-datepicker" name="bm_reco[date]" id="cwBmRecoDate"
-                                       value="{{ $recoDatePrefill }}" placeholder="dd-mm-yyyy" autocomplete="off" {{ $ro }}>
+                                       value="{{ $recoDatePrefill }}" placeholder="dd-mm-yyyy" autocomplete="off" {{ $roCore }}
+                                       data-date-locked="0"
+                                       data-prev-bank-key="{{ strtolower(trim(($br['bank_id'] ?? '').'|'.($br['suggested_bank'] ?? '').'|'.($br['bank_code'] ?? ''))) }}">
                             </div>
-                            <div class="cw-field-hint">Auto-filled when suggested bank is selected.</div>
+                            <div class="cw-field-hint">Updates when Suggested Bank is selected or changed.</div>
                         </div>
                     </div>
                 </div>

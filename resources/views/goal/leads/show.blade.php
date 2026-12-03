@@ -14,7 +14,11 @@
         'Pending BM Allocation' => 'Pending BM Allocation',
         default => $lead->status,
     };
+    $allowedTabs = ['overview', 'activities', 'case'];
     $activeTab = session('ld_tab', request('tab', 'overview'));
+    if (! in_array($activeTab, $allowedTabs, true)) {
+        $activeTab = 'overview';
+    }
     $ownerInitial = strtoupper(substr($lead->assignee->name ?? $lead->customer_name ?? '?', 0, 1));
     $mobileTel = preg_replace('/\D+/', '', (string) ($lead->mobile ?? ''));
     $fmtInr = fn ($n) => $n !== null && $n !== '' ? '₹ ' . number_format((float) $n, 0) : '—';
@@ -29,10 +33,7 @@
     $customerType = $lead->channel_partner ? 'Channel' : 'Existing';
     $tabIcons = [
         'overview' => 'bi-layers',
-        'customer' => 'bi-person',
-        'communication' => 'bi-chat-dots',
         'activities' => 'bi-activity',
-        'documents' => 'bi-file-earmark-text',
         'case' => 'bi-briefcase',
     ];
 @endphp
@@ -748,45 +749,6 @@
                 </div>
             </div>
         </div>
-        <div class="ld-actions">
-            @if(!empty($canEditLead))
-            <button type="button" class="ld-btn" data-bs-toggle="modal" data-bs-target="#editLeadModal">
-                <i class="bi bi-pencil-square"></i> Edit
-            </button>
-            @endif
-            @if($canAllocate)
-                <button type="button" class="ld-btn" data-bs-toggle="modal" data-bs-target="#reassignLeadModal"
-                    @disabled(!$lead->assigned_to && $lead->status !== 'Pending BM Allocation')>
-                    <i class="bi bi-person-plus"></i> Reassign
-                </button>
-            @endif
-            @if(!empty($needsAllocation))
-                <a href="{{ route('goal.allocation.index', ['q' => $lead->ref_no]) }}" class="ld-btn ld-btn-primary">
-                    <i class="bi bi-person-check"></i> Allocate
-                </a>
-            @elseif(!empty($next))
-                <button type="button" class="ld-btn ld-btn-primary" data-bs-toggle="modal" data-bs-target="#transitionModal">
-                    <i class="bi bi-signpost-2"></i> Update Status
-                </button>
-            @endif
-            <div class="dropdown">
-                <button type="button" class="ld-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                    Actions
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-                    @if(!empty($next))
-                    <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#transitionModal"><i class="bi bi-signpost-2 me-2"></i>Update status</button></li>
-                    @endif
-                    <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#addNoteModal"><i class="bi bi-journal-plus me-2"></i>Add note</button></li>
-                    <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#rescheduleModal"><i class="bi bi-calendar-event me-2"></i>Reschedule follow-up</button></li>
-                    <li><button type="button" class="dropdown-item" data-bs-toggle="modal" data-bs-target="#logVisitModal"><i class="bi bi-geo-alt me-2"></i>Log customer visit</button></li>
-                    @if($lead->loanCase)
-                        <li><hr class="dropdown-divider"></li>
-                        <li><a class="dropdown-item" href="{{ route('goal.cases.show', $lead->loanCase) }}"><i class="bi bi-folder me-2"></i>View case {{ $lead->loanCase->case_no }}</a></li>
-                    @endif
-                </ul>
-            </div>
-        </div>
     </div>
 
     <div class="ld-grid">
@@ -905,7 +867,7 @@
 
         <div class="ld-tabs-wrap">
             <div class="ld-tabs" role="tablist">
-                @foreach(['overview'=>'Overview','customer'=>'Customer','communication'=>'Communication','activities'=>'Activities','documents'=>'Documents','case'=>'Case'] as $key => $label)
+                @foreach(['overview'=>'Overview','activities'=>'Activities','case'=>'Case'] as $key => $label)
                     <button type="button" class="ld-tab {{ $activeTab === $key ? 'active' : '' }}" data-ld-tab="{{ $key }}">
                         <i class="bi {{ $tabIcons[$key] }}"></i> {{ $label }}
                     </button>
@@ -1031,45 +993,6 @@
                 </div>
             </div>
 
-            <div class="ld-pane {{ $activeTab === 'customer' ? 'active' : '' }}" data-ld-pane="customer">
-                <div class="ld-card"><div class="ld-card-pad">
-                    <div class="ld-card-head">
-                        <h6>Customer Details</h6>
-                        <button type="button" class="ld-link" data-bs-toggle="modal" data-bs-target="#editLeadModal">Edit</button>
-                    </div>
-                    <div class="ld-summary-grid">
-                        <div><div class="ld-field-label">Full Name</div><div class="ld-field-val">{{ $lead->customer_name }}</div></div>
-                        <div><div class="ld-field-label">Mobile</div><div class="ld-field-val">{{ $lead->mobile ?: '—' }}</div></div>
-                        <div><div class="ld-field-label">Email</div><div class="ld-field-val">{{ $lead->email ?: '—' }}</div></div>
-                        <div><div class="ld-field-label">Channel Partner</div><div class="ld-field-val">{{ $lead->channel_partner ?: '—' }}</div></div>
-                        <div><div class="ld-field-label">Consent</div><div class="ld-field-val">{{ $lead->consent_recorded ? 'Recorded' : 'Not recorded' }}</div></div>
-                        <div><div class="ld-field-label">Disposition</div><div class="ld-field-val">{{ $lead->disposition ?: '—' }}</div></div>
-                    </div>
-                </div></div>
-            </div>
-
-            <div class="ld-pane {{ $activeTab === 'communication' ? 'active' : '' }}" data-ld-pane="communication">
-                <div class="ld-card"><div class="ld-card-pad">
-                    <div class="ld-card-head"><h6>VRM / Call Logs</h6></div>
-                    <div class="table-responsive">
-                        <table class="table ld-table align-middle mb-0">
-                            <thead><tr><th>When</th><th>Disposition</th><th>Notes</th></tr></thead>
-                            <tbody>
-                            @forelse($lead->vrmCalls as $call)
-                                <tr>
-                                    <td>{{ optional($call->called_at ?: $call->created_at)->format('d M Y, h:i a') }}</td>
-                                    <td>{{ $call->disposition ?: '—' }}</td>
-                                    <td>{{ \Illuminate\Support\Str::limit($call->notes, 80) ?: '—' }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="3" class="ld-empty">No linked call logs.</td></tr>
-                            @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div></div>
-            </div>
-
             <div class="ld-pane {{ $activeTab === 'activities' ? 'active' : '' }}" data-ld-pane="activities">
                 <div class="ld-card"><div class="ld-card-pad">
                     <div class="ld-card-head"><h6><span class="ld-head-ico"><i class="bi bi-activity"></i></span>All Activities</h6></div>
@@ -1133,15 +1056,23 @@
                         </table>
                     </div>
                 </div></div>
-            </div>
-
-            <div class="ld-pane {{ $activeTab === 'documents' ? 'active' : '' }}" data-ld-pane="documents">
                 <div class="ld-card"><div class="ld-card-pad">
-                    <div class="ld-card-head"><h6>Documents</h6></div>
-                    <div class="ld-empty">Document checklist unlocks after case creation.
-                        @if($lead->loanCase)
-                            <div class="mt-2"><a class="ld-link" href="{{ route('goal.cases.show', $lead->loanCase) }}">Open case workspace</a></div>
-                        @endif
+                    <div class="ld-card-head"><h6>VRM / Call Logs</h6></div>
+                    <div class="table-responsive">
+                        <table class="table ld-table align-middle mb-0">
+                            <thead><tr><th>When</th><th>Disposition</th><th>Notes</th></tr></thead>
+                            <tbody>
+                            @forelse($lead->vrmCalls as $call)
+                                <tr>
+                                    <td>{{ optional($call->called_at ?: $call->created_at)->format('d M Y, h:i a') }}</td>
+                                    <td>{{ $call->disposition ?: '—' }}</td>
+                                    <td>{{ \Illuminate\Support\Str::limit($call->notes, 80) ?: '—' }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="ld-empty">No linked call logs.</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table>
                     </div>
                 </div></div>
             </div>
@@ -1205,28 +1136,6 @@
                     <button type="button" class="ld-btn" data-bs-toggle="modal" data-bs-target="#rescheduleModal">
                         <i class="bi bi-calendar3"></i> Reschedule
                     </button>
-                </div>
-            </div>
-
-            <div class="ld-card ld-qa-card">
-                <div class="ld-card-pad">
-                    <div class="ld-card-head">
-                        <h6><span class="ld-head-ico bolt"><i class="bi bi-lightning-charge-fill"></i></span>Quick Actions</h6>
-                    </div>
-                    <div class="ld-qa-grid">
-                        <a class="ld-qa call {{ $mobileTel ? '' : 'is-off' }}" href="{{ $mobileTel ? 'tel:'.$mobileTel : '#' }}">
-                            <span><i class="bi bi-telephone-fill"></i></span> Call
-                        </a>
-                        <a class="ld-qa sms {{ $mobileTel ? '' : 'is-off' }}" href="{{ $mobileTel ? 'sms:'.$mobileTel : '#' }}">
-                            <span><i class="bi bi-chat-dots-fill"></i></span> SMS
-                        </a>
-                        <a class="ld-qa email {{ $lead->email ? '' : 'is-off' }}" href="{{ $lead->email ? 'mailto:'.$lead->email : '#' }}">
-                            <span><i class="bi bi-envelope-fill"></i></span> Email
-                        </a>
-                        <button type="button" class="ld-qa schedule" data-bs-toggle="modal" data-bs-target="#rescheduleModal">
-                            <span><i class="bi bi-calendar3"></i></span> Schedule
-                        </button>
-                    </div>
                 </div>
             </div>
 
