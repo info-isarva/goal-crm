@@ -1350,6 +1350,17 @@ class GoalLoanCaseController extends Controller
                 || ($recoReviewStage === 'cluster' && ($isClusterReviewer || $isSuperOps))
             );
 
+        // BM/Cluster can complete bank + requirement fields while reviewing (sales may submit incomplete).
+        $canEditRecoCore = $canEditReco || $canApproveReco;
+        $recoBankEmpty = ! filled($brShow['suggested_bank'] ?? null) && ! filled($brShow['bank_id'] ?? null);
+        $canSelectRecoBank = $canEditRecoCore
+            || (
+                $recoBankEmpty
+                && ($isBmReviewer || $isClusterReviewer || $isSuperOps)
+                && $recoStatus !== 'Approved'
+                && (! $workspaceLocked || $canOverrideLock)
+            );
+
         $bmId = $this->resolveCaseBranchManagerId($case);
         $branchManager = $bmId
             ? User::query()->find($bmId, ['id', 'name', 'job_role', 'crm_role_type', 'mobile', 'reports_to_user_id'])
@@ -1496,8 +1507,11 @@ class GoalLoanCaseController extends Controller
             'bankingEditors',
             'bankingShareCandidates',
             'canEditReco',
+            'canEditRecoCore',
             'canSubmitReco',
             'canApproveReco',
+            'canSelectRecoBank',
+            'recoBankEmpty',
             'submitRecoTarget',
             'recoStatus',
             'recoReviewStage',
@@ -1822,6 +1836,49 @@ class GoalLoanCaseController extends Controller
             ? ($prevRecoStatus === 'Submitted' ? 'Pending BM' : 'Draft')
             : $prevRecoStatus;
         if ($cwTabEarly === 'recommendation' && in_array($prevRecoNorm, ['Pending BM', 'Pending Cluster', 'Approved'], true)) {
+            // BM/Cluster may complete bank / requirement fields while reviewing (sales can submit incomplete).
+            $authUser = auth()->user();
+            $roleFill = (int) ($authUser->crm_role_type ?? -1);
+            $jobFill = strtolower(trim((string) ($authUser->job_role ?? '')));
+            $isSuperFill = $authUser->isSuperAdmin() || $authUser->hasCrmPermission('manage_permissions_guard');
+            $isBmFill = $roleFill === 8 || in_array($jobFill, ['bm', 'branch_manager'], true)
+                || $authUser->hasCrmPermission('bm_allocation_guard');
+            $isClusterFill = $roleFill === 7 || $authUser->hasCrmPermission('approve_bm_reco_guard');
+            $canReviewerEditCore = $prevRecoNorm !== 'Approved'
+                && ($isBmFill || $isClusterFill || $isSuperFill)
+                && is_array($incomingBm);
+
+            if ($canReviewerEditCore) {
+                $filledBm = $prevBm;
+                $coreKeys = [
+                    'bank_id', 'suggested_bank', 'bank_code', 'bank_branch',
+                    'banker_name', 'banker_contact', 'banker_mail',
+                    'amount', 'recommended_amount', 'requirement',
+                ];
+                foreach ($coreKeys as $key) {
+                    if (array_key_exists($key, $incomingBm)) {
+                        $filledBm[$key] = is_string($incomingBm[$key])
+                            ? trim($incomingBm[$key])
+                            : $incomingBm[$key];
+                    }
+                }
+                $case->bm_reco = $filledBm;
+                if (filled($filledBm['suggested_bank'] ?? null)) {
+                    $case->lender_name = (string) $filledBm['suggested_bank'];
+                }
+                if (filled($filledBm['requirement'] ?? null)) {
+                    $case->product = (string) $filledBm['requirement'];
+                }
+                $case->save();
+                GoalCaseAudit::record($case, 'bm_reco', 'Recommendation bank details updated by reviewer', $authUser, [
+                    'suggested_bank' => $filledBm['suggested_bank'] ?? null,
+                    'bank_code' => $filledBm['bank_code'] ?? null,
+                    'bank_branch' => $filledBm['bank_branch'] ?? null,
+                ]);
+
+                return $this->ajaxOk('Recommendation details saved.', 'recommendation');
+            }
+
             return $this->ajaxFail([
                 'bm_reco' => 'Recommendation is '.$prevRecoNorm.' and locked. Reject at the current stage to allow edits, or wait for Cluster final approval.',
             ], 'recommendation');

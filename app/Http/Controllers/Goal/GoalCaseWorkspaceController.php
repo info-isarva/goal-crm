@@ -1622,11 +1622,7 @@ class GoalCaseWorkspaceController extends Controller
             $br['bank_code'] = $postedBankCode;
         }
 
-        if (! filled($br['suggested_bank'] ?? null) && ! filled($br['bank_id'] ?? null)) {
-            return $this->ajaxFail([
-                'bm_reco' => 'Select a Suggested Bank before submitting for approval.',
-            ], 'recommendation');
-        }
+        // Suggested Bank is optional at submit — BM/Cluster can select it during review if empty.
 
         $user = auth()->user();
         $role = (int) ($user->crm_role_type ?? -1);
@@ -1711,6 +1707,17 @@ class GoalCaseWorkspaceController extends Controller
         $data = $request->validate([
             'review_action' => 'required|in:Approved,Rejected',
             'rejection_reason' => 'nullable|string|max:500',
+            'bm_reco' => 'nullable|array',
+            'bm_reco.bank_id' => 'nullable|string|max:50',
+            'bm_reco.suggested_bank' => 'nullable|string|max:150',
+            'bm_reco.bank_code' => 'nullable|string|max:50',
+            'bm_reco.bank_branch' => 'nullable|string|max:150',
+            'bm_reco.banker_name' => 'nullable|string|max:150',
+            'bm_reco.banker_contact' => 'nullable|string|max:20',
+            'bm_reco.banker_mail' => 'nullable|email|max:150',
+            'bm_reco.amount' => 'nullable|string|max:30',
+            'bm_reco.recommended_amount' => 'nullable|string|max:30',
+            'bm_reco.requirement' => 'nullable|string|max:100',
         ]);
         $reviewAction = (string) ($data['review_action'] ?? $request->input('action') ?? '');
 
@@ -1741,10 +1748,32 @@ class GoalCaseWorkspaceController extends Controller
             ], 'recommendation');
         }
 
+        // Reviewer may complete / correct bank + requirement fields before approve.
+        $postedBm = is_array($request->input('bm_reco')) ? $request->input('bm_reco') : [];
+        $coreKeys = [
+            'bank_id', 'suggested_bank', 'bank_code', 'bank_branch',
+            'banker_name', 'banker_contact', 'banker_mail',
+            'amount', 'recommended_amount', 'requirement',
+        ];
+        foreach ($coreKeys as $key) {
+            if (array_key_exists($key, $postedBm)) {
+                $br[$key] = is_string($postedBm[$key]) ? trim($postedBm[$key]) : $postedBm[$key];
+            }
+        }
+
         if ($reviewAction === 'Rejected' && ! filled(trim((string) ($data['rejection_reason'] ?? '')))) {
             return $this->ajaxFail([
                 'rejection_reason' => 'Rejection reason is required.',
             ], 'recommendation');
+        }
+
+        if ($reviewAction === 'Approved') {
+            $missing = $this->missingBmRecoApprovalFields($br);
+            if ($missing !== []) {
+                return $this->ajaxFail([
+                    'bm_reco' => 'Complete required fields before approving: '.implode(', ', $missing).'.',
+                ], 'recommendation');
+            }
         }
 
         $advanced = false;
@@ -1798,6 +1827,15 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         $case->bm_reco = $br;
+        if (filled($br['suggested_bank'] ?? null)) {
+            $case->lender_name = (string) $br['suggested_bank'];
+        }
+        if (filled($br['requirement'] ?? null)) {
+            $case->product = (string) $br['requirement'];
+        }
+        if ($reviewAction === 'Approved') {
+            $this->syncBmRecoIntoBranchMis($case, $br);
+        }
         $case->save();
 
         if ($reviewAction === 'Rejected') {
@@ -1878,6 +1916,75 @@ class GoalCaseWorkspaceController extends Controller
     }
 
     /**
+     * Fields BM/Cluster must complete before approving a recommendation.
+     *
+     * @return list<string>
+     */
+    protected function missingBmRecoApprovalFields(array $br): array
+    {
+        $missing = [];
+        if (! filled($br['suggested_bank'] ?? null) && ! filled($br['bank_id'] ?? null)) {
+            $missing[] = 'Suggested Bank';
+        }
+        if (! filled($br['suggested_bank'] ?? null)) {
+            $missing[] = 'Bank Name';
+        }
+        if (! filled($br['bank_code'] ?? null)) {
+            $missing[] = 'Bank Code';
+        }
+        if (! filled($br['bank_branch'] ?? null)) {
+            $missing[] = 'Bank Branch';
+        }
+        if (! filled($br['banker_name'] ?? null)) {
+            $missing[] = 'Banker Name';
+        }
+        $contact = preg_replace('/\D+/', '', (string) ($br['banker_contact'] ?? '')) ?? '';
+        if (strlen($contact) !== 10) {
+            $missing[] = 'Banker Contact';
+        }
+        if (! filled($br['banker_mail'] ?? null) || ! filter_var((string) $br['banker_mail'], FILTER_VALIDATE_EMAIL)) {
+            $missing[] = 'Banker Mail';
+        }
+        $requiredAmt = \App\Helpers\MoneyFormatter::parseAmount($br['amount'] ?? $br['required_amount'] ?? null);
+        if ($requiredAmt === null || (float) $requiredAmt <= 0) {
+            $missing[] = 'Required Amount';
+        }
+        $recommendedAmt = \App\Helpers\MoneyFormatter::parseAmount($br['recommended_amount'] ?? null);
+        if ($recommendedAmt === null || (float) $recommendedAmt <= 0) {
+            $missing[] = 'Recommended Amount';
+        }
+        if (! filled($br['requirement'] ?? null)) {
+            $missing[] = 'Product';
+        }
+
+        return $missing;
+    }
+
+    /** Prefill Branch MIS / report pack from recommendation bank details. */
+    protected function syncBmRecoIntoBranchMis(GoalLoanCase $case, array $br): void
+    {
+        $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
+        $map = [
+            'bank_branch' => 'bank_branch',
+            'banker_name' => 'banker_name',
+            'banker_contact' => 'banker_contact',
+            'banker_mail' => 'banker_email',
+        ];
+        foreach ($map as $from => $to) {
+            if (filled($br[$from] ?? null)) {
+                $mis[$to] = (string) $br[$from];
+            }
+        }
+        if (filled($br['suggested_bank'] ?? null)) {
+            $mis['bank_name'] = (string) $br['suggested_bank'];
+        }
+        if (filled($br['bank_code'] ?? null)) {
+            $mis['bank_code'] = (string) $br['bank_code'];
+        }
+        $case->branch_mis = $mis;
+    }
+
+    /**
      * Push approved BM Reco bank details into Banking (case lender + application).
      */
     protected function syncApprovedRecoToBanking(GoalLoanCase $case, array $br, $user): bool
@@ -1898,6 +2005,7 @@ class GoalCaseWorkspaceController extends Controller
 
         $notes = trim(implode("\n", array_filter([
             filled($br['bank_code'] ?? null) ? 'Bank code: '.$br['bank_code'] : null,
+            filled($br['bank_branch'] ?? null) ? 'Bank branch: '.$br['bank_branch'] : null,
             filled($br['requirement'] ?? null) ? 'Requirement: '.$br['requirement'] : null,
             'Approved BM Recommendation by '.($br['approved_by'] ?? ($user->name ?? 'Authority')),
         ])));

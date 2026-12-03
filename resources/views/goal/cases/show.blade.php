@@ -2133,6 +2133,8 @@
             $canEditReco = $canEditReco ?? $canEdit;
             $canSubmitReco = $canSubmitReco ?? false;
             $canApproveReco = $canApproveReco ?? false;
+            $canEditRecoCore = $canEditRecoCore ?? ($canEditReco || $canApproveReco);
+            $canSelectRecoBank = $canSelectRecoBank ?? $canEditRecoCore;
             $submitRecoTarget = $submitRecoTarget ?? 'bm';
             $recoStatus = $recoStatus ?? 'Draft';
             $recoReviewStage = $recoReviewStage ?? null;
@@ -2140,6 +2142,9 @@
             $disPage = $dis;
             $ro = $canEditReco ? '' : 'readonly';
             $dis = $canEditReco ? '' : 'disabled';
+            $roCore = $canEditRecoCore ? '' : 'readonly';
+            $disCore = $canEditRecoCore ? '' : 'disabled';
+            $disBank = $canSelectRecoBank ? '' : 'disabled';
         @endphp
         <form method="POST" action="{{ route('goal.cases.workspace', $case) }}" id="cwRecommendationForm" class="js-cw-ajax-save" data-no-loader novalidate>
             @csrf
@@ -2147,7 +2152,7 @@
             <input type="hidden" name="customer_name" value="{{ old('customer_name', $case->customer_name) }}">
             <input type="hidden" name="mobile" value="{{ old('mobile', $case->mobile) }}">
             @include('goal.cases.partials.customer_extras')
-            @if($canEditReco || $canSubmitReco || $canApproveReco || in_array($recoStatus, ['Pending BM', 'Pending Cluster', 'Submitted', 'Approved', 'Rejected'], true))
+            @if($canEditReco || $canSubmitReco || $canApproveReco || $canSelectRecoBank || $canEditRecoCore || in_array($recoStatus, ['Pending BM', 'Pending Cluster', 'Submitted', 'Approved', 'Rejected'], true))
             @php
                 $recoStickyTone = match ($recoStatus) {
                     'Pending BM', 'Pending Cluster', 'Submitted' => 'is-submitted',
@@ -2197,6 +2202,9 @@
                                 <i class="bi bi-x-circle"></i> Reject
                             </button>
                         </div>
+                        @if($canEditRecoCore && ! $canEditReco)
+                            <button type="submit" class="btn-save" form="cwRecommendationForm"><i class="bi bi-check2"></i> Save Details</button>
+                        @endif
                         <button type="submit" form="cwBmRecoApproveForm" class="btn-reco-approve">
                             @if($recoReviewStage === 'bm')
                                 <i class="bi bi-check2-circle"></i> Approve &amp; Send to Cluster
@@ -2204,10 +2212,12 @@
                                 <i class="bi bi-check2-circle"></i> Approve (Final)
                             @endif
                         </button>
-                    @elseif($canEditReco || $canSubmitReco)
+                    @elseif($canEditReco || $canSubmitReco || $canSelectRecoBank || $canEditRecoCore)
                         <a href="{{ route('goal.cases.show', ['case' => $case, 'tab' => 'overview']) }}" class="btn btn-outline-secondary" style="height:42px;border-radius:10px;display:inline-flex;align-items:center;white-space:nowrap;">Cancel</a>
                         @if($canEditReco)
                             <button type="submit" class="btn-save"><i class="bi bi-check2"></i> Save Recommendation</button>
+                        @elseif($canEditRecoCore || $canSelectRecoBank)
+                            <button type="submit" class="btn-save"><i class="bi bi-check2"></i> Save Details</button>
                         @endif
                         @if($canSubmitReco)
                             <button type="submit" form="cwBmRecoSubmitForm" class="btn-reco-submit">
@@ -3151,10 +3161,12 @@
         var $name = jQuery('#cwBmBankName');
         var $nameDisplay = jQuery('#cwBmBankNameDisplay');
         var $code = jQuery('#cwBmBankCode');
+        var $branch = jQuery('#cwBmBankBranch');
 
         function applyBank(data) {
             var name = (data && (data.name || data.text)) ? String(data.name || data.text) : '';
             var code = (data && data.code) ? String(data.code) : '';
+            var branch = (data && data.branch) ? String(data.branch) : '';
             var id = (data && data.id != null && data.id !== '') ? String(data.id) : '';
             if (name && name.indexOf(' (') !== -1 && !data.name) {
                 name = name.replace(/\s*\([^)]*\)\s*$/, '');
@@ -3163,6 +3175,10 @@
             $name.val(name);
             $nameDisplay.val(name);
             $code.val(code);
+            if ($branch.length) {
+                $branch.val(branch);
+                $branch.data('from-master', branch ? 1 : 0);
+            }
         }
 
         function clearBank() {
@@ -3170,6 +3186,10 @@
             $name.val('');
             $nameDisplay.val('');
             $code.val('');
+            if ($branch.length && $branch.data('from-master')) {
+                $branch.val('');
+                $branch.data('from-master', 0);
+            }
         }
 
         function syncBankFromSelect() {
@@ -3190,28 +3210,66 @@
                     id: selected.val(),
                     name: selected.data('name') || selected.text(),
                     code: selected.data('code') || '',
+                    branch: selected.data('branch') || '',
                     text: selected.text()
                 });
             }
         }
 
-        function ensureSubmitCarriesBank() {
+        function fieldVal(selector) {
+            var el = document.querySelector(selector);
+            return el ? String(el.value || '').trim() : '';
+        }
+
+        function ensureFormCarriesBank(form) {
+            if (!form) return;
             syncBankFromSelect();
-            var submitForm = document.getElementById('cwBmRecoSubmitForm');
-            if (!submitForm) return;
+            var requirementEl = document.getElementById('cwBmRequirement');
+            var requirementVal = '';
+            if (requirementEl) {
+                requirementVal = String(requirementEl.value || '').trim();
+                if (!requirementVal && window.jQuery) {
+                    try { requirementVal = String(jQuery(requirementEl).val() || '').trim(); } catch (e) {}
+                }
+            }
             [
                 ['bm_reco[bank_id]', $id.val() || ''],
                 ['bm_reco[suggested_bank]', $name.val() || ''],
-                ['bm_reco[bank_code]', $code.val() || '']
+                ['bm_reco[bank_code]', $code.val() || ''],
+                ['bm_reco[bank_branch]', $branch.length ? ($branch.val() || '') : fieldVal('#cwBmBankBranch')],
+                ['bm_reco[banker_name]', fieldVal('#cwBmBankerName')],
+                ['bm_reco[banker_contact]', fieldVal('#cwBmBankerContact')],
+                ['bm_reco[banker_mail]', fieldVal('#cwBmBankerMail')],
+                ['bm_reco[amount]', fieldVal('#cwBmRequiredAmount')],
+                ['bm_reco[recommended_amount]', fieldVal('#cwBmRecommendedAmount')],
+                ['bm_reco[requirement]', requirementVal]
             ].forEach(function (pair) {
-                var input = submitForm.querySelector('input[name="' + pair[0] + '"]');
+                var input = form.querySelector('input[name="' + pair[0] + '"]');
                 if (!input) {
                     input = document.createElement('input');
                     input.type = 'hidden';
                     input.name = pair[0];
-                    submitForm.appendChild(input);
+                    form.appendChild(input);
                 }
                 input.value = pair[1];
+            });
+        }
+
+        function ensureSubmitCarriesBank() {
+            ensureFormCarriesBank(document.getElementById('cwBmRecoSubmitForm'));
+        }
+
+        function ensureApproveCarriesBank() {
+            ensureFormCarriesBank(document.getElementById('cwBmRecoApproveForm'));
+        }
+
+        function ensureWorkspaceCarriesBank() {
+            ensureFormCarriesBank(document.getElementById('cwRecommendationForm'));
+        }
+
+        if ($branch.length) {
+            $branch.on('input change', function () {
+                $branch.data('from-master', 0);
             });
         }
 
@@ -3251,6 +3309,19 @@
         document.querySelectorAll('button[form="cwBmRecoSubmitForm"]').forEach(function (btn) {
             btn.addEventListener('click', ensureSubmitCarriesBank);
         });
+
+        var approveForm = document.getElementById('cwBmRecoApproveForm');
+        if (approveForm) {
+            approveForm.addEventListener('submit', ensureApproveCarriesBank);
+        }
+        document.querySelectorAll('button[form="cwBmRecoApproveForm"]').forEach(function (btn) {
+            btn.addEventListener('click', ensureApproveCarriesBank);
+        });
+
+        var recoForm = document.getElementById('cwRecommendationForm');
+        if (recoForm) {
+            recoForm.addEventListener('submit', ensureWorkspaceCarriesBank);
+        }
 
         var rejectBtn = document.getElementById('cwBmRecoRejectBtn');
         if (rejectBtn) {

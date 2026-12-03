@@ -235,9 +235,12 @@
                 $sugBankName = (string) ($br['suggested_bank'] ?? '');
                 $sugBankCode = (string) ($br['bank_code'] ?? '');
                 $sugBankId = (string) ($br['bank_id'] ?? '');
+                $sugBankBranch = (string) ($br['bank_branch'] ?? '');
                 $sugBankLabel = $sugBankName !== ''
                     ? ($sugBankCode !== '' ? $sugBankName.' ('.$sugBankCode.')' : $sugBankName)
                     : '';
+                $roCore = $roCore ?? $ro;
+                $disCore = $disCore ?? $dis;
             @endphp
             <div class="cw-card-tw cw-reco-req">
                 <div class="cw-card-head">
@@ -256,12 +259,13 @@
                                         data-placeholder="Type bank name or code"
                                         data-allow-clear="true"
                                         data-bank-search-url="{{ route('goal.masters.banks.search') }}"
-                                        {{ $dis }}>
+                                        {{ $disBank ?? $disCore }}>
                                     <option value=""></option>
                                     @if($sugBankId !== '' || $sugBankName !== '')
                                         <option value="{{ $sugBankId !== '' ? $sugBankId : $sugBankName }}"
                                                 data-name="{{ $sugBankName }}"
                                                 data-code="{{ $sugBankCode }}"
+                                                data-branch="{{ $sugBankBranch }}"
                                                 selected>{{ $sugBankLabel !== '' ? $sugBankLabel : 'Selected bank' }}</option>
                                     @endif
                                 </select>
@@ -274,7 +278,11 @@
                             </div>
                             <div>
                                 <label class="cw-label">Bank Code</label>
-                                <input class="cw-input" name="bm_reco[bank_code]" id="cwBmBankCode" value="{{ $sugBankCode }}" placeholder="Fetched from master" readonly tabindex="-1">
+                                <input class="cw-input" name="bm_reco[bank_code]" id="cwBmBankCode" value="{{ $sugBankCode }}" placeholder="Fetched from master" @if(empty($canEditRecoCore)) readonly tabindex="-1" @endif>
+                            </div>
+                            <div>
+                                <label class="cw-label">Bank Branch</label>
+                                <input class="cw-input" name="bm_reco[bank_branch]" id="cwBmBankBranch" value="{{ $sugBankBranch }}" placeholder="Bank branch" {{ $roCore }}>
                             </div>
                         </div>
                         <div class="cw-reco-req-banker">
@@ -282,21 +290,21 @@
                                 <label class="cw-label">Banker Name</label>
                                 <div class="cw-input-group">
                                     <span class="cw-input-group-ico"><i class="bi bi-person"></i></span>
-                                    <input class="cw-input" name="bm_reco[banker_name]" value="{{ $br['banker_name'] ?? '' }}" placeholder="Enter banker name" {{ $ro }}>
+                                    <input class="cw-input" name="bm_reco[banker_name]" id="cwBmBankerName" value="{{ $br['banker_name'] ?? '' }}" placeholder="Enter banker name" {{ $roCore }}>
                                 </div>
                             </div>
                             <div>
                                 <label class="cw-label">Banker Contact</label>
                                 <div class="cw-input-group">
                                     <span class="cw-input-group-ico"><i class="bi bi-telephone"></i></span>
-                                    <input class="cw-input js-mobile" name="bm_reco[banker_contact]" value="{{ $br['banker_contact'] ?? '' }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile" {{ $ro }}>
+                                    <input class="cw-input js-mobile" name="bm_reco[banker_contact]" id="cwBmBankerContact" value="{{ $br['banker_contact'] ?? '' }}" maxlength="10" inputmode="numeric" pattern="[0-9]{10}" placeholder="10-digit mobile" {{ $roCore }}>
                                 </div>
                             </div>
                             <div>
                                 <label class="cw-label">Banker Mail</label>
                                 <div class="cw-input-group">
                                     <span class="cw-input-group-ico"><i class="bi bi-envelope"></i></span>
-                                    <input type="email" class="cw-input" name="bm_reco[banker_mail]" value="{{ $br['banker_mail'] ?? '' }}" placeholder="name@bank.com" {{ $ro }}>
+                                    <input type="email" class="cw-input" name="bm_reco[banker_mail]" id="cwBmBankerMail" value="{{ $br['banker_mail'] ?? '' }}" placeholder="name@bank.com" {{ $roCore }}>
                                 </div>
                             </div>
                         </div>
@@ -334,9 +342,9 @@
                             <label class="cw-label">Required Amount</label>
                             <div class="cw-input-group">
                                 <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal"
+                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal" id="cwBmRequiredAmount"
                                        name="bm_reco[amount]" value="{{ $requiredAmountValue }}"
-                                       placeholder="From lead / case loan amount" {{ $ro }}>
+                                       placeholder="From lead / case loan amount" {{ $roCore }}>
                             </div>
                             <div class="cw-field-hint">Customer required amount (from lead / case).</div>
                         </div>
@@ -344,16 +352,16 @@
                             <label class="cw-label">Recommended Amount</label>
                             <div class="cw-input-group">
                                 <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal"
+                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal" id="cwBmRecommendedAmount"
                                        name="bm_reco[recommended_amount]" value="{{ $recommendedAmountValue }}"
-                                       placeholder="Recommended amount" {{ $ro }}>
+                                       placeholder="Recommended amount" {{ $roCore }}>
                             </div>
                             <div class="cw-field-hint">Recommended amount for bank login.</div>
                         </div>
                         <div>
                             <label class="cw-label">Requirement</label>
-                            <select class="cw-select js-select2" name="bm_reco[requirement]"
-                                    data-placeholder="Select requirement" data-allow-clear="false" data-search="true" {{ $dis }}>
+                            <select class="cw-select js-select2" name="bm_reco[requirement]" id="cwBmRequirement"
+                                    data-placeholder="Select requirement" data-allow-clear="false" data-search="true" {{ $disCore }}>
                                 <option value="">Select requirement</option>
                                 @if($recoRequirementValue !== '' && ! $requirementInMaster)
                                     <option value="{{ $recoRequirementValue }}" selected>{{ $recoRequirementValue }}</option>

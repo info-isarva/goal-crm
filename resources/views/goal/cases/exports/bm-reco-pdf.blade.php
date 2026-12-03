@@ -115,7 +115,9 @@
     <table class="kv">
         <tr><td class="k">Approval Status</td><td>{{ $txt($br['approval_status'] ?? $br['status'] ?? 'Draft') }}</td></tr>
         <tr><td class="k">Suggested Bank</td><td>{{ $txt($br['suggested_bank'] ?? $case->lender_name) }}</td></tr>
+        <tr><td class="k">Bank Name</td><td>{{ $txt($br['suggested_bank'] ?? $case->lender_name) }}</td></tr>
         <tr><td class="k">Bank Code</td><td>{{ $txt($br['bank_code'] ?? null) }}</td></tr>
+        <tr><td class="k">Bank Branch</td><td>{{ $txt($br['bank_branch'] ?? null) }}</td></tr>
         <tr><td class="k">Banker Name</td><td>{{ $txt($br['banker_name'] ?? null) }}</td></tr>
         <tr><td class="k">Banker Contact</td><td>{{ $txt($br['banker_contact'] ?? null) }}</td></tr>
         <tr><td class="k">Banker Mail</td><td>{{ $txt($br['banker_mail'] ?? null) }}</td></tr>

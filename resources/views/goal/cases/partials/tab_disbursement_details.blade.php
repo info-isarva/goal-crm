@@ -362,12 +362,13 @@
     $custName = trim((string) ($case->customer_name ?: ($applicant['name'] ?? ''))) ?: '—';
     $custMobile = trim((string) ($case->mobile ?: ($applicant['mobile'] ?? ''))) ?: '—';
     $custRef = data_get($cd, 'customer_ref') ?: ('CUS-'.str_pad((string) $case->id, 6, '0', STR_PAD_LEFT));
-    $custProduct = trim((string) ($case->product ?? '')) ?: '—';
+    $brReco = is_array($case->bm_reco ?? null) ? $case->bm_reco : [];
+    $custProduct = trim((string) ($case->product ?? $brReco['requirement'] ?? '')) ?: '—';
     $custBranch = $case->orgUnit?->name ?: '—';
     $custLoanAmt = $case->loan_amount;
     $bankLoginId = filled($disbApp->application_ref) ? (string) $disbApp->application_ref : '—';
-    $bankerName = trim((string) ($disbApp->banker_name ?? '')) ?: '—';
-    $bankerContact = trim((string) ($disbApp->banker_contact ?? '')) ?: '—';
+    $bankerName = trim((string) ($disbApp->banker_name ?? $brReco['banker_name'] ?? '')) ?: '—';
+    $bankerContact = trim((string) ($disbApp->banker_contact ?? $brReco['banker_contact'] ?? '')) ?: '—';
     $sanctionAmt = $disbApp->normalizedProcessStages()['sanction']['sanction_amount'] ?? null;
     $requestedAmt = $disbApp->requested_amount;
     $misPrefill = is_array($case->branch_mis ?? null) ? $case->branch_mis : [];
@@ -385,22 +386,22 @@
     $mailAppNo = (string) $mailVal('application_number');
     $mailLan = (string) $mailVal('lan_number');
     $mailOtc = (string) $mailVal('otc_pdd');
-    $brReco = is_array($case->bm_reco ?? null) ? $case->bm_reco : [];
     $masterBank = \App\Models\GoalBank::resolveForLender(
         (string) ($brReco['bank_code'] ?? ''),
         (string) ($disbApp->lender_name ?? $case->lender_name ?? '')
     );
     $masterBranch = trim((string) ($masterBank?->branch ?? ''));
-    $mailBankBranch = (string) $mailVal('bank_branch', $masterBranch);
+    $recoBranch = trim((string) ($brReco['bank_branch'] ?? ''));
+    $mailBankBranch = (string) $mailVal('bank_branch', $recoBranch !== '' ? $recoBranch : $masterBranch);
     $mailInsurance = $mailVal('insurance_amt');
     $mailPf = $mailVal('pf_collected_pct');
     $mailDsaPct = $mailVal('dsa_payout_pct');
     $mailDsaAmt = $mailVal('dsa_payout_amount');
     $mailSubvention = (string) $mailVal('subvention');
     $mailUtr = filled($disb['bank_reference'] ?? null) ? (string) $disb['bank_reference'] : '—';
-    $mailBankerName = (string) $mailVal('banker_name', trim((string) ($disbApp->banker_name ?? $brReco['banker_name'] ?? '')));
-    $mailBankerContact = (string) $mailVal('banker_contact', trim((string) ($disbApp->banker_contact ?? $brReco['banker_contact'] ?? '')));
-    $mailBankerMail = (string) $mailVal('banker_mail', (string) ($misPrefill['banker_email'] ?? $brReco['banker_mail'] ?? $brReco['banker_email'] ?? ''));
+    $mailBankerName = (string) $mailVal('banker_name', trim((string) ($disbApp->banker_name ?? $brReco['banker_name'] ?? $misPrefill['banker_name'] ?? '')));
+    $mailBankerContact = (string) $mailVal('banker_contact', trim((string) ($disbApp->banker_contact ?? $brReco['banker_contact'] ?? $misPrefill['banker_contact'] ?? '')));
+    $mailBankerMail = (string) $mailVal('banker_mail', (string) ($brReco['banker_mail'] ?? $brReco['banker_email'] ?? $misPrefill['banker_email'] ?? ''));
     $showMailEditForm = (! $disbReported && $canEdit) || ($disbReported && $canCorrectPmsMail);
 @endphp
 <style>
