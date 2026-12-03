@@ -1555,19 +1555,18 @@ class GoalCaseWorkspaceController extends Controller
         $isCluster = $role === 7 || $user->hasCrmPermission('approve_bm_reco_guard');
         $isCaseAssignee = (int) ($case->owner_id ?? 0) === (int) $user->id;
 
-        // Sales assignee → BM. BM (any) → Cluster. Cluster reject resubmit → Cluster.
-        $rejectedStage = strtolower((string) ($br['rejected_stage'] ?? ''));
+        // Sales assignee → BM (always, including after Cluster/BM reject).
+        // BM → Cluster. Sales never skips BM on resubmit.
         $bmSubmittingToCluster = $isBm && ! $isCluster;
-        $assigneeResubmitToCluster = $isCaseAssignee && $status === 'Rejected' && $rejectedStage === 'cluster';
-        $salesSubmittingToBm = $isCaseAssignee && ! $isBm && ! $isCluster;
+        $salesSubmittingToBm = ($isCaseAssignee || $isSuper) && ! $isBm && ! $isCluster;
 
-        if (! $isSuper && ! $bmSubmittingToCluster && ! $assigneeResubmitToCluster && ! $salesSubmittingToBm) {
+        if (! $isSuper && ! $bmSubmittingToCluster && ! $salesSubmittingToBm) {
             return $this->ajaxFail([
                 'bm_reco' => 'You are not allowed to submit this recommendation.',
             ], 'recommendation');
         }
 
-        $sendToCluster = $bmSubmittingToCluster || $assigneeResubmitToCluster || ($isSuper && $isBm);
+        $sendToCluster = $bmSubmittingToCluster || ($isSuper && $isBm && ! $salesSubmittingToBm);
 
         // Stamp Bank Recommended by / date from bank select (or fill if still empty).
         $br = $this->stampBmRecoBankSelector($br, $prevBr, $status, $user);
@@ -1578,6 +1577,28 @@ class GoalCaseWorkspaceController extends Controller
         if (! filled($br['date'] ?? null)) {
             $br['date'] = now()->format('d-m-Y');
         }
+
+        // Keep prior rejection so BM (and Cluster) can see why it was sent back.
+        if (
+            filled($br['rejection_reason'] ?? null)
+            || filled($br['rejected_by'] ?? null)
+            || filled($br['rejected_stage'] ?? null)
+        ) {
+            $prior = [
+                'reason' => $br['rejection_reason'] ?? null,
+                'by' => $br['rejected_by'] ?? null,
+                'by_id' => $br['rejected_by_id'] ?? null,
+                'stage' => $br['rejected_stage'] ?? null,
+                'at' => $br['rejected_at'] ?? null,
+                'resubmitted_at' => now()->toDateTimeString(),
+                'resubmitted_by' => (string) ($user->name ?? ''),
+            ];
+            $br['prior_rejection'] = $prior;
+            $history = is_array($br['rejection_history'] ?? null) ? $br['rejection_history'] : [];
+            $history[] = $prior;
+            $br['rejection_history'] = $history;
+        }
+
         unset(
             $br['rejection_reason'],
             $br['rejected_at'],
@@ -1590,8 +1611,7 @@ class GoalCaseWorkspaceController extends Controller
         );
 
         if ($sendToCluster) {
-            // BM draft submit / resubmit after Cluster reject — Cluster review.
-            // Sales can no longer submit for BM once this is Pending Cluster.
+            // BM submit — Cluster review. Sales can no longer submit once Pending Cluster.
             $br['approval_status'] = 'Pending Cluster';
             $br['status'] = 'Pending Cluster';
             if ($bmSubmittingToCluster || $isSuper) {
@@ -1605,8 +1625,13 @@ class GoalCaseWorkspaceController extends Controller
             unset($br['bm_reviewed_at'], $br['bm_reviewed_by'], $br['bm_reviewed_by_id']);
             $br['approval_status'] = 'Pending BM';
             $br['status'] = 'Pending BM';
-            $auditMsg = 'Recommendation submitted for BM review';
-            $okMsg = 'Recommendation submitted for BM review.';
+            $auditMsg = 'Recommendation resubmitted for BM review';
+            if ($status !== 'Rejected') {
+                $auditMsg = 'Recommendation submitted for BM review';
+            }
+            $okMsg = $status === 'Rejected'
+                ? 'Recommendation resubmitted for BM review. Prior rejection details are visible to BM.'
+                : 'Recommendation submitted for BM review.';
         }
 
         $case->bm_reco = $br;
@@ -1616,6 +1641,7 @@ class GoalCaseWorkspaceController extends Controller
             'by' => $br['by'],
             'suggested_bank' => $br['suggested_bank'] ?? null,
             'status' => $br['approval_status'] ?? null,
+            'prior_rejection' => $br['prior_rejection'] ?? null,
         ]);
 
         return $this->ajaxOk($okMsg, 'recommendation');

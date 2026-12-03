@@ -2186,11 +2186,12 @@
                     @elseif($recoStatus === 'Approved')
                         Status: <strong>Approved</strong> — bank details are available under Banking.
                     @elseif($recoStatus === 'Rejected')
-                        @if($showSubmitReco)
-                            Status: <strong>Rejected</strong> — revise, save, then resubmit
-                            {{ ($submitRecoTarget ?? 'bm') === 'cluster' ? 'for Cluster review.' : 'for BM review.' }}
+                        @if($showSubmitReco && ($submitRecoTarget ?? 'bm') === 'cluster')
+                            Status: <strong>Rejected</strong> — revise, save, then submit for Cluster approval.
+                        @elseif($showSubmitReco)
+                            Status: <strong>Rejected</strong> — revise, save, then resubmit for BM review.
                         @else
-                            Status: <strong>Rejected</strong> — awaiting revision and resubmit.
+                            Status: <strong>Rejected</strong> — awaiting revision and resubmit for BM review.
                         @endif
                         @if(!empty($brSticky['rejection_reason']))
                             <span class="cw-reco-sticky-reason">Reason: {{ $brSticky['rejection_reason'] }}</span>

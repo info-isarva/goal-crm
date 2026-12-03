@@ -1329,13 +1329,10 @@ class GoalLoanCaseController extends Controller
         $recoOpen = in_array($recoStatus, ['Draft', 'Rejected'], true)
             && (! $workspaceLocked || $canOverrideLock);
 
-        // Sales submits Draft → BM (unless Cluster already rejected → resubmit to Cluster).
+        // Sales always submits / resubmits to BM (including after Cluster reject).
         // Once BM has sent to Cluster (Pending Cluster / Approved), sales has no submit.
         $canSubmitReco = $canAuthorReco && $recoOpen && ! $isBmReviewer && ! $isClusterReviewer;
         $submitRecoTarget = 'bm';
-        if ($canSubmitReco && $recoStatus === 'Rejected' && $rejectedStage === 'cluster') {
-            $submitRecoTarget = 'cluster';
-        }
 
         // BM can fill Draft/Rejected and submit directly for Cluster approval (even if not assignee).
         $canBmSubmitToCluster = $recoOpen

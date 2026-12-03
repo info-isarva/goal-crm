@@ -28,6 +28,10 @@
             $approvedAtUi = $fmtRecoAt($br['approved_at'] ?? null);
             $bmReviewedAtUi = $fmtRecoAt($br['bm_reviewed_at'] ?? null);
             $rejectedAtUi = $fmtRecoAt($br['rejected_at'] ?? null);
+            $priorRejection = is_array($br['prior_rejection'] ?? null) ? $br['prior_rejection'] : null;
+            $priorRejectedAtUi = $fmtRecoAt($priorRejection['at'] ?? null);
+            $showPriorRejection = $priorRejection
+                && in_array($recoStatusUi, ['Pending BM', 'Pending Cluster', 'Submitted'], true);
         @endphp
         <div class="cw-reco-banner {{ $recoStatusClass }}">
             <div class="min-w-0">
@@ -48,6 +52,9 @@
                     Proposal brief for <strong>{{ strtoupper($case->customer_name) }}</strong>
                     @if($recoStatusUi === 'Pending BM' || $recoStatusUi === 'Submitted')
                         · Awaiting Branch Manager review
+                        @if($showPriorRejection)
+                            · Previously rejected — see details below
+                        @endif
                     @elseif($recoStatusUi === 'Pending Cluster')
                         · BM approved{{ !empty($br['bm_reviewed_by']) ? ' by '.$br['bm_reviewed_by'] : '' }}
                         @if($bmReviewedAtUi) · {{ $bmReviewedAtUi }} @endif
@@ -90,6 +97,35 @@
                     <div class="cw-reco-reject-notice-reason">
                         <span class="k">Reason</span>
                         <span class="v">{{ $br['rejection_reason'] }}</span>
+                    </div>
+                @endif
+            </div>
+        </div>
+        @elseif($showPriorRejection)
+        <div class="cw-reco-reject-notice" role="status">
+            <div class="cw-reco-reject-notice-icon" aria-hidden="true"><i class="bi bi-exclamation-octagon"></i></div>
+            <div class="cw-reco-reject-notice-body">
+                <div class="cw-reco-reject-notice-title">Previously rejected — resubmitted for review</div>
+                <div class="cw-reco-reject-notice-meta">
+                    @if(!empty($priorRejection['by']))
+                        By <strong>{{ $priorRejection['by'] }}</strong>
+                        @if(!empty($priorRejection['stage']))
+                            ({{ $priorRejection['stage'] === 'bm' ? 'BM' : 'Cluster' }})
+                        @endif
+                    @else
+                        By BM / Cluster
+                    @endif
+                    @if($priorRejectedAtUi)
+                        · {{ $priorRejectedAtUi }}
+                    @endif
+                    @if(!empty($priorRejection['resubmitted_by']))
+                        · Resubmitted by <strong>{{ $priorRejection['resubmitted_by'] }}</strong>
+                    @endif
+                </div>
+                @if(!empty($priorRejection['reason']))
+                    <div class="cw-reco-reject-notice-reason">
+                        <span class="k">Reason</span>
+                        <span class="v">{{ $priorRejection['reason'] }}</span>
                     </div>
                 @endif
             </div>
