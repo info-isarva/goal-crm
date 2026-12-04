@@ -85,7 +85,8 @@
 }
 .cg-field select:focus{outline:none;border-color:#86efac;box-shadow:0 0 0 3px rgba(22,163,74,.15)}
 .cg-field textarea{min-height:64px;height:auto;resize:vertical}
-.cg-page .select2-container{width:100%!important}
+.cg-page .select2-container{width:100%!important;z-index:1}
+.cg-page .select2-container--open{z-index:1050}
 .cg-page .select2-container--default .select2-selection--single{
   min-height:38px;border:1px solid #e2e8f0;border-radius:8px;padding:4px 8px;background:#fff
 }
@@ -99,8 +100,10 @@
 }
 .cg-page .select2-dropdown,
 .select2-dropdown.cg-select2-drop{
-  border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;box-shadow:0 12px 28px rgba(15,23,42,.12);z-index:1200
+  border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;box-shadow:0 12px 28px rgba(15,23,42,.12);z-index:1050
 }
+/* Confirm dialog must sit above Select2 dropdown / selection */
+.swal2-container.cg-swal-on-top{z-index:3000!important}
 .cg-page .select2-results__option,
 .select2-dropdown.cg-select2-drop .select2-results__option{font-size:.875rem;padding:8px 12px}
 .cg-page .select2-container--default .select2-results__option--highlighted.select2-results__option--selectable,
@@ -310,27 +313,9 @@
                         <label>Campaign Name <span class="req">*</span></label>
                         <input type="text" name="campaign_name" id="cgCampaignName" value="{{ old('campaign_name', $import?->campaign_name ?? '') }}" placeholder="e.g. Personal Loan – Digi Campaign" required>
                     </div>
-                    <div class="cg-row2">
-                        <div class="cg-field">
-                            <label>Lead Source</label>
-                            @php $leadSourceVal = old('lead_source', $import?->lead_source ?? 'Imported List'); @endphp
-                            <select name="lead_source" class="js-select2" data-search="false" data-allow-clear="false">
-                                <option value="Imported List" @selected($leadSourceVal === 'Imported List')>Imported List</option>
-                                <option value="Digital" @selected($leadSourceVal === 'Digital')>Digital</option>
-                                <option value="Partner" @selected($leadSourceVal === 'Partner')>Partner</option>
-                                <option value="Referral" @selected($leadSourceVal === 'Referral')>Referral</option>
-                                <option value="Other" @selected($leadSourceVal === 'Other')>Other</option>
-                            </select>
-                        </div>
-                        <div class="cg-field">
-                            <label>Lead Status</label>
-                            {{-- Campaigns are dialer contacts for VRM only; leads are created after interest. --}}
-                            <input type="hidden" name="lead_status" value="Future Prospect">
-                            <div class="form-control" style="display:flex;align-items:center;min-height:38px;background:#f8fafc;color:#475569;font-size:.88rem;">
-                                Dialer contacts for VRM — lead is created only when VRM marks interest
-                            </div>
-                        </div>
-                    </div>
+                    {{-- Defaults only — Lead Source / Status are not shown on campaign UI. --}}
+                    <input type="hidden" name="lead_source" value="{{ old('lead_source', $import?->lead_source ?? 'Imported List') }}">
+                    <input type="hidden" name="lead_status" value="Future Prospect">
                     <div class="cg-field" style="margin-bottom:0">
                         <label>Description</label>
                         <textarea name="description" rows="2" placeholder="Short note…">{{ old('description', $import?->description ?? '') }}</textarea>
@@ -818,7 +803,9 @@
                     confirmButtonColor: '#16a34a',
                     cancelButtonColor: '#94a3b8',
                     reverseButtons: true,
-                    focusCancel: true
+                    focusCancel: true,
+                    heightAuto: false,
+                    customClass: { container: 'cg-swal-on-top' }
                 }).then(function (result) {
                     if (result.isConfirmed) proceed();
                     else {
@@ -847,27 +834,6 @@
         });
     }
 
-    function bindCreateSelects() {
-        if (!window.jQuery || !jQuery.fn.select2) return;
-        // Campaign details only — assign Region/Cluster/Branch/VRM are handled in assign-form
-        jQuery('select[name="lead_source"], select[name="lead_status"]').each(function () {
-            var $el = jQuery(this);
-            var $parent = $el.closest('.cg-field');
-            if (!$parent.length) $parent = $el.parent();
-            if ($el.hasClass('select2-hidden-accessible')) {
-                try { $el.select2('destroy'); } catch (e) {}
-            }
-            $el.select2({
-                width: '100%',
-                minimumResultsForSearch: Infinity,
-                allowClear: false,
-                dropdownParent: $parent,
-                dropdownCssClass: 'cg-select2-drop'
-            });
-        });
-    }
-    bindCreateSelects();
-    window.setTimeout(bindCreateSelects, 0);
 })();
 </script>
 @endpush
