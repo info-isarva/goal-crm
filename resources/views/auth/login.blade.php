@@ -13,7 +13,7 @@
             $isAppExpired = \Carbon\Carbon::parse($company->expire_date)->endOfDay()->isPast();
         }
     @endphp
-    <link rel="stylesheet" href="/css/login-custom.css?v=2">
+    <link rel="stylesheet" href="/css/login-custom.css?v=4">
     <div class="login-bg-gradient">
 
         <div class="login-card-container">
@@ -106,6 +106,10 @@
                         SIGN IN WITH GOOGLE
                     </a>
                 </div>
+                <div class="login-powered-by login-powered-by-mobile">
+                    Powered by
+                    <a href="https://isarva.in" target="_blank" rel="noopener noreferrer">Isarva Infotech Private Limited</a>
+                </div>
             </div>
             <div class="login-image-section d-flex flex-column justify-content-center align-items-center position-relative">
                 <div class="login-hero-text w-100 text-center" style="z-index:2; position:static;">
@@ -146,6 +150,10 @@
                             </div>
                         </div>
                     </div>
+                </div>
+                <div class="login-powered-by">
+                    Powered by
+                    <a href="https://isarva.in" target="_blank" rel="noopener noreferrer">Isarva Infotech Private Limited</a>
                 </div>
             </div>
         </div>
