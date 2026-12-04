@@ -123,7 +123,7 @@ class AccountsQueueTest extends TestCase
     {
         $org = GoalOrgUnit::factory()->create();
         $user = $this->accountsUser($org, [
-            'accounts_queue_guard', 'accounts_approve_guard', 'record_receipt_guard',
+            'accounts_queue_guard', 'accounts_approve_guard', 'record_receipt_guard', 'edit_case_workspace_guard',
         ]);
         $data = $this->verifiedCase($user, $org, ['payout_pct' => 5]);
         $item = $data['item'];
@@ -131,13 +131,24 @@ class AccountsQueueTest extends TestCase
 
         GoalPmsItem::query()->where('goal_disbursement_id', $payout->goal_disbursement_id)
             ->update(['status' => 'Verified', 'verified_at' => now()]);
-        $item->update(['report_number' => 'RPT-OK', 'status' => 'Report Entered']);
+        $item->update([
+            'report_number' => 'RPT-OK',
+            'status' => 'Report Entered',
+            'payin_status' => 'Completed',
+            'payout_request_status' => 'Requested',
+            'payout_requested_at' => now(),
+            'payout_requested_by' => $user->id,
+        ]);
 
         $this->actingAs($user)
-            ->post(route('goal.accounts.approve', $item))
+            ->post(route('goal.accounts.payout-release', $item), [
+                'confirm' => '1',
+                'release_note' => 'OK to pay branch',
+            ])
             ->assertRedirect();
 
         $this->assertSame('Approved', $item->fresh()->status);
+        $this->assertSame('Released', $item->fresh()->payout_request_status);
         $this->assertSame('Eligible', $payout->fresh()->status);
     }
 
@@ -153,5 +164,126 @@ class AccountsQueueTest extends TestCase
             ])
             ->assertOk()
             ->assertSee('Accounts Queue', false);
+    }
+
+    public function test_bank_invoice_dual_writes_report_and_sets_received(): void
+    {
+        $org = GoalOrgUnit::factory()->create();
+        $user = $this->accountsUser($org, ['accounts_queue_guard', 'record_receipt_guard']);
+        $data = $this->verifiedCase($user, $org, ['payin_pct' => 2.5, 'payin_amt' => 2500]);
+        $item = $data['item'];
+
+        $file = \Illuminate\Http\UploadedFile::fake()->create('bank-invoice.pdf', 120, 'application/pdf');
+
+        $this->actingAs($user)
+            ->post(route('goal.accounts.bank-invoice', $item), [
+                'bank_invoice_number' => 'BI-1001',
+                'bank_invoice_date' => now()->toDateString(),
+                'payin_pct' => 2.5,
+                'gst_pct' => 18,
+                'mode' => 'continue',
+                'bank_invoice' => $file,
+            ])
+            ->assertRedirect();
+
+        $item = $item->fresh();
+        $loanAmount = (float) ($item->loanCase?->loan_amount ?: $item->disbursement?->amount ?: 0);
+        $taxable = round($loanAmount * 0.025, 2);
+        $gst = round($taxable * 0.18, 2);
+        $this->assertSame('Received', $item->bank_invoice_status);
+        $this->assertSame('BI-1001', $item->bank_invoice_number);
+        $this->assertSame('BI-1001', $item->report_number);
+        $this->assertSame('Report Entered', $item->status);
+        $this->assertEquals($taxable, (float) $item->invoice_taxable_amount);
+        $this->assertEquals($gst, (float) $item->gst_amount);
+        $this->assertEquals(round($taxable + $gst, 2), (float) $item->invoice_total_amount);
+        $this->assertNotNull($item->bank_invoice_path);
+    }
+
+    public function test_company_invoice_prepare_and_payin_partial_to_completed(): void
+    {
+        $org = GoalOrgUnit::factory()->create();
+        $user = $this->accountsUser($org, ['accounts_queue_guard', 'record_receipt_guard']);
+        $data = $this->verifiedCase($user, $org);
+        $item = $data['item'];
+
+        $file = \Illuminate\Http\UploadedFile::fake()->create('bank-invoice.pdf', 80, 'application/pdf');
+        $this->actingAs($user)->post(route('goal.accounts.bank-invoice', $item), [
+            'bank_invoice_number' => 'BI-2002',
+            'bank_invoice_date' => now()->toDateString(),
+            'payin_pct' => 1,
+            'gst_pct' => 0,
+            'mode' => 'continue',
+            'bank_invoice' => $file,
+        ])->assertRedirect();
+
+        $item = $item->fresh();
+        $expectedTotal = (float) $item->invoice_total_amount;
+        $this->assertGreaterThan(0, $expectedTotal);
+
+        $this->actingAs($user)
+            ->post(route('goal.accounts.company-invoice.prepare', $item), [
+                'company_invoice_number' => 'GLC/INV/2026/0001',
+                'company_invoice_date' => now()->toDateString(),
+                'remarks' => 'Test company invoice',
+                'mode' => 'prepare',
+            ])
+            ->assertRedirect();
+
+        $item = $item->fresh();
+        $this->assertSame('Prepared', $item->company_invoice_status);
+        $this->assertSame('GLC/INV/2026/0001', $item->company_invoice_number);
+        $this->assertNotNull($item->company_invoice_path);
+
+        // Simulate sent (mail may be unavailable in tests)
+        $item->update([
+            'company_invoice_status' => 'Sent',
+            'company_invoice_delivery_status' => 'Sent',
+            'company_invoice_sent_at' => now(),
+            'company_invoice_to' => 'banker@example.com',
+        ]);
+
+        $partial = round($expectedTotal / 2, 2);
+        $remainder = round($expectedTotal - $partial, 2);
+
+        $this->actingAs($user)
+            ->post(route('goal.accounts.payin-receipts.store', $item), [
+                'amount' => $partial,
+                'received_on' => now()->toDateString(),
+                'reference' => 'PAYIN-1',
+                'payment_mode' => 'NEFT',
+                'mark_completed' => 0,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Partial', $item->fresh()->payin_status);
+
+        $this->actingAs($user)
+            ->post(route('goal.accounts.payin-receipts.store', $item), [
+                'amount' => $remainder,
+                'received_on' => now()->toDateString(),
+                'reference' => 'PAYIN-2',
+                'payment_mode' => 'NEFT',
+                'mark_completed' => 1,
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Completed', $item->fresh()->payin_status);
+        $this->assertSame(2, $item->payinReceipts()->count());
+    }
+
+    public function test_show_workspace_renders_four_steps(): void
+    {
+        $org = GoalOrgUnit::factory()->create();
+        $user = $this->accountsUser($org, ['accounts_queue_guard', 'accounts_approve_guard', 'record_receipt_guard']);
+        $data = $this->verifiedCase($user, $org);
+
+        $this->actingAs($user)
+            ->get(route('goal.accounts.show', $data['item']))
+            ->assertOk()
+            ->assertSee('Enter Bank Invoice Details', false)
+            ->assertSee('Prepare Company Invoice', false)
+            ->assertSee('Record Pay-in (Bank Payment)', false)
+            ->assertSee('Process Payout', false);
     }
 }

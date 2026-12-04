@@ -63,7 +63,7 @@
             default => strtoupper((string) ($user->job_role ?: 'User')),
         };
     };
-    $displayCaseStatus = $case->pmsProgressLabel() ?: (string) ($case->status ?? 'Draft');
+    $displayCaseStatus = $case->listStageLabel() ?: (string) ($case->status ?? 'Draft');
     if ($displayCaseStatus === 'Draft') {
         $recoHdr = (string) (data_get($case->bm_reco, 'approval_status')
             ?: data_get($case->bm_reco, 'status')
@@ -77,10 +77,10 @@
     }
     $statusClass = match ($displayCaseStatus) {
         'Draft' => 'draft',
-        'Pending Approval', 'PMS Review Progress' => 'query',
+        'Pending Approval', 'PMS Review Progress', 'Awaiting BM Payout Request', 'Awaiting Accounts Release' => 'query',
         'Ready for Login', 'Bank Login' => 'login',
-        'Bank Query', 'Processing' => 'process',
-        'Sanctioned' => 'ok',
+        'Bank Query', 'Processing', 'Accounts In Progress', 'Accounts Queue', 'Accounts · Company Invoice Sent', 'Pay-in Partial', 'Payout Processing' => 'process',
+        'Sanctioned', 'Verified', 'Payout Eligible', 'Payout Completed', 'Accounts Released Payout' => 'ok',
         'Disbursed', 'PMS' => 'done',
         'Rejected', 'Closed', 'Reco Rejected', 'PMS Rejected' => 'bad',
         default => 'draft',
@@ -753,31 +753,35 @@
     padding:14px 12px;margin:0 12px 12px;border:1px dashed #cbd5e1;border-radius:12px;
     background:#f8fafc;color:#64748b;font-size:.84rem;text-align:center;
 }
-.cw-page .timeline{list-style:none;margin:0;padding:0}
+.cw-page .timeline{list-style:none;margin:0;padding:2px 0 0}
 .cw-page .timeline li{
-    display:flex;align-items:center;gap:12px;padding:10px 0;position:relative;border-bottom:0;
+    display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:10px;
+    padding:0 0 12px;position:relative;align-items:start;
 }
 .cw-page .timeline li:last-child{padding-bottom:0}
-.cw-page .timeline li:first-child{padding-top:0}
 .cw-page .timeline li:not(:last-child)::before{
-    content:"";position:absolute;left:15px;top:36px;bottom:-2px;width:2px;background:#E2E8F0;
+    content:"";position:absolute;left:10px;top:18px;bottom:0;width:2px;background:#e2e8f0;border-radius:2px;
 }
 .cw-page .tl-dot{
-    width:32px;height:32px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
-    flex-shrink:0;background:var(--theme-primary-hover);color:#fff;font-size:.85rem;border:0;position:relative;z-index:1;
+    width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;
+    flex-shrink:0;background:#0f766e;color:#fff;font-size:.62rem;border:2px solid #fff;
+    box-shadow:0 0 0 1px #cbd5e1;position:relative;z-index:1;margin-top:1px;
 }
-.cw-page .tl-dot.green{background:#15803D;color:#fff}
-.cw-page .tl-dot.blue{background:var(--theme-primary-hover);color:#fff}
-.cw-page .tl-dot.teal{background:#0F766E;color:#fff}
-.cw-page .tl-dot.amber{background:#B45309;color:#fff}
+.cw-page .tl-dot.green{background:#15803d;box-shadow:0 0 0 1px #86efac}
+.cw-page .tl-dot.blue{background:var(--theme-primary-hover);box-shadow:0 0 0 1px #99f6e4}
+.cw-page .tl-dot.teal{background:#0f766e;box-shadow:0 0 0 1px #99f6e4}
+.cw-page .tl-dot.amber{background:#b45309;box-shadow:0 0 0 1px #fcd34d}
+.cw-page .tl-dot.slate{background:#64748b;box-shadow:0 0 0 1px #cbd5e1}
 .cw-page .tl-body{
-    flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    min-width:0;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;
+    padding:0 0 2px;border-bottom:1px solid #f1f5f9;
 }
-.cw-page .tl-title{font-size:.88rem;font-weight:600;color:#0f172a;line-height:1.35}
+.cw-page .timeline li:last-child .tl-body{border-bottom:0}
+.cw-page .tl-title{font-size:.82rem;font-weight:650;color:#0f172a;line-height:1.3}
 .cw-page .tl-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.cw-page .tl-detail{font-size:.78rem;font-weight:500;color:#64748b;line-height:1.35}
+.cw-page .tl-detail{font-size:.72rem;font-weight:500;color:#64748b;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .cw-page .tl-detail-reject{color:#be123c;font-weight:600}
-.cw-page .tl-time{font-size:.78rem;font-weight:500;color:#64748B;white-space:nowrap;flex-shrink:0}
+.cw-page .tl-time{font-size:.7rem;font-weight:600;color:#94a3b8;white-space:nowrap;flex-shrink:0;padding-top:2px}
 .cw-page .query-alert{border-left:4px solid #f59e0b}
 .cw-page .cw-pane.active .cw-footer{
     position:sticky;bottom:58px;z-index:40;width:100%;
@@ -1444,19 +1448,19 @@
     .cw-page .btn-link-cw .btn-link-full{display:none}
     .cw-page .btn-link-cw .btn-link-short{display:inline}
     .cw-page .timeline li{
-        align-items:flex-start;gap:10px;padding:10px 0;
+        grid-template-columns:20px minmax(0,1fr);column-gap:8px;padding:0 0 10px;
     }
     .cw-page .timeline li:not(:last-child)::before{
-        left:14px;top:34px;bottom:-2px;
+        left:9px;top:16px;bottom:0;
     }
-    .cw-page .tl-dot{width:28px;height:28px;font-size:.78rem;margin-top:1px}
+    .cw-page .tl-dot{width:20px;height:20px;font-size:.58rem;margin-top:1px}
     .cw-page .tl-body{
-        flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;
+        flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;
     }
     .cw-page .tl-title{
-        font-size:.82rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere;
+        font-size:.78rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;
     }
-    .cw-page .tl-time{font-size:.7rem;white-space:nowrap}
+    .cw-page .tl-time{font-size:.66rem;white-space:nowrap;padding-top:0}
 
     .cw-page .detail-row .d-value,
     .cw-page .own-row .d-value,
@@ -1564,18 +1568,23 @@
     @endif
     @if(!empty($workspaceLocked))
         @php
-            $pmsLockedLabel = $case->pmsProgressLabel();
+            $lockedStageLabel = $case->listStageLabel() ?: $case->status;
             $showPmsTransferHint = $case->status === 'Disbursed'
                 && ! $case->hasPmsInReview()
                 && ! $case->hasPmsRejected()
                 && $case->pmsItems->isEmpty();
+            $accountsStage = $case->accountsProgressLabel();
         @endphp
         <div class="alert alert-warning border-0 py-2 px-3 small d-flex align-items-start gap-2 mb-3" style="border-radius:12px;background:#fff7ed;color:#9a3412">
             <i class="bi bi-lock-fill mt-1"></i>
             <div>
-                <strong>Case locked ({{ $pmsLockedLabel ?: $case->status }}).</strong>
+                <strong>Case locked ({{ $lockedStageLabel }}).</strong>
                 Sales workspace edits are disabled. Post-disbursement work continues in Accounts / PMS
-                @if($showPmsTransferHint)
+                @if($accountsStage === 'Awaiting BM Payout Request')
+                    · raise payout request below
+                @elseif($accountsStage)
+                    · Accounts stage: {{ $accountsStage }}
+                @elseif($showPmsTransferHint)
                     · transfer to PMS remains available
                 @elseif($case->hasPmsRejected())
                     · review bank note and resubmit to PMS when ready
@@ -1586,6 +1595,8 @@
             </div>
         </div>
     @endif
+
+    @include('goal.cases.partials.bm_payout_request', ['case' => $case])
 
     {{-- Tabs (consolidated; role-filtered via $workspaceTabs) --}}
     @php
@@ -2045,60 +2056,94 @@
                         </div>
                         <button type="button" class="btn-link-cw" data-cw-tab-jump="activity"><span class="btn-link-full">View Activity History →</span><span class="btn-link-short">View all →</span></button>
                     </div>
-                    <div class="sec-body" style="padding-top:6px">
+                    <div class="sec-body" style="padding-top:8px">
                         <ul class="timeline">
                             @forelse($case->events->take(5) as $ev)
                                 @php
                                     $evMeta = is_array($ev->meta ?? null) ? $ev->meta : [];
-                                    $isRecoRejected = $ev->event_type === 'bm_reco'
+                                    $evType = (string) ($ev->event_type ?? '');
+                                    $evTitle = (string) ($ev->title ?? '');
+                                    $isRecoRejected = $evType === 'bm_reco'
                                         && (
                                             ($evMeta['action'] ?? null) === 'Rejected'
-                                            || str_contains((string) $ev->title, 'Rejected')
+                                            || str_contains($evTitle, 'Rejected')
                                         );
                                     $rejectDetail = filled($evMeta['rejection_reason'] ?? null)
                                         ? (string) $evMeta['rejection_reason']
                                         : (filled($ev->body) && str_starts_with((string) $ev->body, 'Reason:')
                                             ? trim(substr((string) $ev->body, 7))
                                             : null);
-                                    $dot = match(true){
+                                    $titleLower = strtolower($evTitle);
+                                    $dot = match (true) {
                                         $isRecoRejected => 'amber',
-                                        in_array($ev->event_type, ['created','status'], true) => 'green',
-                                        $ev->event_type === 'document' => 'teal',
-                                        in_array($ev->event_type, ['application','disbursement'], true) => 'blue',
-                                        in_array($ev->event_type, ['query','assignment'], true) => 'amber',
-                                        default => 'blue',
+                                        in_array($evType, ['accounts', 'payout', 'revenue'], true) => 'teal',
+                                        in_array($evType, ['created', 'status', 'sanction', 'disbursement'], true) => 'green',
+                                        $evType === 'document' => 'teal',
+                                        in_array($evType, ['application', 'pms'], true) => 'blue',
+                                        in_array($evType, ['query', 'assignment', 'bm_reco'], true) => 'amber',
+                                        default => 'slate',
                                     };
-                                    $ico = match($ev->event_type){
-                                        'created' => 'bi-plus-lg',
-                                        'document' => 'bi-cloud-upload',
-                                        'application' => 'bi-layers',
-                                        'disbursement' => 'bi-cash-coin',
-                                        'query' => 'bi-chat-left-text',
-                                        'assignment' => 'bi-person-check',
-                                        'status' => 'bi-arrow-right-circle',
-                                        'bm_reco' => $isRecoRejected ? 'bi-x-circle' : 'bi-lightbulb',
-                                        default => 'bi-dot',
+                                    $ico = match (true) {
+                                        str_contains($titleLower, 'pay-in') || str_contains($titleLower, 'payin') => 'bi-cash-stack',
+                                        str_contains($titleLower, 'payout') => 'bi-wallet2',
+                                        str_contains($titleLower, 'company invoice') => 'bi-file-earmark-text',
+                                        str_contains($titleLower, 'bank invoice') => 'bi-bank',
+                                        str_contains($titleLower, 'released') => 'bi-shield-check',
+                                        $evType === 'created' => 'bi-plus-lg',
+                                        $evType === 'document' => 'bi-cloud-upload',
+                                        $evType === 'application' => 'bi-layers',
+                                        $evType === 'disbursement' => 'bi-cash-coin',
+                                        $evType === 'sanction' => 'bi-award',
+                                        $evType === 'query' => 'bi-chat-left-text',
+                                        $evType === 'assignment' => 'bi-person-check',
+                                        $evType === 'status' => 'bi-arrow-right-circle',
+                                        $evType === 'bm_reco' => $isRecoRejected ? 'bi-x-circle' : 'bi-lightbulb',
+                                        $evType === 'accounts' => 'bi-journal-check',
+                                        $evType === 'payout' => 'bi-wallet2',
+                                        $evType === 'pms' => 'bi-shield-check',
+                                        default => 'bi-circle-fill',
                                     };
+                                    $detail = null;
+                                    if ($rejectDetail) {
+                                        $detail = 'Reason: '.$rejectDetail;
+                                        $detailReject = true;
+                                    } elseif (filled($ev->body) && ! $isRecoRejected) {
+                                        $detailReject = false;
+                                        $raw = trim((string) $ev->body);
+                                        // Prefer email · invoice no; drop long storage paths.
+                                        if (preg_match('/([^\s]+@[^\s]+)/', $raw, $mEmail)) {
+                                            $detail = $mEmail[1];
+                                            if (preg_match('/(GLC\/INV\/[0-9\/\-]+|[A-Z]{2,}\/?INV\/?[0-9\/\-]+)/i', $raw, $mInv)) {
+                                                $detail .= ' · '.$mInv[1];
+                                            } elseif (preg_match('/([A-Za-z0-9._-]+\.pdf)/i', $raw, $mPdf)) {
+                                                $detail .= ' · '.$mPdf[1];
+                                            }
+                                        } elseif (preg_match('/([A-Za-z0-9._-]+\.pdf)/i', $raw, $mPdf)) {
+                                            $detail = $mPdf[1];
+                                        } else {
+                                            $detail = \Illuminate\Support\Str::limit($raw, 90);
+                                        }
+                                    } else {
+                                        $detailReject = false;
+                                    }
                                 @endphp
                                 <li>
                                     <span class="tl-dot {{ $dot }}"><i class="bi {{ $ico }}"></i></span>
                                     <div class="tl-body">
                                         <div class="tl-copy">
                                             <span class="tl-title">{{ $ev->title }}</span>
-                                            @if($rejectDetail)
-                                                <span class="tl-detail tl-detail-reject">Reason: {{ $rejectDetail }}</span>
-                                            @elseif(filled($ev->body) && ! $isRecoRejected)
-                                                <span class="tl-detail">{{ $ev->body }}</span>
+                                            @if($detail)
+                                                <span class="tl-detail {{ !empty($detailReject) ? 'tl-detail-reject' : '' }}">{{ $detail }}</span>
                                             @endif
                                         </div>
-                                        <span class="tl-time">{{ $ev->created_at?->format('d M Y, h:i a') }}</span>
+                                        <span class="tl-time">{{ $ev->created_at?->format('d M, h:i a') }}</span>
                                     </div>
                                 </li>
                             @empty
-                                <li>
+                                <li style="grid-template-columns:1fr">
                                     <div class="text-center text-muted py-3 w-100">
-                                        <i class="bi bi-clock-history d-block fs-4 mb-1 opacity-50"></i>
-                                        No activity yet.
+                                        <i class="bi bi-clock-history d-block mb-1 opacity-50" style="font-size:1.1rem"></i>
+                                        <span class="small">No activity yet.</span>
                                     </div>
                                 </li>
                             @endforelse

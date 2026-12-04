@@ -820,16 +820,17 @@ class GoalDashboardService
             case 'bm':
             default:
                 $d['summary'] = "You have {$m['active_cases']} active case(s) in pipeline · {$m['pending_allocation']} lead(s) awaiting allocation.";
+                // BM has no Payouts board access — open Loan Cases and raise payout request after pay-in.
                 $d['kpis'] = [
                     ['label' => 'Leads pending allocation', 'value' => (string) $m['pending_allocation'], 'trend' => 'Branch queue', 'link' => route('goal.allocation.index'), 'link_text' => 'View Leads →', 'icon' => 'bi-people-fill', 'tone' => 'magenta'],
                     ['label' => 'Active loan cases', 'value' => (string) $m['active_cases'], 'trend' => 'In pipeline', 'link' => route('goal.cases.index'), 'link_text' => 'View Loan Cases →', 'icon' => 'bi-folder2-open', 'tone' => 'blue'],
                     ['label' => 'PMS pending', 'value' => (string) $m['pms_pending'], 'trend' => 'Verification queue', 'link' => route('goal.pms.index'), 'link_text' => 'View PMS Queue →', 'icon' => 'bi-shield-check', 'tone' => 'red'],
-                    ['label' => 'Payout hold / eligible', 'value' => $m['payout_hold'] . ' / ' . $m['payout_eligible'], 'trend' => 'Hold | Eligible', 'link' => route('goal.payouts.index'), 'link_text' => 'View Payouts →', 'icon' => 'bi-cash-stack', 'tone' => 'green'],
+                    ['label' => 'Payout hold / eligible', 'value' => $m['payout_hold'] . ' / ' . $m['payout_eligible'], 'trend' => 'Open case → raise payout request after pay-in', 'link' => route('goal.cases.index'), 'link_text' => 'Open Loan Cases →', 'icon' => 'bi-cash-stack', 'tone' => 'green'],
                 ];
                 $d['exceptions'] = [
                     ['Unassigned Immediate leads', (string) $m['pending_allocation'], $m['pending_allocation'] > 0 ? 'High' : 'Low', route('goal.allocation.index')],
                     ['PMS pending', (string) $m['pms_pending'], $m['pms_pending'] > 0 ? 'High' : 'Low', route('goal.pms.index')],
-                    ['Payout on hold (branch)', (string) $m['payout_hold'], 'Medium', route('goal.payouts.index')],
+                    ['Payout on hold (branch)', (string) $m['payout_hold'], 'Medium', route('goal.cases.index')],
                 ];
                 $d['actions'] = [
                     [route('goal.leads.index', ['create' => 1]), 'qa-blue', 'bi-person-plus-fill', 'Create Lead'],

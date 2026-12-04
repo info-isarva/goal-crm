@@ -196,6 +196,17 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('accounts/export', [GoalAccountsController::class, 'export'])->name('accounts.export');
     Route::get('accounts/{item}', [GoalAccountsController::class, 'show'])->name('accounts.show');
     Route::post('accounts/{item}/report', [GoalAccountsController::class, 'updateReport'])->name('accounts.report');
+    Route::post('accounts/{item}/bank-invoice', [GoalAccountsController::class, 'saveBankInvoice'])->name('accounts.bank-invoice');
+    Route::post('accounts/{item}/company-invoice/prepare', [GoalAccountsController::class, 'prepareCompanyInvoice'])->name('accounts.company-invoice.prepare');
+    Route::get('accounts/{item}/company-invoice/pdf', [GoalAccountsController::class, 'downloadCompanyInvoicePdf'])->name('accounts.company-invoice.pdf');
+    Route::post('accounts/{item}/company-invoice/send', [GoalAccountsController::class, 'sendCompanyInvoice'])->name('accounts.company-invoice.send');
+    Route::post('accounts/{item}/payin-receipts', [GoalAccountsController::class, 'storePayinReceipt'])->name('accounts.payin-receipts.store');
+    Route::post('accounts/{item}/payout-request', [GoalAccountsController::class, 'submitPayoutRequest'])->name('accounts.payout-request');
+    Route::post('accounts/{item}/payout-release', [GoalAccountsController::class, 'releasePayoutRequest'])->name('accounts.payout-release');
+    Route::get('accounts/{item}/documents/bank-invoice', [GoalAccountsController::class, 'downloadBankInvoice'])->name('accounts.documents.bank-invoice');
+    Route::get('accounts/{item}/documents/company-attachment', [GoalAccountsController::class, 'downloadCompanyAttachment'])->name('accounts.documents.company-attachment');
+    Route::get('accounts/{item}/documents/payin/{receipt}', [GoalAccountsController::class, 'downloadPayinDocument'])->name('accounts.documents.payin');
+    Route::get('accounts/{item}/documents/payout-receipt/{receipt}', [GoalAccountsController::class, 'downloadPayoutReceiptDocument'])->name('accounts.documents.payout-receipt');
     Route::post('accounts/{item}/submit', [GoalAccountsController::class, 'submit'])->name('accounts.submit');
     Route::post('accounts/{item}/approve', [GoalAccountsController::class, 'approve'])->name('accounts.approve');
     Route::post('accounts/{item}/receipts', [GoalAccountsController::class, 'storeReceipt'])->name('accounts.receipts.store');

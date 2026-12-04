@@ -122,6 +122,59 @@ class GoalLoanCase extends Model
         return null;
     }
 
+    /**
+     * Loan-list / hero label when Accounts workspace is the active stage.
+     */
+    public function accountsProgressLabel(): ?string
+    {
+        $items = $this->relationLoaded('accountsItems')
+            ? $this->accountsItems
+            : $this->accountsItems()->with('payout')->get();
+
+        if ($items->isEmpty()) {
+            return null;
+        }
+
+        /** @var GoalAccountsItem $item */
+        $item = $items->sortByDesc('id')->first();
+        $payoutStatus = (string) ($item->payout?->status ?: '');
+
+        if ($payoutStatus === 'Paid') {
+            return 'Payout Completed';
+        }
+        if (in_array($payoutStatus, ['Eligible', 'Processing'], true)) {
+            return $payoutStatus === 'Processing' ? 'Payout Processing' : 'Payout Eligible';
+        }
+        if ($item->payoutRequestReleased()) {
+            return 'Accounts Released Payout';
+        }
+        if ($item->payout_request_status === 'Requested') {
+            return 'Awaiting Accounts Release';
+        }
+        if ($item->payinCompleted()) {
+            return 'Awaiting BM Payout Request';
+        }
+        if ($item->payin_status === 'Partial') {
+            return 'Pay-in Partial';
+        }
+        if ($item->companyInvoiceSent()) {
+            return 'Accounts · Company Invoice Sent';
+        }
+        if ($item->bankInvoiceReceived() || filled($item->report_number) || in_array((string) $item->status, ['Report Entered', 'Approved'], true)) {
+            return 'Accounts In Progress';
+        }
+
+        return 'Accounts Queue';
+    }
+
+    /**
+     * Prefer Accounts stage when Accounts has started; otherwise PMS; else null.
+     */
+    public function listStageLabel(): ?string
+    {
+        return $this->accountsProgressLabel() ?: $this->pmsProgressLabel();
+    }
+
     public function accountsItems()
     {
         return $this->hasMany(GoalAccountsItem::class, 'goal_loan_case_id');

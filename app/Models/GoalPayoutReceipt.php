@@ -9,7 +9,8 @@ class GoalPayoutReceipt extends Model
     protected $table = 'goal_payout_receipts';
 
     protected $fillable = [
-        'goal_payout_id', 'amount', 'received_on', 'reference', 'recorded_by',
+        'goal_payout_id', 'amount', 'received_on', 'reference',
+        'payment_mode', 'document_path', 'remarks', 'recorded_by',
     ];
 
     protected $casts = [

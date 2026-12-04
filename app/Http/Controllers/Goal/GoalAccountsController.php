@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Goal;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Goal\Concerns\AuthorizesGoal;
 use App\Models\GoalAccountsItem;
+use App\Models\GoalAccountsPayinReceipt;
 use App\Models\GoalOrgUnit;
+use App\Models\GoalPayoutReceipt;
 use App\Services\Goal\GoalAccountsQueueService;
+use App\Services\Goal\GoalAccountsWorkspaceService;
 use App\Services\Goal\GoalAuditService;
 use App\Services\Goal\GoalPayoutReceiptService;
 use App\Services\Goal\Pd01Service;
@@ -19,7 +22,10 @@ class GoalAccountsController extends Controller
 {
     use AuthorizesGoal;
 
-    public function __construct(protected GoalAccountsQueueService $accounts) {}
+    public function __construct(
+        protected GoalAccountsQueueService $accounts,
+        protected GoalAccountsWorkspaceService $workspace,
+    ) {}
 
     public function index(Request $request)
     {
@@ -99,26 +105,44 @@ class GoalAccountsController extends Controller
         $item->load([
             'loanCase.orgUnit',
             'loanCase.owner',
+            'loanCase.bankApplications',
+            'loanCase.party',
             'disbursement.verifier',
+            'disbursement.application',
             'payout.receipts',
             'payout.adjustments',
+            'payinReceipts.recorder',
             'updater',
             'approver',
             'submitter',
+            'bankInvoiceVerifier',
+            'companyInvoiceSender',
+            'payoutRequester',
+            'payoutReleaser',
         ]);
 
         $workflow = $this->accounts->workflowEvents($item);
+        $steps = $this->workspace->workflowSteps($item);
+        $nextAction = $this->workspace->nextAction($item);
         $confirmations = $this->accounts->confirmations($item);
         $reconciliation = $this->accounts->reconciliationSummary($item->payout);
         $commercial = $this->accounts->commercialTerms(
             is_array($item->loanCase?->branch_mis) ? $item->loanCase->branch_mis : []
         );
-        $activity = $this->accounts->recentActivity($item, 12);
+        $payinSummary = $this->workspace->payinSummary($item);
+        $documents = $this->workspace->documents($item);
+        $activity = $this->accounts->recentActivity($item, 16);
+        $defaultBankerEmail = $this->workspace->defaultBankerEmail($item);
+        $invoiceLoanAmount = $this->workspace->invoiceLoanAmount($item);
+        $suggestedCompanyInvoiceNo = $item->company_invoice_number
+            ?: $this->workspace->suggestCompanyInvoiceNumber($item);
         $canApprove = auth()->user()?->hasCrmPermission('accounts_approve_guard') ?? false;
         $canReceipt = auth()->user()?->hasCrmPermission('record_receipt_guard') ?? false;
 
         return view('goal.accounts.show', compact(
-            'item', 'workflow', 'confirmations', 'reconciliation', 'commercial', 'activity', 'canApprove', 'canReceipt'
+            'item', 'workflow', 'steps', 'nextAction', 'confirmations', 'reconciliation',
+            'commercial', 'payinSummary', 'documents', 'activity', 'defaultBankerEmail',
+            'invoiceLoanAmount', 'suggestedCompanyInvoiceNo', 'canApprove', 'canReceipt'
         ));
     }
 
@@ -210,6 +234,195 @@ class GoalAccountsController extends Controller
         return back()->with('success', 'Report number saved.');
     }
 
+    public function saveBankInvoice(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'bank_invoice_number' => 'required|string|max:100',
+            'bank_invoice_date' => 'required|date',
+            'payin_pct' => 'required|numeric|min:0|max:100',
+            'gst_pct' => 'required|numeric|min:0|max:100',
+            'remarks' => 'nullable|string|max:2000',
+            'bank_invoice' => 'nullable|file|max:10240|mimes:pdf,xls,xlsx,csv,jpg,jpeg,png,webp',
+            'mode' => 'required|in:draft,continue',
+        ]);
+
+        try {
+            $this->workspace->saveBankInvoice(
+                $item,
+                $data,
+                auth()->user(),
+                $request->file('bank_invoice')
+            );
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return back()->with(
+            'success',
+            $data['mode'] === 'draft'
+                ? 'Bank invoice draft saved.'
+                : 'Bank invoice saved. Continue to company invoice.'
+        );
+    }
+
+    public function prepareCompanyInvoice(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'company_invoice_number' => 'required|string|max:100',
+            'company_invoice_date' => 'required|date',
+            'remarks' => 'nullable|string|max:2000',
+            'attachment' => 'nullable|file|max:10240|mimes:pdf,xls,xlsx,csv,jpg,jpeg,png,webp',
+            'mode' => 'required|in:draft,prepare',
+        ]);
+
+        try {
+            $this->workspace->saveCompanyInvoice(
+                $item,
+                $data,
+                auth()->user(),
+                $request->file('attachment')
+            );
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return back()->with(
+            'success',
+            $data['mode'] === 'draft'
+                ? 'Company invoice draft saved.'
+                : 'Company invoice prepared. You can preview or send it to the bank.'
+        );
+    }
+
+    public function downloadCompanyInvoicePdf(GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+
+        $binary = $this->workspace->companyInvoicePdfBinary($item);
+        $name = ($item->company_invoice_number ?: 'company-invoice-'.$item->id).'.pdf';
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$name.'"',
+        ]);
+    }
+
+    public function sendCompanyInvoice(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'to' => 'nullable|email|max:255',
+            'subject' => 'nullable|string|max:255',
+            'body' => 'nullable|string|max:5000',
+            'company_invoice_number' => 'nullable|string|max:100',
+            'company_invoice_date' => 'nullable|date',
+            'remarks' => 'nullable|string|max:2000',
+            'confirm' => 'accepted',
+        ]);
+
+        try {
+            $this->workspace->sendCompanyInvoice(
+                $item,
+                $data + ['confirm' => true],
+                auth()->user()
+            );
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return back()->with('success', 'Company invoice sent to bank.');
+    }
+
+    public function submitPayoutRequest(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+        $this->assertItemInScope($item);
+
+        // BM role preferred; Cluster+ with workspace edit can also submit for the branch.
+        $user = auth()->user();
+        $isBm = (int) ($user?->crm_role_type ?? 0) === 8
+            || in_array(strtolower((string) ($user?->job_role ?? '')), ['bm', 'branch_manager'], true);
+        if (! $isBm && ! ($user?->hasCrmPermission('accounts_approve_guard') ?? false)) {
+            // Allow BM-equivalent via edit_case_workspace already checked; tighten to branch BM/cluster.
+            $role = (int) ($user?->crm_role_type ?? 0);
+            if (! in_array($role, [7, 8], true)) {
+                abort(403, 'Only Branch Manager can raise payout request.');
+            }
+        }
+
+        $data = $request->validate([
+            'referral_pct' => 'nullable|numeric|min:0|max:100',
+            'referral_name' => 'nullable|string|max:160',
+            'referral_note' => 'nullable|string|max:2000',
+            'payout_request_note' => 'nullable|string|max:2000',
+        ]);
+
+        try {
+            $this->workspace->submitPayoutRequest($item, $data, $user);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return back()->with('success', 'Payout request sent to Accounts.');
+    }
+
+    public function releasePayoutRequest(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_approve_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'release_note' => 'nullable|string|max:2000',
+            'confirm' => 'accepted',
+        ]);
+
+        try {
+            $this->workspace->releasePayoutRequest($item, auth()->user(), $data['release_note'] ?? null);
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return back()->with('success', 'Payout released to branch. Eligibility refreshed.');
+    }
+
+    public function storePayinReceipt(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('record_receipt_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'amount' => 'required|numeric|min:0.01',
+            'received_on' => 'required|date',
+            'reference' => 'nullable|string|max:100',
+            'payment_mode' => 'nullable|string|max:60',
+            'remarks' => 'nullable|string|max:2000',
+            'document' => 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,webp',
+            'mark_completed' => 'nullable|boolean',
+        ]);
+
+        try {
+            $this->workspace->recordPayin(
+                $item,
+                $data,
+                auth()->user(),
+                $request->file('document')
+            );
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return back()->with('success', 'Pay-in receipt recorded.');
+    }
+
     public function submit(Request $request, GoalAccountsItem $item)
     {
         $this->requireGoalPermission('accounts_queue_guard');
@@ -254,8 +467,22 @@ class GoalAccountsController extends Controller
             return back()->withErrors(['report_number' => 'Enter a report number before approval.']);
         }
 
+        // After pay-in, payout unlocks only via BM request + Accounts release (not plain Approve).
+        if ($item->payinCompleted() && ! $item->payoutRequestReleased()) {
+            if ($item->payoutRequestAwaitingBm()) {
+                return back()->withErrors([
+                    'payout_request' => 'Pay-in is completed. Wait for Branch Manager to raise the payout request, then use Release Payout.',
+                ]);
+            }
+
+            return back()->withErrors([
+                'payout_request' => 'BM has raised a payout request. Use “Review & Release Payout to Branch” instead of Approve.',
+            ]);
+        }
+
         $data = $request->validate([
             'remarks' => 'nullable|string|max:2000',
+            'confirm' => 'nullable|accepted',
         ]);
 
         $item->update([
@@ -300,7 +527,22 @@ class GoalAccountsController extends Controller
             'received_on' => 'required|date',
             'reference' => 'nullable|string|max:100',
             'difference_reason' => 'nullable|string|max:255',
+            'payment_mode' => 'nullable|string|max:60',
+            'remarks' => 'nullable|string|max:2000',
+            'document' => 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,webp',
+            'mark_completed' => 'nullable|boolean',
         ]);
+
+        if ($request->hasFile('document')) {
+            $data['document_path'] = $request->file('document')->store(
+                'goal/accounts/payout-receipts/'.$item->id,
+                'local'
+            );
+        }
+
+        if ($request->has('mark_completed')) {
+            $data['mark_completed'] = $request->boolean('mark_completed');
+        }
 
         try {
             $receipts->record($payout, $data, auth()->user());
@@ -308,7 +550,60 @@ class GoalAccountsController extends Controller
             return back()->withErrors($e->errors())->withInput();
         }
 
-        return back()->with('success', 'Receipt recorded.');
+        return back()->with('success', 'Payout receipt recorded.');
+    }
+
+    public function downloadBankInvoice(GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+        if (! $item->bank_invoice_path || ! Storage::disk('local')->exists($item->bank_invoice_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($item->bank_invoice_path);
+    }
+
+    public function downloadCompanyAttachment(GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+        $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
+        $path = $meta['company_attachment_path'] ?? null;
+        if (! $path || ! Storage::disk('local')->exists($path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($path, $meta['company_attachment_name'] ?? null);
+    }
+
+    public function downloadPayinDocument(GoalAccountsItem $item, GoalAccountsPayinReceipt $receipt)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+        if ((int) $receipt->goal_accounts_item_id !== (int) $item->id) {
+            abort(404);
+        }
+        if (! $receipt->document_path || ! Storage::disk('local')->exists($receipt->document_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($receipt->document_path);
+    }
+
+    public function downloadPayoutReceiptDocument(GoalAccountsItem $item, GoalPayoutReceipt $receipt)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+        $item->loadMissing('payout');
+        if (! $item->payout || (int) $receipt->goal_payout_id !== (int) $item->payout->id) {
+            abort(404);
+        }
+        if (! $receipt->document_path || ! Storage::disk('local')->exists($receipt->document_path)) {
+            abort(404);
+        }
+
+        return Storage::disk('local')->response($receipt->document_path);
     }
 
     private function scopedBranches()

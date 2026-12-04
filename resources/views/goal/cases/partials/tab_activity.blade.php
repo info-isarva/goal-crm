@@ -95,8 +95,11 @@
             'status' => ['Status', 'info', 'bi-arrow-right-circle'],
             'bm_reco' => ['BM Reco', 'warn', 'bi-lightbulb'],
             'revenue' => ['Revenue', 'ok', 'bi-currency-rupee'],
+            'accounts' => ['Accounts', 'teal', 'bi-journal-check'],
+            'payout' => ['Payout', 'ok', 'bi-wallet2'],
+            'pms' => ['PMS', 'info', 'bi-shield-check'],
             'visit' => ['Visit', 'teal', 'bi-geo-alt'],
-            default => [ucfirst((string) ($type ?: 'Event')), 'slate', 'bi-dot'],
+            default => [ucfirst((string) ($type ?: 'Event')), 'slate', 'bi-circle'],
         };
     };
 @endphp

@@ -7,7 +7,7 @@
             $s === 'Eligible' => 'eligible',
             $s === 'Processing' => 'processing',
             $s === 'Report Pending' => 'report',
-            in_array($s, ['On Hold', 'Pending', 'Awaiting Report', 'Report Entered', 'Partial'], true) => 'warn',
+            in_array($s, ['On Hold', 'Pending', 'Awaiting Report', 'Report Entered', 'Partial', 'Awaiting BM', 'BM Requested'], true) => 'warn',
             in_array($s, ['Exception', 'Rejected'], true) => 'bad',
             default => 'info',
         };
@@ -19,6 +19,15 @@
         }
         if (! filled($item->report_number)) {
             return 'Report Pending';
+        }
+        // After pay-in, surface BM gate clearly in the queue.
+        if ($item->payin_status === 'Completed') {
+            if ($item->payout_request_status === 'Requested') {
+                return 'BM Requested';
+            }
+            if ($item->payout_request_status !== 'Released') {
+                return 'Awaiting BM';
+            }
         }
 
         return $st !== '' ? $st : 'On Hold';

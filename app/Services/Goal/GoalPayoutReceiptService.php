@@ -16,7 +16,16 @@ class GoalPayoutReceiptService
     /**
      * Append-only receipt. Never overwrites prior receipts.
      *
-     * @param  array{amount:float|string,received_on:string,reference?:?string,difference_reason?:?string}  $data
+     * @param  array{
+     *   amount:float|string,
+     *   received_on:string,
+     *   reference?:?string,
+     *   difference_reason?:?string,
+     *   payment_mode?:?string,
+     *   remarks?:?string,
+     *   document_path?:?string,
+     *   mark_completed?:mixed
+     * }  $data
      */
     public function record(GoalPayout $payout, array $data, User $actor): GoalPayoutReceipt
     {
@@ -48,11 +57,22 @@ class GoalPayoutReceiptService
                 ]);
             }
 
+            // Workspace UI sends mark_completed=1 via confirmation modal.
+            // Legacy callers omit the key and still auto-complete when fully matched.
+            if (! $isPartial && array_key_exists('mark_completed', $data) && ! $data['mark_completed']) {
+                throw ValidationException::withMessages([
+                    'mark_completed' => 'Confirm payout completion to mark status Paid.',
+                ]);
+            }
+
             $receipt = GoalPayoutReceipt::create([
                 'goal_payout_id' => $payout->id,
                 'amount' => $amount,
                 'received_on' => $data['received_on'],
                 'reference' => $data['reference'] ?? null,
+                'payment_mode' => $data['payment_mode'] ?? null,
+                'document_path' => $data['document_path'] ?? null,
+                'remarks' => $data['remarks'] ?? null,
                 'recorded_by' => $actor->id,
             ]);
 

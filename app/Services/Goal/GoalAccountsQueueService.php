@@ -299,7 +299,6 @@ class GoalAccountsQueueService
                 GoalAuditService::TYPE_ACCOUNTS,
                 GoalAuditService::TYPE_PAYOUT,
                 GoalAuditService::TYPE_DISBURSEMENT,
-                GoalAuditService::TYPE_PMS,
             ])
             ->latest('created_at')
             ->limit($limit)

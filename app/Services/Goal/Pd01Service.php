@@ -245,15 +245,17 @@ class Pd01Service
                         ->orWhereNotNull('verified_at');
                 })
                 ->exists();
-            // Accounts must enter report AND approve before payout leaves On Hold.
-            $accountsOk = GoalAccountsItem::query()
+            // Accounts approved + report, pay-in completed, and BM payout request released by Accounts.
+            $accountsItem = GoalAccountsItem::query()
                 ->where('goal_disbursement_id', $payout->goal_disbursement_id)
-                ->where('status', 'Approved')
-                ->whereNotNull('report_number')
-                ->where('report_number', '!=', '')
-                ->exists();
+                ->first();
+            $accountsOk = $accountsItem
+                && $accountsItem->status === 'Approved'
+                && filled($accountsItem->report_number);
+            $payinOk = $accountsItem && $accountsItem->payin_status === 'Completed';
+            $bmReleasedOk = $accountsItem && $accountsItem->payout_request_status === 'Released';
 
-            $payout->status = ($pmsOk && $accountsOk) ? 'Eligible' : 'On Hold';
+            $payout->status = ($pmsOk && $accountsOk && $payinOk && $bmReleasedOk) ? 'Eligible' : 'On Hold';
             $payout->save();
         }
     }

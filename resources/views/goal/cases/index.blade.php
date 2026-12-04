@@ -469,11 +469,11 @@
     $statusLabel = function ($status) {
         return (string) $status;
     };
-    /** Case workflow status, refined by BM reco / PMS queue. */
+    /** Case workflow status: Accounts stage > PMS stage > case / BM reco. */
     $displayCaseStatus = function ($case) {
-        $pmsLabel = $case->pmsProgressLabel();
-        if ($pmsLabel) {
-            return $pmsLabel;
+        $stageLabel = $case->listStageLabel();
+        if ($stageLabel) {
+            return $stageLabel;
         }
         $status = (string) ($case->status ?? 'Draft');
         if ($status !== 'Draft') {
@@ -509,8 +509,10 @@
             'Bank Query' => 'bank-query',
             'Sanctioned' => 'sanctioned',
             'Disbursed', 'PMS' => 'disbursed',
-            'Verified' => 'sanctioned',
+            'Verified', 'Payout Eligible', 'Payout Completed', 'Accounts Released Payout' => 'sanctioned',
             'PMS Review Progress' => 'pending-approval',
+            'Accounts In Progress', 'Accounts Queue', 'Accounts · Company Invoice Sent', 'Pay-in Partial', 'Payout Processing' => 'in-process',
+            'Awaiting BM Payout Request', 'Awaiting Accounts Release' => 'pending-approval',
             'Rejected', 'Closed', 'Reco Rejected', 'PMS Rejected' => 'rejected',
             'Ready for Login' => 'ready',
             'Bank Login' => 'login',

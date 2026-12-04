@@ -124,6 +124,7 @@ class GoalLoanCaseController extends Controller
             'orgUnit:id,name',
             'lead:id,ref_no,status,assigned_to',
             'pmsItems:id,goal_loan_case_id,status',
+            'accountsItems.payout',
         ]);
         if ($scope !== []) {
             $baseQuery->whereIn('goal_org_unit_id', $scope);
@@ -1246,7 +1247,8 @@ class GoalLoanCaseController extends Controller
             'disbursements.application',
             'disbursements.verifier',
             'pmsItems',
-            'accountsItems',
+            'accountsItems.payout',
+            'accountsItems.payoutRequester',
             'payouts',
             'bankApplications' => fn ($q) => $q->latest(),
             'bankApplications.queries',
@@ -2470,7 +2472,7 @@ class GoalLoanCaseController extends Controller
 
     protected function caseProgressSteps(GoalLoanCase $case): array
     {
-        $case->loadMissing('pmsItems');
+        $case->loadMissing(['pmsItems', 'accountsItems.payout']);
         $status = $case->status;
         $stages = GoalWorkflow::CASE_PROGRESS_STAGES;
         $icons = [
@@ -2507,6 +2509,24 @@ class GoalLoanCaseController extends Controller
             $idx = max($idx, $pmsIdx);
             $pmsStepState = 'done';
             $pmsStepLabel = $pmsVerifiedOnly ? 'Verified' : 'PMS';
+        }
+
+        // Accounts workspace (post disbursement) — drives tracker past PMS when started.
+        $accountsItem = $case->accountsItems->sortByDesc('id')->first();
+        $accountsStarted = $accountsItem && (
+            $accountsItem->bankInvoiceReceived()
+            || $accountsItem->companyInvoiceSent()
+            || filled($accountsItem->report_number)
+            || in_array((string) $accountsItem->payin_status, ['Partial', 'Completed'], true)
+            || filled($accountsItem->payout_request_status)
+        );
+        if ($accountsStarted && $pmsStepState === 'active') {
+            // Accounts has moved ahead — don't keep the bar stuck on PMS Review.
+            $pmsStepState = $pmsVerifiedOnly ? 'done' : 'done';
+            $pmsStepLabel = $pmsVerifiedOnly ? 'Verified' : 'PMS';
+        }
+        if ($accountsItem) {
+            $idx = max($idx, $pmsIdx);
         }
 
         // Map stage label -> first time case entered that status (from audit events / created_at).
@@ -2600,6 +2620,125 @@ class GoalLoanCaseController extends Controller
                 'at' => $at,
                 'at_label' => $at ? \Illuminate\Support\Carbon::parse($at)->timezone(config('app.timezone'))->format('d M, h:i a') : null,
             ];
+        }
+
+        // Append Accounts → Pay-in → Payout after PMS so BM/Accounts progress is visible on the case.
+        if ($accountsItem || in_array($status, ['Disbursed', 'PMS'], true) || $pmsInReview || $pmsVerifiedOnly) {
+            $fmtAt = function ($ts) {
+                return $ts
+                    ? \Illuminate\Support\Carbon::parse($ts)->timezone(config('app.timezone'))->format('d M, h:i a')
+                    : null;
+            };
+
+            $bankDone = $accountsItem && ($accountsItem->bankInvoiceReceived() || filled($accountsItem->report_number));
+            $companyDone = $accountsItem && $accountsItem->companyInvoiceSent();
+            $payinDone = $accountsItem && $accountsItem->payinCompleted();
+            $payinPartial = $accountsItem && $accountsItem->payin_status === 'Partial';
+            $payoutPaid = $accountsItem && ($accountsItem->payout?->status === 'Paid');
+            $payoutReleased = $accountsItem && $accountsItem->payoutRequestReleased();
+            $payoutRequested = $accountsItem && $accountsItem->payout_request_status === 'Requested';
+            $awaitingBm = $accountsItem && $accountsItem->payoutRequestAwaitingBm();
+
+            if ($payinDone || $companyDone || $bankDone) {
+                $accState = 'done';
+                $accAt = $accountsItem->company_invoice_sent_at ?? $accountsItem->bank_invoice_date ?? $accountsItem->updated_at;
+            } elseif ($accountsItem) {
+                $accState = 'active';
+                $accAt = $accountsItem->created_at ?? $accountsItem->updated_at;
+            } else {
+                $accState = 'todo';
+                $accAt = null;
+            }
+
+            if ($payinDone) {
+                $payState = 'done';
+                $payLabel = 'Pay-in';
+                $payAt = $accountsItem->updated_at;
+            } elseif ($payinPartial) {
+                $payState = 'active';
+                $payLabel = 'Pay-in Partial';
+                $payAt = $accountsItem->updated_at;
+            } elseif ($companyDone || $bankDone) {
+                $payState = 'active';
+                $payLabel = 'Pay-in';
+                $payAt = null;
+            } else {
+                $payState = 'todo';
+                $payLabel = 'Pay-in';
+                $payAt = null;
+            }
+
+            if ($payoutPaid) {
+                $outState = 'done';
+                $outLabel = 'Payout';
+                $outAt = $accountsItem->payout?->updated_at ?? $accountsItem->payout_released_at;
+            } elseif ($payoutReleased) {
+                $outState = 'active';
+                $outLabel = 'Payout Eligible';
+                $outAt = $accountsItem->payout_released_at;
+            } elseif ($payoutRequested) {
+                $outState = 'active';
+                $outLabel = 'Accounts Release';
+                $outAt = $accountsItem->payout_requested_at;
+            } elseif ($awaitingBm || $payinDone) {
+                $outState = 'active';
+                $outLabel = 'BM Payout Request';
+                $outAt = $awaitingBm ? $accountsItem->updated_at : null;
+            } else {
+                $outState = 'todo';
+                $outLabel = 'Payout';
+                $outAt = null;
+            }
+
+            $tail = [
+                ['key' => 'accounts', 'label' => 'Accounts', 'state' => $accState, 'icon' => 'bi-journal-check', 'at' => $accAt],
+                ['key' => 'pay-in', 'label' => $payLabel, 'state' => $payState, 'icon' => 'bi-cash-coin', 'at' => $payAt],
+                ['key' => 'payout', 'label' => $outLabel, 'state' => $outState, 'icon' => 'bi-wallet2', 'at' => $outAt],
+            ];
+
+            // Keep a single active step on the accounts tail (furthest incomplete).
+            $activeIdx = null;
+            foreach ($tail as $i => $t) {
+                if ($t['state'] === 'active') {
+                    $activeIdx = $i;
+                }
+            }
+            if ($activeIdx === null) {
+                foreach ($tail as $i => $t) {
+                    if ($t['state'] !== 'done') {
+                        $activeIdx = $i;
+                        $tail[$i]['state'] = 'active';
+                        break;
+                    }
+                }
+            } else {
+                foreach ($tail as $i => $t) {
+                    if ($t['state'] === 'active' && $i !== $activeIdx) {
+                        $tail[$i]['state'] = 'todo';
+                    }
+                }
+            }
+
+            // Sales/PMS steps are complete once Accounts tail is showing progress.
+            if ($accountsItem) {
+                foreach ($labels as &$step) {
+                    if ($step['state'] === 'active') {
+                        $step['state'] = 'done';
+                    }
+                }
+                unset($step);
+            }
+
+            foreach ($tail as $t) {
+                $labels[] = [
+                    'key' => $t['key'],
+                    'label' => $t['label'],
+                    'state' => $t['state'],
+                    'icon' => $t['icon'],
+                    'at' => $t['at'],
+                    'at_label' => $fmtAt($t['at']),
+                ];
+            }
         }
 
         return $labels;
