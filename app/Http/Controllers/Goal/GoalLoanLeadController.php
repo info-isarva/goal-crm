@@ -140,8 +140,8 @@ class GoalLoanLeadController extends Controller
             ->active()
             ->get(['id', 'name', 'creates_lead', 'maps_to_lead_type']);
 
-        $canCreate = auth()->user()->hasCrmPermission('create_lead_guard')
-            || auth()->user()->hasCrmPermission('channel_lead_guard');
+        // Create Lead for all Loan Leads users except VRM (VRM creates from VRM Calling).
+        $canCreate = $this->userCanCreateLead();
         $canManage = auth()->user()->hasCrmPermission('view_leads_guard');
         $canAllocate = auth()->user()->hasCrmPermission('bm_allocation_guard');
 
@@ -211,13 +211,13 @@ class GoalLoanLeadController extends Controller
         $resolvedSource = LeadSource::resolveCanonicalName($request->input('source'))
             ?: ($request->boolean('channel') ? 'Channel' : 'Manual');
         $channel = $request->boolean('channel') || LeadSource::isChannelSourceName($resolvedSource);
-        $canCreate = auth()->user()->hasCrmPermission('create_lead_guard');
+        $canCreate = $this->userCanCreateLead();
         $canChannel = auth()->user()->hasCrmPermission('channel_lead_guard');
 
         if ($channel) {
             abort_unless($canChannel || $canCreate, 403);
         } else {
-            abort_unless($canCreate || $canChannel, 403);
+            abort_unless($canCreate, 403);
         }
 
         $request->merge([
@@ -903,6 +903,30 @@ class GoalLoanLeadController extends Controller
         }
 
         return 'Lead status updated.';
+    }
+
+    /**
+     * Create Lead on Loan Leads — all roles that can open this page, except VRM.
+     * VRM creates leads from VRM Calling / dispositions.
+     */
+    protected function userCanCreateLead(): bool
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return false;
+        }
+
+        $roleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($user);
+        if ($roleKey === 'vrm'
+            || (int) ($user->crm_role_type ?? -1) === 9
+            || strtolower((string) ($user->job_role ?? '')) === 'vrm') {
+            return false;
+        }
+
+        return $user->isSuperAdmin()
+            || $user->hasCrmPermission('create_lead_guard')
+            || $user->hasCrmPermission('channel_lead_guard')
+            || $user->hasCrmPermission('view_leads_guard');
     }
 
     /** VRM role (type 9) may only use their assigned branch. */
