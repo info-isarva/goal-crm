@@ -230,7 +230,7 @@ class GoalAnalyticsMisService
 
     protected function leadsQuery(User $user, string $roleKey, array $scopeIds, array $filters)
     {
-        $q = GoalLoanLead::query();
+        $q = GoalLoanLead::query()->inLoanLeadsRegister();
         if ($scopeIds === [-1]) {
             return $q->whereRaw('1 = 0');
         }

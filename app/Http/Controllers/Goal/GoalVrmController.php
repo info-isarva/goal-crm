@@ -180,7 +180,8 @@ class GoalVrmController extends Controller
                 'user.crmRole:id,name',
                 'user.orgUnit:id,name',
             ])
-            ->latest('called_at')
+            ->orderByDesc('called_at')
+            ->orderByDesc('id')
             ->paginate($perPage, ['*'], 'calls_page')
             ->withQueryString();
 
@@ -856,7 +857,8 @@ class GoalVrmController extends Controller
 
         $logs = $this->filteredCallLogsQuery($request)
             ->with(['orgUnit', 'lead.orgUnit', 'user:id,name,crm_role_type,goal_org_unit_id', 'user.crmRole:id,name', 'user.orgUnit:id,name'])
-            ->latest('called_at')
+            ->orderByDesc('called_at')
+            ->orderByDesc('id')
             ->limit(5000)
             ->get();
 

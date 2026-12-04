@@ -76,4 +76,66 @@ class GoalLoanLead extends Model
     {
         return $this->hasMany(GoalLoanLeadEvent::class, 'goal_loan_lead_id');
     }
+
+    /**
+     * Loan Leads register: exclude rows that already became a loan case.
+     */
+    public function scopeWithoutConvertedCase($query)
+    {
+        return $query->whereDoesntHave('loanCase');
+    }
+
+    /**
+     * Campaign / dialer contact rows stay in Campaigns + VRM Calling until they
+     * enter the loan pipeline (allocation, sales assignment, or create-lead disposition).
+     */
+    public function scopeExcludeCampaignDialingContacts($query)
+    {
+        $vrmRoleType = 9;
+        $pipelineStatuses = [
+            'Pending BM Allocation',
+            'Contact Pending',
+            'Appointment Fixed',
+            'Qualified',
+            'Documents Pending',
+            'Ready for Bank Login',
+            'Bank Login',
+            'Closed / Lost',
+        ];
+        $createLeadDispositions = GoalVrmDisposition::query()
+            ->where('creates_lead', true)
+            ->pluck('name')
+            ->map(fn ($n) => (string) $n)
+            ->all();
+
+        return $query->where(function ($q) use ($vrmRoleType, $pipelineStatuses, $createLeadDispositions) {
+            $q->whereNull('goal_contact_import_id')
+                ->orWhereIn('status', $pipelineStatuses)
+                ->orWhere(function ($assigned) use ($vrmRoleType) {
+                    $assigned->where('status', 'Assigned')
+                        ->whereNotNull('assigned_to')
+                        ->whereHas('assignee', function ($user) use ($vrmRoleType) {
+                            $user->where(function ($role) use ($vrmRoleType) {
+                                $role->whereNull('crm_role_type')
+                                    ->orWhere('crm_role_type', '!=', $vrmRoleType);
+                            });
+                        });
+                });
+
+            if ($createLeadDispositions !== []) {
+                $q->orWhere(function ($converted) use ($createLeadDispositions) {
+                    $converted->where('status', 'Future Prospect')
+                        ->whereIn('disposition', $createLeadDispositions);
+                });
+            }
+        });
+    }
+
+    /**
+     * Same visibility rules as the Loan Leads index page.
+     */
+    public function scopeInLoanLeadsRegister($query)
+    {
+        return $query->withoutConvertedCase()->excludeCampaignDialingContacts();
+    }
 }

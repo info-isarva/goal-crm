@@ -76,7 +76,7 @@ class GoalDashboardService
         $rangeEnd = $periodMeta['end'];
         $interval = in_array($interval, ['weekly', 'monthly'], true) ? $interval : 'weekly';
 
-        $leadsQ = GoalLoanLead::query();
+        $leadsQ = GoalLoanLead::query()->inLoanLeadsRegister();
         $casesQ = GoalLoanCase::query();
         $isCompanyWide = in_array($roleKey, ['md', 'ceo'], true) || $user->isSuperAdmin();
 
@@ -91,6 +91,7 @@ class GoalDashboardService
 
         // Sales roles: only their assigned pipeline
         if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true)) {
+            $leadsQ->where('assigned_to', $user->id);
             $casesQ->where('owner_id', $user->id);
         }
         // VRM: only leads they created
@@ -1016,13 +1017,14 @@ class GoalDashboardService
         Carbon $from,
         Carbon $to
     ): array {
-        $lq = GoalLoanLead::query()->whereBetween('created_at', [$from, $to]);
+        $lq = GoalLoanLead::query()->inLoanLeadsRegister()->whereBetween('created_at', [$from, $to]);
         $cq = GoalLoanCase::query()->whereBetween('created_at', [$from, $to]);
         if ($scopeIds !== []) {
             $lq->whereIn('goal_org_unit_id', $scopeIds);
             $cq->whereIn('goal_org_unit_id', $scopeIds);
         }
         if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true)) {
+            $lq->where('assigned_to', $user->id);
             $cq->where('owner_id', $user->id);
         }
         if ($roleKey === 'vrm') {

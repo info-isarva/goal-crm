@@ -57,12 +57,9 @@ class GoalLoanLeadController extends Controller
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
 
-        // Campaign uploads create contact rows in goal_loan_leads for VRM dialing.
-        // Keep those in Campaigns / VRM Calling until they enter the loan pipeline.
-        $this->excludeCampaignDialingContacts($baseQuery);
-
-        // Once converted to a loan case, the lead leaves this register (work continues on Cases).
-        $baseQuery->whereDoesntHave('loanCase');
+        // Same visibility as Home Recent Leads: open loan pipeline only
+        // (no converted cases; campaign dialer contacts stay in VRM/Campaigns).
+        $baseQuery->inLoanLeadsRegister();
 
         // VRM: only leads they created (not the whole branch).
         if ($this->isBranchLockedToOwn()) {
@@ -123,10 +120,10 @@ class GoalLoanLeadController extends Controller
             ->withQueryString();
 
         $statuses = GoalLoanLead::query()
+            ->inLoanLeadsRegister()
             ->when($scope !== [], fn ($q) => $q->whereIn('goal_org_unit_id', $scope))
             ->when($this->isBranchLockedToOwn(), fn ($q) => $q->where('created_by', auth()->id()))
             ->when($this->isSalesAssigneeRole(), fn ($q) => $q->where('assigned_to', auth()->id()))
-            ->whereDoesntHave('loanCase')
             ->whereNotNull('status')
             ->distinct()
             ->orderBy('status')
@@ -972,46 +969,7 @@ class GoalLoanLeadController extends Controller
      */
     protected function excludeCampaignDialingContacts($query): void
     {
-        $vrmRoleType = 9; // GoalDashboardService::ROLE_KEYS
-        $pipelineStatuses = [
-            'Pending BM Allocation',
-            'Contact Pending',
-            'Appointment Fixed',
-            'Qualified',
-            'Documents Pending',
-            'Ready for Bank Login',
-            'Bank Login',
-            'Closed / Lost',
-        ];
-        $createLeadDispositions = GoalVrmDisposition::query()
-            ->where('creates_lead', true)
-            ->pluck('name')
-            ->map(fn ($n) => (string) $n)
-            ->all();
-
-        $query->where(function ($q) use ($vrmRoleType, $pipelineStatuses, $createLeadDispositions) {
-            $q->whereNull('goal_contact_import_id')
-                ->orWhereIn('status', $pipelineStatuses)
-                ->orWhere(function ($assigned) use ($vrmRoleType) {
-                    // Assigned to sales (not VRM) = real BM-allocated lead.
-                    $assigned->where('status', 'Assigned')
-                        ->whereNotNull('assigned_to')
-                        ->whereHas('assignee', function ($user) use ($vrmRoleType) {
-                            $user->where(function ($role) use ($vrmRoleType) {
-                                $role->whereNull('crm_role_type')
-                                    ->orWhere('crm_role_type', '!=', $vrmRoleType);
-                            });
-                        });
-                });
-
-            // VRM converted a dialer contact (e.g. Callback → Future Prospect lead).
-            if ($createLeadDispositions !== []) {
-                $q->orWhere(function ($converted) use ($createLeadDispositions) {
-                    $converted->where('status', 'Future Prospect')
-                        ->whereIn('disposition', $createLeadDispositions);
-                });
-            }
-        });
+        $query->excludeCampaignDialingContacts();
     }
 
     /**

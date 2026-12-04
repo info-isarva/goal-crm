@@ -2292,7 +2292,7 @@
                         @endphp
                         <tr>
                             <td class="col-num" data-label="#">{{ $logs->firstItem() + $loop->index }}</td>
-                            <td data-label="When">
+                            <td data-label="When" data-order="{{ $when ? $when->format('Y-m-d H:i:s') : '' }}">
                                 <div class="when-cell">
                                     <span class="when-icon"><i class="bi bi-calendar3"></i></span>
                                     <div class="when-text">
@@ -2976,11 +2976,13 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
                 ordering: true,
                 autoWidth: true,
                 scrollX: false,
-                order: [],
+                // Latest call first (When column); data-order holds ISO datetime.
+                order: [[1, 'desc']],
                 columnDefs: [
-                    { orderable: false, targets: [actionsCol] },
+                    { orderable: false, targets: [0, actionsCol] },
                     { className: 'col-num', targets: [0] },
-                    { className: 'col-actions', targets: [actionsCol] }
+                    { className: 'col-actions', targets: [actionsCol] },
+                    { type: 'string', targets: [1] }
                 ],
                 dom: 't',
                 language: { emptyTable: 'No call logs found.' }
