@@ -2026,6 +2026,7 @@
                                             data-id="{{ (int) $contact->id }}"
                                             data-name="{{ e($contact->customer_name) }}"
                                             data-mobile="{{ e($contact->mobile) }}"
+                                            data-email="{{ e($contact->email) }}"
                                             data-ref="{{ e($contact->ref_no) }}"
                                             data-status="{{ e($contact->status) }}"
                                             data-product="{{ e($contact->product) }}"
@@ -2364,6 +2365,7 @@
                                             data-update-url="{{ route('goal.vrm.calls.update', $log) }}"
                                             data-customer="{{ $log->customer_name }}"
                                             data-mobile="{{ $log->mobile }}"
+                                            data-email="{{ $log->email }}"
                                             data-disposition="{{ $log->disposition }}"
                                             data-notes="{{ $log->notes }}"
                                             data-callback="{{ optional($log->callback_at)->format('Y-m-d H:i') }}"
@@ -2506,6 +2508,17 @@
                                     <div class="contact-suggest" id="mobileSuggest" role="listbox" hidden></div>
                                 </div>
                                 <div class="field-error {{ $errors->has('mobile') ? 'show' : '' }}" data-error-for="mobile">{{ $errors->first('mobile') }}</div>
+                            </div>
+                            <div class="field {{ $errors->has('email') ? 'is-invalid' : '' }}">
+                                <label class="form-label" for="email">Email</label>
+                                <div class="input-icon">
+                                    <i class="bi bi-envelope"></i>
+                                    <input type="email" name="email" id="email"
+                                           class="form-control {{ $errors->has('email') ? 'is-invalid' : '' }}"
+                                           placeholder="Optional email address"
+                                           value="{{ old('email') }}" maxlength="150" autocomplete="off">
+                                </div>
+                                <div class="field-error {{ $errors->has('email') ? 'show' : '' }}" data-error-for="email">{{ $errors->first('email') }}</div>
                             </div>
                         </div>
                     </div>
@@ -3175,7 +3188,7 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
         setContactSourceHint(null);
 
         const clearIds = [
-            'customer_name', 'mobile', 'notes', 'loan_amount',
+            'customer_name', 'mobile', 'email', 'notes', 'loan_amount',
             'product', 'callback_at', 'called_at'
         ];
         clearIds.forEach(function (id) {
@@ -3303,6 +3316,8 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
         }
         if (nameInput) nameInput.value = item.customer_name || '';
         if (mobileInput) mobileInput.value = (item.mobile || '').replace(/\D+/g, '').slice(0, 10);
+        const emailInput = document.getElementById('email');
+        if (emailInput) emailInput.value = item.email || '';
         const branchSel = document.getElementById('goal_org_unit_id');
         if (branchSel && item.goal_org_unit_id) {
             branchSel.value = String(item.goal_org_unit_id);
@@ -3339,6 +3354,7 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
                 id: parseInt(btn.getAttribute('data-id') || '0', 10) || 0,
                 customer_name: btn.getAttribute('data-name') || '',
                 mobile: btn.getAttribute('data-mobile') || '',
+                email: btn.getAttribute('data-email') || '',
                 ref_no: btn.getAttribute('data-ref') || '',
                 status: btn.getAttribute('data-status') || '',
                 product: btn.getAttribute('data-product') || '',

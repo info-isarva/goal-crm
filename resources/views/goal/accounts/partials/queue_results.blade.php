@@ -23,7 +23,6 @@
 
         return $st !== '' ? $st : 'On Hold';
     };
-    $inr = fn ($n) => '₹ '.number_format((float) $n, 0);
     $qs = fn (array $extra = []) => array_filter(array_merge(request()->except(['page', 'partial']), $extra), fn ($v) => $v !== null && $v !== '');
     $total = max(1, (int) ($kpis['total'] ?? 0));
     $pct = fn ($n) => number_format(((int) $n / $total) * 100, 1).'%';
@@ -265,11 +264,10 @@
                             $received = (float) ($payout?->received_amount ?? 0);
                             $adj = (float) ($payout?->adjustments?->sum('amount') ?? 0);
                             $outstanding = max(0, $expected - $received - $adj);
-                            $isSel = $selected && (int)$selected->id === (int)$item->id;
                             $rowStatus = $displayPayoutStatus($item, $payout);
                             $rowNo = ($items->firstItem() ?? 1) + $loop->index;
                         @endphp
-                        <tr class="{{ $isSel ? 'acc-row-active' : '' }}" data-acc-select-url="{{ route('goal.accounts.index', $qs(['selected' => $item->id])) }}">
+                        <tr>
                             <td class="acc-col-num" data-label="#">{{ $rowNo }}</td>
                             <td data-col="case" data-label="Case Reference">
                                 <a class="pd-case" href="{{ route('goal.accounts.show', $item) }}" title="Open case processing">{{ $case?->case_no ?: '—' }}</a>
@@ -306,95 +304,4 @@
             </div>
         </div>
     </div>
-
-    <aside class="acc-side">
-        {{-- Card 1 --}}
-        <div class="acc-panel">
-            <div class="acc-panel-h">
-                <h3 class="acc-panel-title"><span class="acc-hico"><i class="bi bi-file-earmark-text"></i></span> Selected Case Snapshot</h3>
-            </div>
-            <div class="acc-panel-b">
-                @if($selected)
-                    @php $sc = $selected->loanCase; $sd = $selected->disbursement; @endphp
-                    <div class="acc-snap-row"><span class="acc-snap-k">Case Reference</span><span class="acc-snap-v mono">{{ $sc?->case_no ?: '—' }}</span></div>
-                    <div class="acc-snap-row"><span class="acc-snap-k">Customer</span><span class="acc-snap-v">{{ $sc?->customer_name ?: '—' }}</span></div>
-                    <div class="acc-snap-row"><span class="acc-snap-k">Product</span><span class="acc-snap-v">{{ $sc?->product ?: '—' }}</span></div>
-                    <div class="acc-snap-row"><span class="acc-snap-k">Branch</span><span class="acc-snap-v">{{ $sc?->orgUnit?->name ?: '—' }}</span></div>
-                    <div class="acc-snap-row"><span class="acc-snap-k">Lender</span><span class="acc-snap-v">{{ $sc?->lender_name ?: '—' }}</span></div>
-                    <div class="acc-snap-row"><span class="acc-snap-k">Disbursement Date</span><span class="acc-snap-v">{{ optional($sd?->disbursed_on)->format('d M Y') ?: '—' }}</span></div>
-                    <div class="acc-snap-row"><span class="acc-snap-k">Disbursed Amount</span><span class="acc-snap-v">{{ $sd ? $inr($sd->amount) : '—' }}</span></div>
-                    @if($sc && auth()->user()?->hasCrmPermission('edit_case_workspace_guard'))
-                        <div class="acc-snap-foot">
-                            <p class="acc-snap-foot-label">Linked Loan Case</p>
-                            <a href="{{ route('goal.cases.show', $sc) }}" class="acc-view-case"><i class="bi bi-box-arrow-up-right"></i> View Loan Case</a>
-                        </div>
-                    @endif
-                @else
-                    <div class="text-muted small">Select a case from the queue.</div>
-                @endif
-            </div>
-        </div>
-
-        {{-- Card 2 --}}
-        <div class="acc-panel">
-            <div class="acc-panel-h">
-                <h3 class="acc-panel-title"><span class="acc-hico"><i class="bi bi-cash-stack"></i></span> Payout Reconciliation</h3>
-            </div>
-            <div class="acc-panel-b">
-                <div class="acc-snap-row"><span class="acc-snap-k">Expected Payout</span><span class="acc-snap-v">{{ $inr($reconciliation['expected'] ?? 0) }}</span></div>
-                <div class="acc-snap-row"><span class="acc-snap-k">Received Amount</span><span class="acc-snap-v">{{ $inr($reconciliation['received'] ?? 0) }}</span></div>
-                <div class="acc-snap-row"><span class="acc-snap-k">Outstanding Balance</span><span class="acc-snap-v">{{ $inr($reconciliation['outstanding'] ?? 0) }}</span></div>
-                <div class="acc-note info">Partial receipts supported. Posted receipts keep date and reference.</div>
-            </div>
-        </div>
-
-        {{-- Card 3 --}}
-        <div class="acc-panel">
-            <div class="acc-panel-h">
-                <h3 class="acc-panel-title"><span class="acc-hico"><i class="bi bi-list-check"></i></span> Required Confirmations</h3>
-            </div>
-            <div class="acc-panel-b">
-                @forelse($confirmations as $c)
-                    <div class="acc-conf-row">
-                        <div class="acc-conf-left">
-                            <span class="dot {{ !empty($c['done']) ? 'ok' : '' }}">
-                                @if(!empty($c['done']))
-                                    <i class="bi bi-check-lg"></i>
-                                @else
-                                    <i class="bi bi-circle"></i>
-                                @endif
-                            </span>
-                            <span class="lbl">{{ $c['label'] }}{{ $c['key'] === 'pms' ? ' (Verification)' : '' }}</span>
-                        </div>
-                        <span class="acc-badge {{ !empty($c['done']) ? 'ok' : 'warn' }}">{{ !empty($c['done']) ? 'Completed' : 'Pending' }}</span>
-                    </div>
-                @empty
-                    <div class="text-muted small">Select a case to view confirmations.</div>
-                @endforelse
-                <div class="acc-note warn">Report number is mandatory for payout eligibility.</div>
-            </div>
-        </div>
-
-        {{-- Card 4 --}}
-        <div class="acc-panel">
-            <div class="acc-panel-h">
-                <h3 class="acc-panel-title"><span class="acc-hico"><i class="bi bi-clock-history"></i></span> Recent Accounts Activity</h3>
-                @if($selected)
-                    <a href="{{ route('goal.accounts.show', $selected) }}" class="acc-panel-link">View All</a>
-                @endif
-            </div>
-            <div class="acc-panel-b">
-                <ul class="acc-act">
-                    @forelse(collect($activity)->take(3) as $row)
-                        <li>
-                            <div class="t">{{ $row['title'] }}</div>
-                            <div class="m">{{ $row['meta'] }}</div>
-                        </li>
-                    @empty
-                        <li><div class="m" style="padding-left:0;border:0">No activity yet.</div></li>
-                    @endforelse
-                </ul>
-            </div>
-        </div>
-    </aside>
 </div>

@@ -39,6 +39,15 @@
                                            inputmode="numeric" pattern="[0-9]{10}" required>
                                 </div>
                             </div>
+                            <div class="field">
+                                <label class="form-label" for="edit_email">Email</label>
+                                <div class="input-icon">
+                                    <i class="bi bi-envelope"></i>
+                                    <input type="email" name="email" id="edit_email"
+                                           class="form-control" placeholder="Optional email address"
+                                           maxlength="150" autocomplete="off">
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -247,11 +256,13 @@
         editHasLead = !!(data.has_lead || data.lead_id);
         var customerEl = document.getElementById('edit_customer_name');
         var mobileEl = document.getElementById('edit_mobile');
+        var emailEl = document.getElementById('edit_email');
         var callbackEl = document.getElementById('edit_callback_at');
         var loanEl = document.getElementById('edit_loan_amount');
         var notesEl = document.getElementById('edit_notes');
         if (customerEl) customerEl.value = data.customer_name || '';
         if (mobileEl) mobileEl.value = data.mobile || '';
+        if (emailEl) emailEl.value = data.email || '';
         setSelectValue('edit_disposition', data.disposition || '');
         if (callbackEl) {
             var cbRaw = data.callback_at || data.callback_display || '';
@@ -302,6 +313,7 @@
             update_url: btn.getAttribute('data-update-url') || '',
             customer_name: btn.getAttribute('data-customer') || '',
             mobile: btn.getAttribute('data-mobile') || '',
+            email: btn.getAttribute('data-email') || '',
             disposition: btn.getAttribute('data-disposition') || '',
             notes: btn.getAttribute('data-notes') || '',
             callback_at: btn.getAttribute('data-callback') || '',

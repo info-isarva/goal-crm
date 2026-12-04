@@ -12,7 +12,7 @@ class GoalVrmCallLog extends Model
     protected $table = 'goal_vrm_call_logs';
 
     protected $fillable = [
-        'user_id', 'goal_loan_lead_id', 'goal_org_unit_id', 'customer_name', 'mobile',
+        'user_id', 'goal_loan_lead_id', 'goal_org_unit_id', 'customer_name', 'mobile', 'email',
         'disposition', 'interest_level', 'duration_seconds', 'called_at', 'callback_at', 'notes',
     ];
 

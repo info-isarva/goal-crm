@@ -540,6 +540,7 @@ class GoalVrmController extends Controller
         $data = $request->validate([
             'customer_name' => 'required|string|max:150',
             'mobile' => PhoneNumber::mobileRules(true),
+            'email' => 'nullable|email|max:150',
             'disposition' => ['required', Rule::in($allowedDispositions)],
             'callback_at' => [
                 'nullable',
@@ -568,6 +569,7 @@ class GoalVrmController extends Controller
             'loan_amount.required' => 'Please enter loan amount when creating a lead.',
         ]));
 
+        $data['email'] = filled($data['email'] ?? null) ? trim((string) $data['email']) : null;
         $data['goal_org_unit_id'] = $this->resolveBranchId($data['goal_org_unit_id'] ?? null);
 
         $dispositionMaster = GoalVrmDisposition::findByName($data['disposition']);
@@ -579,6 +581,7 @@ class GoalVrmController extends Controller
         $log->update([
             'customer_name' => $data['customer_name'],
             'mobile' => $data['mobile'] ?? null,
+            'email' => $data['email'] ?? null,
             'disposition' => $data['disposition'],
             'callback_at' => $data['callback_at'] ?? null,
             'notes' => $data['notes'] ?? null,
@@ -591,6 +594,7 @@ class GoalVrmController extends Controller
                 $leadUpdates = [
                     'customer_name' => $data['customer_name'],
                     'mobile' => $data['mobile'] ?? null,
+                    'email' => $data['email'] ?? $lead->email,
                     'disposition' => $data['disposition'],
                     'notes' => $data['notes'] ?? $lead->notes,
                 ];
@@ -634,6 +638,7 @@ class GoalVrmController extends Controller
                 'ref_no' => 'LD-'.now()->format('ymd').'-'.Str::upper(Str::random(4)),
                 'customer_name' => $data['customer_name'],
                 'mobile' => $data['mobile'] ?? null,
+                'email' => $data['email'] ?? null,
                 'source' => LeadSource::resolveCanonicalName('VRM') ?: 'VRM',
                 'product' => $data['product'] ?? null,
                 'loan_amount' => $data['loan_amount'] ?? null,
@@ -988,7 +993,7 @@ class GoalVrmController extends Controller
             ->orderByDesc('id')
             ->limit(12)
             ->get([
-                'id', 'ref_no', 'customer_name', 'mobile', 'product', 'loan_amount',
+                'id', 'ref_no', 'customer_name', 'mobile', 'email', 'product', 'loan_amount',
                 'status', 'goal_org_unit_id', 'assigned_to', 'goal_contact_import_id',
             ]);
 
@@ -1002,6 +1007,7 @@ class GoalVrmController extends Controller
                     'ref_no' => $lead->ref_no,
                     'customer_name' => $lead->customer_name,
                     'mobile' => $lead->mobile,
+                    'email' => $lead->email,
                     'product' => $lead->product,
                     'loan_amount' => $lead->loan_amount !== null ? (float) $lead->loan_amount : null,
                     'status' => $lead->status,
@@ -1029,6 +1035,7 @@ class GoalVrmController extends Controller
         $data = $request->validate([
             'customer_name' => 'required|string|max:150',
             'mobile' => PhoneNumber::mobileRules(true),
+            'email' => 'nullable|email|max:150',
             'goal_loan_lead_id' => 'nullable|integer|exists:goal_loan_leads,id',
             'disposition' => ['required', Rule::in(GoalVrmCallLog::allowedDispositionNames())],
             'called_at' => 'nullable|date',
@@ -1069,6 +1076,7 @@ class GoalVrmController extends Controller
             'notes.required' => 'Remarks are required for this disposition.',
         ]));
 
+        $data['email'] = filled($data['email'] ?? null) ? trim((string) $data['email']) : null;
         $data['goal_org_unit_id'] = $this->resolveBranchId($data['goal_org_unit_id'] ?? null);
 
         $dispositionMaster = GoalVrmDisposition::findByName($data['disposition']);
@@ -1096,6 +1104,9 @@ class GoalVrmController extends Controller
             }
             if (! empty($data['disposition'])) {
                 $assignedLead->disposition = $data['disposition'];
+            }
+            if (! empty($data['email'])) {
+                $assignedLead->email = $data['email'];
             }
 
             // Campaign / import contacts are dialer rows until VRM marks interest and creates a lead.
@@ -1176,6 +1187,7 @@ class GoalVrmController extends Controller
                 'ref_no' => 'LD-' . now()->format('ymd') . '-' . Str::upper(Str::random(4)),
                 'customer_name' => $data['customer_name'],
                 'mobile' => $data['mobile'] ?? null,
+                'email' => $data['email'] ?? null,
                 'source' => \App\Models\LeadSource::resolveCanonicalName('VRM') ?: 'VRM',
                 'product' => $data['product'] ?? null,
                 'loan_amount' => $data['loan_amount'] ?? null,
@@ -1202,6 +1214,7 @@ class GoalVrmController extends Controller
                 'goal_org_unit_id' => $data['goal_org_unit_id'] ?? auth()->user()->goal_org_unit_id,
                 'customer_name' => $data['customer_name'],
                 'mobile' => $data['mobile'] ?? null,
+                'email' => $data['email'] ?? null,
                 'disposition' => $data['disposition'],
                 'interest_level' => $data['interest_level'] ?? null,
                 'duration_seconds' => isset($data['duration_seconds']) ? (int) $data['duration_seconds'] : null,
