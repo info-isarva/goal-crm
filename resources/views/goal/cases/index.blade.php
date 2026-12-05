@@ -616,6 +616,7 @@
                         <a class="lc-hero-link" href="{{ route('goal.bank-processing.index') }}"><i class="bi bi-bank"></i> Bank Processing</a>
                         <a class="lc-hero-link" href="{{ route('goal.allocation.index') }}"><i class="bi bi-people"></i> Allocation</a>
                         <a class="lc-hero-link" href="{{ route('goal.sanction-disbursement.index') }}"><i class="bi bi-award"></i> Sanction</a>
+                        <a class="lc-hero-link" href="{{ route('goal.completed-cases.index') }}"><i class="bi bi-check2-circle"></i> Completed Cases</a>
                         <div class="dropdown lc-hero-export">
                             <button type="button" class="lc-hero-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                                 <i class="bi bi-download"></i> Export

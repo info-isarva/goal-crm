@@ -350,6 +350,9 @@ class GoalDashboardService
     protected function scopedRecentCasesQuery($casesQ, string $roleKey)
     {
         $q = clone $casesQ;
+        if (! in_array($roleKey, ['pms', 'accounts'], true)) {
+            $q->journeyActive();
+        }
         if ($roleKey === 'pms') {
             $q->whereHas('pmsItems', function ($p) {
                 $p->whereIn('status', ['Pending', 'Pending Verification', 'In Progress', 'PD-01', 'Awaiting Verification']);
@@ -566,7 +569,10 @@ class GoalDashboardService
             ->limit(5)
             ->get(['id', 'case_no', 'customer_name', 'product', 'lender_name', 'status', 'owner_id', 'loan_amount', 'updated_at'])
             ->map(function ($c) use ($roleKey) {
-                $href = route('goal.cases.show', $c);
+                $c->loadMissing(['accountsItems.payout', 'payouts']);
+                $href = $c->isJourneyCompleted()
+                    ? route('goal.completed-cases.show', $c)
+                    : route('goal.cases.show', $c);
                 if ($roleKey === 'pms') {
                     $item = $c->pmsItems
                         ->sortByDesc(fn ($i) => $i->updated_at?->timestamp ?? 0)

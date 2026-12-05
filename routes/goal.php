@@ -8,6 +8,7 @@ use App\Http\Controllers\Goal\GoalCaseWorkspaceController;
 use App\Http\Controllers\Goal\GoalBankProcessingController;
 use App\Http\Controllers\Goal\GoalDocumentsController;
 use App\Http\Controllers\Goal\GoalSanctionDisbursementController;
+use App\Http\Controllers\Goal\GoalCompletedCaseController;
 use App\Http\Controllers\Goal\GoalLoanCaseController;
 use App\Http\Controllers\Goal\GoalLoanLeadController;
 use App\Http\Controllers\Goal\GoalMisController;
@@ -133,6 +134,11 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::post('visits', [GoalVisitsController::class, 'store'])->name('visits.store');
     Route::put('visits/{task}', [GoalVisitsController::class, 'update'])->name('visits.update');
     Route::post('visits/{task}/complete', [GoalVisitsController::class, 'complete'])->name('visits.complete');
+
+    Route::get('completed-cases', [GoalCompletedCaseController::class, 'index'])->name('completed-cases.index');
+    Route::get('completed-cases/{case}', [GoalCompletedCaseController::class, 'show'])->name('completed-cases.show');
+    Route::get('completed-cases/{case}/download', [GoalCompletedCaseController::class, 'download'])->name('completed-cases.download');
+    Route::get('completed-cases/{case}/documents/{kind}/{id?}', [GoalCompletedCaseController::class, 'document'])->name('completed-cases.document');
 
     Route::get('cases', [GoalLoanCaseController::class, 'index'])->name('cases.index');
     Route::get('cases/export', [GoalLoanCaseController::class, 'export'])->name('cases.export');

@@ -130,6 +130,7 @@ class GoalLoanCaseController extends Controller
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
         $this->restrictCasesToAssigneeIfSales($baseQuery);
+        $baseQuery->journeyActive();
 
         // KPI counts (org-scoped + sales owner scope — ignore tab/filters)
         $kpiBase = GoalLoanCase::query();
@@ -137,6 +138,7 @@ class GoalLoanCaseController extends Controller
             $kpiBase->whereIn('goal_org_unit_id', $scope);
         }
         $this->restrictCasesToAssigneeIfSales($kpiBase);
+        $kpiBase->journeyActive();
         $now = now();
         $currentPeriod = (clone $kpiBase)
             ->where('created_at', '>=', $now->copy()->subDays(30))
@@ -476,6 +478,7 @@ class GoalLoanCaseController extends Controller
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
         $this->restrictCasesToAssigneeIfSales($baseQuery);
+        $baseQuery->journeyActive();
 
         if ($tab === 'mine') {
             $baseQuery->where('owner_id', auth()->id());
@@ -2470,7 +2473,7 @@ class GoalLoanCaseController extends Controller
         return $normalized;
     }
 
-    protected function caseProgressSteps(GoalLoanCase $case): array
+    public function caseProgressSteps(GoalLoanCase $case): array
     {
         $case->loadMissing(['pmsItems', 'accountsItems.payout']);
         $status = $case->status;
@@ -2634,8 +2637,12 @@ class GoalLoanCaseController extends Controller
             $companyDone = $accountsItem && $accountsItem->companyInvoiceSent();
             $payinDone = $accountsItem && $accountsItem->payinCompleted();
             $payinPartial = $accountsItem && $accountsItem->payin_status === 'Partial';
-            $payoutPaid = $accountsItem && ($accountsItem->payout?->status === 'Paid');
+            $payoutPaid = ($accountsItem && ($accountsItem->payout?->status === 'Paid')) || $case->payoutIsPaid();
             $payoutReleased = $accountsItem && $accountsItem->payoutRequestReleased();
+            $journeyDone = $payoutPaid || $payoutReleased;
+            if ($journeyDone) {
+                $payinDone = true;
+            }
             $payoutRequested = $accountsItem && $accountsItem->payout_request_status === 'Requested';
             $awaitingBm = $accountsItem && $accountsItem->payoutRequestAwaitingBm();
 
@@ -2670,11 +2677,11 @@ class GoalLoanCaseController extends Controller
 
             if ($payoutPaid) {
                 $outState = 'done';
-                $outLabel = 'Payout';
-                $outAt = $accountsItem->payout?->updated_at ?? $accountsItem->payout_released_at;
+                $outLabel = 'Payout Paid';
+                $outAt = $accountsItem?->payout?->updated_at ?? $accountsItem?->payout_released_at;
             } elseif ($payoutReleased) {
-                $outState = 'active';
-                $outLabel = 'Payout Eligible';
+                $outState = 'done';
+                $outLabel = 'Payout Released';
                 $outAt = $accountsItem->payout_released_at;
             } elseif ($payoutRequested) {
                 $outState = 'active';

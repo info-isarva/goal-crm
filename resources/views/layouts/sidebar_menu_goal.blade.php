@@ -176,6 +176,11 @@
         <i class="bi bi-briefcase-fill"></i> <span class="nav-label">Loan Cases</span>
     </a>
 </li>
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('goal.completed-cases.*') ? 'active' : '' }}" href="{{ route('goal.completed-cases.index') }}">
+        <i class="bi bi-check2-circle"></i> <span class="nav-label">Completed Cases</span>
+    </a>
+</li>
 @if($isFullGoalNav)
 @if($canVisitsHub)
 <li class="nav-item">
@@ -208,6 +213,14 @@
 </li>
 @endif
 @endif
+@endif
+
+@if(! $canLoanProc && $canPostDisb)
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('goal.completed-cases.*') ? 'active' : '' }}" href="{{ route('goal.completed-cases.index') }}">
+        <i class="bi bi-check2-circle"></i> <span class="nav-label">Completed Cases</span>
+    </a>
+</li>
 @endif
 
 {{-- 4. Post-Disbursement --}}

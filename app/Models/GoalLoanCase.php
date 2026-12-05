@@ -172,7 +172,64 @@ class GoalLoanCase extends Model
      */
     public function listStageLabel(): ?string
     {
+        if ($this->isJourneyCompleted()) {
+            return $this->payoutIsPaid() ? 'Case Completed' : 'Payout Released';
+        }
+
         return $this->accountsProgressLabel() ?: $this->pmsProgressLabel();
+    }
+
+    public function latestAccountsItem(): ?GoalAccountsItem
+    {
+        $items = $this->relationLoaded('accountsItems')
+            ? $this->accountsItems
+            : $this->accountsItems()->with('payout')->get();
+
+        return $items->sortByDesc('id')->first();
+    }
+
+    public function payoutIsPaid(): bool
+    {
+        if ($this->relationLoaded('payouts')) {
+            if ($this->payouts->contains(fn ($p) => $p->status === 'Paid')) {
+                return true;
+            }
+        } elseif ($this->payouts()->where('status', 'Paid')->exists()) {
+            return true;
+        }
+
+        $item = $this->latestAccountsItem();
+
+        return $item && (string) ($item->payout?->status ?: '') === 'Paid';
+    }
+
+    /**
+     * Case is done once Accounts releases payout (or payout is already Paid).
+     */
+    public function isJourneyCompleted(): bool
+    {
+        $item = $this->latestAccountsItem();
+        if ($item && $item->payoutRequestReleased()) {
+            return true;
+        }
+
+        return $this->payoutIsPaid();
+    }
+
+    public function scopeJourneyCompleted($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereHas('accountsItems', fn ($a) => $a->where('payout_request_status', 'Released'))
+                ->orWhereHas('payouts', fn ($p) => $p->where('status', 'Paid'));
+        });
+    }
+
+    public function scopeJourneyActive($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereDoesntHave('accountsItems', fn ($a) => $a->where('payout_request_status', 'Released'))
+                ->whereDoesntHave('payouts', fn ($p) => $p->where('status', 'Paid'));
+        });
     }
 
     public function accountsItems()
