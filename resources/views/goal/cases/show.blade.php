@@ -1580,16 +1580,16 @@
             <div>
                 <strong>Case locked ({{ $lockedStageLabel }}).</strong>
                 Sales workspace edits are disabled. Post-disbursement work continues in Accounts / PMS
-                @if($accountsStage === 'Awaiting BM Payout Request')
+                @if($case->hasPmsInReview())
+                    · PMS review is in progress
+                @elseif($case->hasPmsRejected())
+                    · review bank note and resubmit to PMS when ready
+                @elseif($accountsStage === 'Awaiting BM Payout Request')
                     · raise payout request below
                 @elseif($accountsStage)
                     · Accounts stage: {{ $accountsStage }}
                 @elseif($showPmsTransferHint)
                     · transfer to PMS remains available
-                @elseif($case->hasPmsRejected())
-                    · review bank note and resubmit to PMS when ready
-                @elseif($case->hasPmsInReview())
-                    · PMS review is in progress
                 @endif
                 .
             </div>

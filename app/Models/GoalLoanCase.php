@@ -168,12 +168,16 @@ class GoalLoanCase extends Model
     }
 
     /**
-     * Prefer Accounts stage when Accounts has started; otherwise PMS; else null.
+     * Visible loan-case stage. PMS review stays current until that review finishes.
      */
     public function listStageLabel(): ?string
     {
         if ($this->isJourneyCompleted()) {
             return $this->payoutIsPaid() ? 'Case Completed' : 'Payout Released';
+        }
+
+        if ($this->hasPmsInReview() || $this->hasPmsRejected() || $this->status === 'PMS') {
+            return $this->pmsProgressLabel();
         }
 
         return $this->accountsProgressLabel() ?: $this->pmsProgressLabel();

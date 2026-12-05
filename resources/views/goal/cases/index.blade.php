@@ -469,7 +469,7 @@
     $statusLabel = function ($status) {
         return (string) $status;
     };
-    /** Case workflow status: Accounts stage > PMS stage > case / BM reco. */
+    /** Case workflow status: PMS review stays current until verification, then Accounts. */
     $displayCaseStatus = function ($case) {
         $stageLabel = $case->listStageLabel();
         if ($stageLabel) {
