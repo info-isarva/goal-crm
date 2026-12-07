@@ -302,7 +302,7 @@ class GoalVrmController extends Controller
             ->whereIn('user_id', $visibleUserIds)
             ->whereBetween('called_at', [$analyticsFrom, $analyticsTo]);
 
-        $connectedDispositions = ['Interested', 'Not Interested', 'Callback', 'Hot lead'];
+        $connectedDispositions = ['Hot Lead', 'Warm Lead', 'Normal Lead', 'Interested', 'Not Interested', 'Callback'];
         $notConnectedDispositions = ['No Answer', 'Busy', 'Invalid Number'];
 
         $analyticsInterested = (clone $analyticsCallBase)
@@ -575,7 +575,7 @@ class GoalVrmController extends Controller
         $dispositionMaster = GoalVrmDisposition::findByName($data['disposition']);
         $canCreateLeadFromDisposition = $dispositionMaster
             ? (bool) $dispositionMaster->creates_lead
-            : in_array($data['disposition'], ['Interested', 'Callback', 'Hot Lead'], true);
+            : in_array($data['disposition'], ['Hot Lead', 'Warm Lead', 'Normal Lead', 'Interested', 'Callback'], true);
 
         $createdLead = false;
         $log->update([
@@ -1082,7 +1082,7 @@ class GoalVrmController extends Controller
         $dispositionMaster = GoalVrmDisposition::findByName($data['disposition']);
         $canCreateLeadFromDisposition = $dispositionMaster
             ? (bool) $dispositionMaster->creates_lead
-            : in_array($data['disposition'], ['Interested', 'Callback'], true);
+            : in_array($data['disposition'], ['Hot Lead', 'Warm Lead', 'Normal Lead', 'Interested', 'Callback'], true);
 
         $leadId = null;
         $promotedFromContact = false;

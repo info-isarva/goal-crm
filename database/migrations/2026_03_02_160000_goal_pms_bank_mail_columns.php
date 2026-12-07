@@ -8,6 +8,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        if (! Schema::hasTable('goal_pms_items')) {
+            return;
+        }
+
         Schema::table('goal_pms_items', function (Blueprint $table) {
             if (! Schema::hasColumn('goal_pms_items', 'bank_mail_sent_at')) {
                 $table->timestamp('bank_mail_sent_at')->nullable()->after('verified_at');
@@ -29,6 +33,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasTable('goal_pms_items')) {
+            return;
+        }
+
         Schema::table('goal_pms_items', function (Blueprint $table) {
             if (Schema::hasColumn('goal_pms_items', 'bank_mail_sent_by')) {
                 $table->dropConstrainedForeignId('bank_mail_sent_by');

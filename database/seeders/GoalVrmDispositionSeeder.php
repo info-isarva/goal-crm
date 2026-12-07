@@ -11,12 +11,15 @@ class GoalVrmDispositionSeeder extends Seeder
     public function run(): void
     {
         $rows = [
-            ['name' => 'Interested', 'creates_lead' => true, 'maps_to_lead_type' => 'immediate', 'sort_order' => 10],
-            ['name' => 'Not Interested', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 20],
-            ['name' => 'No Answer', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 30],
-            ['name' => 'Busy', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 40],
-            ['name' => 'Callback', 'creates_lead' => true, 'maps_to_lead_type' => 'future', 'sort_order' => 50],
-            ['name' => 'Invalid Number', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 60],
+            ['name' => 'Hot Lead', 'creates_lead' => true, 'maps_to_lead_type' => 'immediate', 'sort_order' => 10],
+            ['name' => 'Warm Lead', 'creates_lead' => true, 'maps_to_lead_type' => 'immediate', 'sort_order' => 20],
+            ['name' => 'Normal Lead', 'creates_lead' => true, 'maps_to_lead_type' => 'immediate', 'sort_order' => 30],
+            ['name' => 'Interested', 'creates_lead' => true, 'maps_to_lead_type' => 'immediate', 'sort_order' => 40],
+            ['name' => 'Not Interested', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 50],
+            ['name' => 'No Answer', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 60],
+            ['name' => 'Busy', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 70],
+            ['name' => 'Callback', 'creates_lead' => true, 'maps_to_lead_type' => 'future', 'sort_order' => 80],
+            ['name' => 'Invalid Number', 'creates_lead' => false, 'maps_to_lead_type' => null, 'sort_order' => 90],
         ];
 
         foreach ($rows as $row) {
