@@ -177,6 +177,7 @@
     window.__vrmCallEditBound = true;
 
     var editHasLead = false;
+    var editDialingContact = false;
 
     function setSelectValue(id, value) {
         var el = document.getElementById(id);
@@ -213,7 +214,7 @@
         var loanEl = document.getElementById('edit_loan_amount');
         if (!box) return;
 
-        if (editHasLead) {
+        if (editHasLead && !editDialingContact) {
             box.checked = true;
             box.disabled = true;
             box.name = ''; // do not submit create_lead when already linked
@@ -254,6 +255,7 @@
         if (!form) return;
         form.action = data.update_url || '';
         editHasLead = !!(data.has_lead || data.lead_id);
+        editDialingContact = !!data.dialing_contact;
         var customerEl = document.getElementById('edit_customer_name');
         var mobileEl = document.getElementById('edit_mobile');
         var emailEl = document.getElementById('edit_email');
@@ -322,7 +324,8 @@
             product: btn.getAttribute('data-product') || '',
             loan_amount: btn.getAttribute('data-loan-amount') || '',
             has_lead: btn.getAttribute('data-has-lead') === '1',
-            lead_id: btn.getAttribute('data-lead-id') || ''
+            lead_id: btn.getAttribute('data-lead-id') || '',
+            dialing_contact: btn.getAttribute('data-dialing-contact') === '1'
         });
 
         bootstrap.Modal.getOrCreateInstance(editModalEl).show();

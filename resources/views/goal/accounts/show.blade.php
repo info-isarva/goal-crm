@@ -19,26 +19,33 @@
 .acc-inv .pd-hero-actions .pd-link-btn.primary:hover{background:var(--acc-dark);color:#fff}
 
 .acc-inv .case-ribbon{
-    display:flex;align-items:stretch;flex-wrap:wrap;gap:0;
-    background:#fff;border:1px solid var(--border);border-radius:16px;padding:14px 8px;margin-bottom:14px;
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:2px 0;
+    background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 6px;margin-bottom:14px;
     box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 24px rgba(148,163,184,.1)
 }
 .acc-inv .case-ribbon .rb-item{
-    flex:1 1 130px;min-width:120px;padding:4px 14px;border-right:1px solid #eef2f7;
+    min-width:0;padding:8px 12px;
     display:flex;align-items:flex-start;gap:10px
 }
-.acc-inv .case-ribbon .rb-item:last-child{border-right:0}
+.acc-inv .case-ribbon .rb-text{min-width:0}
 .acc-inv .case-ribbon .rb-ico{
     width:36px;height:36px;border-radius:10px;flex:0 0 auto;
     display:inline-flex;align-items:center;justify-content:center;font-size:1rem
 }
 .acc-inv .case-ribbon .rb-ico.is-green{background:#dcfce7;color:#15803d}
 .acc-inv .case-ribbon .rb-ico.is-blue{background:#dbeafe;color:#1d4ed8}
-.acc-inv .case-ribbon .rb-label{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b}
-.acc-inv .case-ribbon .rb-value{font-size:.9rem;font-weight:750;color:var(--navy);margin-top:2px;line-height:1.25;word-break:break-word}
+.acc-inv .case-ribbon .rb-label{
+    font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b;
+    line-height:1.3
+}
+.acc-inv .case-ribbon .rb-value{
+    font-size:.9rem;font-weight:750;color:var(--navy);margin-top:2px;line-height:1.3;
+    overflow-wrap:anywhere
+}
+.acc-inv .case-ribbon .rb-value.is-nowrap{white-space:nowrap;overflow-wrap:normal}
 .acc-inv .status-pill{
-    display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 10px;border-radius:999px;
-    font-size:.68rem;font-weight:700;margin:2px 4px 2px 0
+    display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:3px 10px;border-radius:999px;
+    font-size:.68rem;font-weight:700;margin:2px 4px 2px 0;white-space:nowrap;max-width:100%
 }
 .acc-inv .status-pill.warn{background:#ffedd5;color:#c2410c}
 .acc-inv .status-pill.ok{background:#dcfce7;color:#166534}
@@ -60,7 +67,7 @@
 }
 .acc-inv .st-item.is-done .st-dot{background:var(--acc);border-color:var(--acc);color:#fff}
 .acc-inv .st-item.is-active .st-dot{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 0 0 4px #d1fae5}
-.acc-inv .st-label{font-size:.8rem;font-weight:700;color:#94a3b8;line-height:1.25}
+.acc-inv .st-label{font-size:.8rem;font-weight:700;color:#94a3b8;line-height:1.25;overflow-wrap:break-word}
 .acc-inv .st-item.is-active .st-label,.acc-inv .st-item.is-done .st-label{color:var(--navy)}
 
 .acc-inv .acc-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.9fr);gap:14px;align-items:start}
@@ -154,7 +161,8 @@
 .acc-inv .inv-preview .ip-brand{font-size:.78rem;font-weight:800;color:var(--acc);letter-spacing:.02em}
 .acc-inv .inv-preview .ip-title{font-size:1rem;font-weight:800;color:var(--navy)}
 .acc-inv .inv-preview .ip-meta{font-size:.75rem;color:var(--muted)}
-.acc-inv .inv-preview table{width:100%;border-collapse:collapse;margin:10px 0}
+.acc-inv .inv-preview{overflow-x:auto}
+.acc-inv .inv-preview table{width:100%;border-collapse:collapse;margin:10px 0;min-width:240px}
 .acc-inv .inv-preview th,.acc-inv .inv-preview td{padding:7px 0;border-bottom:1px solid #eef2f7;font-size:.8rem}
 .acc-inv .inv-preview th{color:var(--muted);font-weight:700;text-align:left}
 .acc-inv .inv-preview .amt{text-align:right;font-weight:700;color:var(--navy)}
@@ -189,16 +197,32 @@
 @media (max-width:991.98px){
     .acc-inv .acc-grid{grid-template-columns:1fr}
     .acc-inv .acc-side{position:static}
-    .acc-inv .stepper{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .acc-inv .stepper{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;padding:16px 12px}
     .acc-inv .stepper::before{display:none}
+    .acc-inv .pd-title{font-size:1.25rem}
+    .acc-inv .pd-hero-actions{width:100%}
+    .acc-inv .pd-hero-actions .pd-link-btn{flex:1 1 auto;justify-content:center}
 }
 @media (max-width:767.98px){
     .acc-inv.container-fluid{padding-left:.85rem!important;padding-right:.85rem!important}
-    .acc-inv .case-ribbon .rb-item{border-right:0;border-bottom:1px solid #eef2f7;flex:1 1 100%}
-    .acc-inv .case-ribbon .rb-item:last-child{border-bottom:0}
+    .acc-inv .case-ribbon{padding:8px}
+    .acc-inv .readonly-grid{grid-template-columns:1fr}
+    .acc-inv .stepper{grid-template-columns:1fr 1fr}
+    .acc-inv .form-actions,
+    .acc-inv .co-actions,
+    .acc-inv .co-actions .right{justify-content:stretch;width:100%}
+    .acc-inv .form-actions .btn,
+    .acc-inv .co-actions .btn,
+    .acc-inv .pd-hero-actions .pd-link-btn,
+    .acc-inv .pd-hero-actions .dd,
+    .acc-inv .pd-hero-actions .dd .pd-link-btn{width:100%}
+    .acc-inv .bank-ref{align-items:flex-start}
+}
+@media (max-width:479.98px){
+    .acc-inv .case-ribbon{grid-template-columns:1fr}
     .acc-inv .stepper{grid-template-columns:1fr}
-    .acc-inv .form-actions{justify-content:stretch}
-    .acc-inv .form-actions .btn{width:100%}
+    .acc-inv .st-item{display:flex;align-items:center;gap:10px;text-align:left;padding:4px 6px}
+    .acc-inv .st-dot{margin:0}
 }
 </style>
 @endpush
@@ -293,41 +317,41 @@
     <div class="case-ribbon">
         <div class="rb-item">
             <span class="rb-ico is-green"><i class="bi bi-stack"></i></span>
-            <div>
+            <div class="rb-text">
                 <div class="rb-label">Case Reference</div>
-                <div class="rb-value">{{ $case?->case_no ?: '—' }}</div>
+                <div class="rb-value is-nowrap">{{ $case?->case_no ?: '—' }}</div>
             </div>
         </div>
         <div class="rb-item">
             <span class="rb-ico is-blue"><i class="bi bi-person"></i></span>
-            <div>
+            <div class="rb-text">
                 <div class="rb-label">Customer</div>
                 <div class="rb-value">{{ $customerName }}</div>
             </div>
         </div>
         <div class="rb-item">
             <span class="rb-ico is-blue"><i class="bi bi-file-earmark-text"></i></span>
-            <div>
+            <div class="rb-text">
                 <div class="rb-label">Product</div>
                 <div class="rb-value">{{ $case?->product ?: '—' }}</div>
             </div>
         </div>
         <div class="rb-item">
             <span class="rb-ico is-blue"><i class="bi bi-currency-rupee"></i></span>
-            <div>
+            <div class="rb-text">
                 <div class="rb-label">Loan Amount</div>
-                <div class="rb-value">{{ $loanAmount > 0 ? $inr($loanAmount) : '—' }}</div>
+                <div class="rb-value is-nowrap">{{ $loanAmount > 0 ? $inr($loanAmount) : '—' }}</div>
             </div>
         </div>
         <div class="rb-item">
             <span class="rb-ico is-blue"><i class="bi bi-building"></i></span>
-            <div>
+            <div class="rb-text">
                 <div class="rb-label">Branch</div>
                 <div class="rb-value">{{ $case?->orgUnit?->name ?: '—' }}</div>
             </div>
         </div>
-        <div class="rb-item">
-            <div>
+        <div class="rb-item is-status">
+            <div class="rb-text">
                 <div class="rb-label">Accounts Status</div>
                 <div class="rb-value">
                     <span class="status-pill {{ $item->payin_status === 'Completed' ? 'ok' : 'warn' }}">{{ $payinLabel }}</span>
@@ -396,8 +420,10 @@
                                 <input type="text" class="form-control" value="{{ $customerName }}" readonly>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label">Loan Amount <span class="req">*</span></label>
-                                <input type="text" class="form-control" value="{{ $loanAmount > 0 ? $inr($loanAmount) : '—' }}" readonly>
+                                <label class="form-label" for="bankLoanAmount">Loan Amount <span class="req">*</span></label>
+                                <input type="number" step="0.01" min="0.01" name="loan_amount" id="bankLoanAmount" class="form-control" required
+                                       value="{{ old('loan_amount', $loanAmount > 0 ? number_format($loanAmount, 2, '.', '') : '') }}"
+                                       placeholder="Loan amount from bank invoice">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="bankPayinPct">Pay-in % <span class="req">*</span></label>
@@ -434,7 +460,7 @@
                                 <textarea name="remarks" id="remarks" class="form-control" rows="3" placeholder="Optional notes from the bank invoice">{{ old('remarks', $item->remarks) }}</textarea>
                             </div>
                             <div class="col-12">
-                                <label class="form-label">Bank Invoice File @if(!$item->bank_invoice_path && old('mode') !== 'draft')<span class="req">*</span>@endif</label>
+                                <label class="form-label">Bank Invoice File (Optional)</label>
                                 <div class="upload-box" id="bankUploadBox">
                                     <div class="cloud"><i class="bi bi-cloud-arrow-up"></i></div>
                                     <div class="u-title">Click to upload or drag & drop</div>
@@ -852,10 +878,10 @@
                 </div>
             @else
                 <div class="sec-card">
-                    <div class="sec-head"><h5>Case Snapshot</h5></div>
+                    <div class="sec-head"><h5>BM entered details</h5></div>
                     <div class="sec-body">
                         <div class="snap-row"><span class="k">Branch</span><span class="v">{{ $case?->orgUnit?->name ?: '—' }}</span></div>
-                        <div class="snap-row"><span class="k">Loan Amount</span><span class="v">{{ $case?->loan_amount ? $inr($case->loan_amount) : ($loanAmount > 0 ? $inr($loanAmount) : '—') }}</span></div>
+                        <div class="snap-row"><span class="k">Requested Amount</span><span class="v">{{ $case?->loan_amount ? $inr($case->loan_amount) : ($loanAmount > 0 ? $inr($loanAmount) : '—') }}</span></div>
                         <div class="snap-row"><span class="k">Disbursement Amount</span><span class="v">{{ $disb?->amount !== null ? $inr($disb->amount) : '—' }}</span></div>
                         <div class="snap-row"><span class="k">Pay-in %</span><span class="v">{{ $fmtPct($bmPayinPct) }}</span></div>
                         <div class="snap-row"><span class="k">Pay-in Amount</span><span class="v">{{ $bmPayinAmt !== null ? $inr($bmPayinAmt) : '—' }}</span></div>
@@ -1074,7 +1100,7 @@
 @push('scripts')
 <script>
 (function () {
-    const loanAmount = {{ json_encode($loanAmount) }};
+    const fallbackLoanAmount = {{ json_encode($loanAmount) }};
     const payinExpected = {{ json_encode((float) ($payinSummary['expected'] ?? 0)) }};
     const payinReceived = {{ json_encode((float) ($payinSummary['received'] ?? 0)) }};
     const payoutExpected = {{ json_encode((float) ($reconciliation['expected'] ?? 0)) }};
@@ -1090,7 +1116,13 @@
         if (!isFinite(n)) return '—';
         return (Math.round(n * 100) / 100) + '%';
     }
+    function currentLoanAmount() {
+        const entered = parseFloat(document.getElementById('bankLoanAmount')?.value || '');
+        if (isFinite(entered)) return entered;
+        return parseFloat(fallbackLoanAmount);
+    }
     function recalc() {
+        const loanAmount = currentLoanAmount();
         const payin = parseFloat(document.getElementById('bankPayinPct')?.value || '');
         const gst = parseFloat(document.getElementById('bankGstPct')?.value || '');
         const payinAmt = (isFinite(loanAmount) && isFinite(payin)) ? (loanAmount * payin / 100) : NaN;
@@ -1103,7 +1135,7 @@
         setText('bankTotal', money(total));
         // Case Snapshot stays on BM commercial figures — do not sync from invoice form.
     }
-    ['bankPayinPct','bankGstPct'].forEach(id => document.getElementById(id)?.addEventListener('input', recalc));
+    ['bankLoanAmount','bankPayinPct','bankGstPct'].forEach(id => document.getElementById(id)?.addEventListener('input', recalc));
     recalc();
 
     // Upload box
@@ -1130,10 +1162,6 @@
         const modeEl = document.getElementById('bankMode');
         if (!form || !modeEl) return;
         modeEl.value = mode;
-        if (mode === 'continue' && !fileInput?.files?.length && !@json((bool) $item->bank_invoice_path)) {
-            alert('Please upload the bank invoice file before continuing.');
-            return;
-        }
         if (form.reportValidity()) form.submit();
     }
     document.getElementById('btnBankDraft')?.addEventListener('click', () => submitBank('draft'));

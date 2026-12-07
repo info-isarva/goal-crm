@@ -31,7 +31,8 @@ class GoalAllocationController extends Controller
             ->with('orgUnit')
             ->where('status', 'Pending BM Allocation')
             ->when($scope !== [], fn ($q) => $q->whereIn('goal_org_unit_id', $scope))
-            ->latest()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
 
         $assigned = GoalLoanLead::query()

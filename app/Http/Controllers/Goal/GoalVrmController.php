@@ -611,6 +611,11 @@ class GoalVrmController extends Controller
                     $leadUpdates['goal_org_unit_id'] = $data['goal_org_unit_id'] ?: null;
                 }
                 $lead->update($leadUpdates);
+                $lead->refresh();
+                if ($this->isCampaignDialingContact($lead) && $request->boolean('create_lead') && $canCreateLeadFromDisposition) {
+                    $this->promoteCampaignContactToLead($lead, $data, $dispositionMaster);
+                    $createdLead = true;
+                }
             }
         } elseif ($request->boolean('create_lead') && $canCreateLeadFromDisposition) {
             $this->requireGoalPermission('create_lead_guard');
@@ -1110,53 +1115,9 @@ class GoalVrmController extends Controller
             }
 
             // Campaign / import contacts are dialer rows until VRM marks interest and creates a lead.
-            $isDialingContact = $assignedLead->goal_contact_import_id
-                && in_array($assignedLead->status, ['Future Prospect', 'Assigned', 'New'], true);
             $wantsCreateLead = $request->boolean('create_lead') && $canCreateLeadFromDisposition;
-            if ($isDialingContact && $wantsCreateLead) {
-                $this->requireGoalPermission('create_lead_guard');
-                $fromStatus = $assignedLead->status;
-                $leadType = $dispositionMaster
-                    ? $dispositionMaster->resolveLeadType()
-                    : ($data['disposition'] === 'Callback' ? 'future' : 'immediate');
-                $toStatus = $leadType === 'immediate' ? 'Pending BM Allocation' : 'Future Prospect';
-
-                if (! empty($data['product'])) {
-                    $assignedLead->product = $data['product'];
-                }
-                if (array_key_exists('loan_amount', $data) && $data['loan_amount'] !== null && $data['loan_amount'] !== '') {
-                    $assignedLead->loan_amount = $data['loan_amount'];
-                }
-                $assignedLead->lead_type = $leadType;
-                $assignedLead->status = $toStatus;
-                $assignedLead->source = LeadSource::resolveCanonicalName('VRM')
-                    ?: (LeadSource::resolveCanonicalName($assignedLead->source) ?: ($assignedLead->source ?: 'VRM'));
-                $assignedLead->created_by = $assignedLead->created_by ?: auth()->id();
-
-                // Immediate interest → BM queue (clear VRM owner). Callbacks stay with VRM for follow-up.
-                if ($toStatus === 'Pending BM Allocation') {
-                    $assignedLead->assigned_to = null;
-                    $assignedLead->assigned_by = null;
-                    $assignedLead->assigned_at = null;
-                }
-
-                $assignedLead->save();
-                app(\App\Services\Goal\GoalPartyService::class)->attachLead($assignedLead);
-                GoalLoanLeadEvent::record(
-                    $assignedLead,
-                    'status_change',
-                    'Lead Created from VRM Call',
-                    $fromStatus.' -> '.$toStatus.' · Disposition: '.$data['disposition'],
-                    [
-                        'from_status' => $fromStatus,
-                        'to_status' => $toStatus,
-                        'meta' => [
-                            'from_contact' => true,
-                            'import_id' => $assignedLead->goal_contact_import_id,
-                            'disposition' => $data['disposition'],
-                        ],
-                    ]
-                );
+            if ($this->isCampaignDialingContact($assignedLead) && $wantsCreateLead) {
+                $this->promoteCampaignContactToLead($assignedLead, $data, $dispositionMaster);
                 $promotedFromContact = true;
             } elseif ($assignedLead->isDirty()) {
                 $assignedLead->save();
@@ -1621,6 +1582,77 @@ class GoalVrmController extends Controller
             ->pluck('id')
             ->map(fn ($id) => (int) $id)
             ->all();
+    }
+
+    protected function isCampaignDialingContact(GoalLoanLead $lead): bool
+    {
+        return (bool) $lead->goal_contact_import_id
+            && in_array($lead->status, ['Future Prospect', 'Assigned', 'New'], true);
+    }
+
+    /**
+     * Turn an assigned campaign contact into a pipeline lead for the VRM who logged the call.
+     */
+    protected function promoteCampaignContactToLead(GoalLoanLead $lead, array $data, ?GoalVrmDisposition $dispositionMaster): void
+    {
+        $this->requireGoalPermission('create_lead_guard');
+
+        $fromStatus = $lead->status;
+        $leadType = $dispositionMaster
+            ? $dispositionMaster->resolveLeadType()
+            : (($data['disposition'] ?? '') === 'Callback' ? 'future' : 'immediate');
+        $toStatus = $leadType === 'immediate' ? 'Pending BM Allocation' : 'Future Prospect';
+
+        if (! empty($data['product'])) {
+            $lead->product = $data['product'];
+        }
+        if (array_key_exists('loan_amount', $data) && $data['loan_amount'] !== null && $data['loan_amount'] !== '') {
+            $lead->loan_amount = $data['loan_amount'];
+        }
+        if (! empty($data['disposition'])) {
+            $lead->disposition = $data['disposition'];
+        }
+        if (! empty($data['callback_at'])) {
+            $lead->follow_up_at = $data['callback_at'];
+        }
+        if (! empty($data['email'])) {
+            $lead->email = $data['email'];
+        }
+        if (! empty($data['goal_org_unit_id'])) {
+            $lead->goal_org_unit_id = $data['goal_org_unit_id'];
+        }
+
+        $lead->lead_type = $leadType;
+        $lead->status = $toStatus;
+        $lead->source = LeadSource::resolveCanonicalName('VRM')
+            ?: (LeadSource::resolveCanonicalName($lead->source) ?: ($lead->source ?: 'VRM'));
+        // The VRM who converted the campaign contact owns the lead in Loan Leads.
+        $lead->created_by = auth()->id();
+
+        // Immediate interest goes to the BM queue. Callbacks stay with the VRM for follow-up.
+        if ($toStatus === 'Pending BM Allocation') {
+            $lead->assigned_to = null;
+            $lead->assigned_by = null;
+            $lead->assigned_at = null;
+        }
+
+        $lead->save();
+        app(\App\Services\Goal\GoalPartyService::class)->attachLead($lead);
+        GoalLoanLeadEvent::record(
+            $lead,
+            'status_change',
+            'Lead Created from VRM Call',
+            $fromStatus.' -> '.$toStatus.' · Disposition: '.($data['disposition'] ?? ''),
+            [
+                'from_status' => $fromStatus,
+                'to_status' => $toStatus,
+                'meta' => [
+                    'from_contact' => true,
+                    'import_id' => $lead->goal_contact_import_id,
+                    'disposition' => $data['disposition'] ?? null,
+                ],
+            ]
+        );
     }
 
     protected function resolveBranchId(mixed $requested): ?int

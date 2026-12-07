@@ -2375,7 +2375,8 @@
                                             data-product="{{ $log->lead?->product }}"
                                             data-loan-amount="{{ $log->lead?->loan_amount }}"
                                             data-has-lead="{{ $log->goal_loan_lead_id ? '1' : '0' }}"
-                                            data-lead-id="{{ $log->goal_loan_lead_id }}">
+                                            data-lead-id="{{ $log->goal_loan_lead_id }}"
+                                            data-dialing-contact="{{ ($log->lead && $log->lead->goal_contact_import_id && in_array($log->lead->status, ['Future Prospect', 'Assigned', 'New'], true)) ? '1' : '0' }}">
                                         <i class="bi bi-pencil-fill"></i>
                                     </button>
                                     @endif

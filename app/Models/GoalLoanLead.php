@@ -138,4 +138,26 @@ class GoalLoanLead extends Model
     {
         return $query->withoutConvertedCase()->excludeCampaignDialingContacts();
     }
+
+    /**
+     * VRM lead register: leads they created, leads still assigned to them,
+     * and campaign contacts they converted by logging a call.
+     */
+    public function scopeVisibleToVrmUser($query, int $userId)
+    {
+        return $query->where(function ($inner) use ($userId) {
+            $inner->where('created_by', $userId)
+                ->orWhere('assigned_to', $userId)
+                ->orWhereHas('vrmCalls', fn ($calls) => $calls->where('user_id', $userId));
+        });
+    }
+
+    public function isVisibleToVrmUser(int $userId): bool
+    {
+        if ((int) ($this->created_by ?? 0) === $userId || (int) ($this->assigned_to ?? 0) === $userId) {
+            return true;
+        }
+
+        return $this->vrmCalls()->where('user_id', $userId)->exists();
+    }
 }

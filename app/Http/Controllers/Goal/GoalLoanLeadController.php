@@ -61,9 +61,9 @@ class GoalLoanLeadController extends Controller
         // (no converted cases; campaign dialer contacts stay in VRM/Campaigns).
         $baseQuery->inLoanLeadsRegister();
 
-        // VRM: only leads they created (not the whole branch).
+        // VRM: leads they created, plus campaign contacts they converted from a call.
         if ($this->isBranchLockedToOwn()) {
-            $baseQuery->where('created_by', auth()->id());
+            $baseQuery->visibleToVrmUser((int) auth()->id());
         }
 
         // JSM / SM / SSM: only leads assigned to them.
@@ -122,7 +122,7 @@ class GoalLoanLeadController extends Controller
         $statuses = GoalLoanLead::query()
             ->inLoanLeadsRegister()
             ->when($scope !== [], fn ($q) => $q->whereIn('goal_org_unit_id', $scope))
-            ->when($this->isBranchLockedToOwn(), fn ($q) => $q->where('created_by', auth()->id()))
+            ->when($this->isBranchLockedToOwn(), fn ($q) => $q->visibleToVrmUser((int) auth()->id()))
             ->when($this->isSalesAssigneeRole(), fn ($q) => $q->where('assigned_to', auth()->id()))
             ->whereNotNull('status')
             ->distinct()
@@ -1062,8 +1062,8 @@ class GoalLoanLeadController extends Controller
         }
 
         if ($role === 9 || strtolower((string) ($user->job_role ?? '')) === 'vrm') {
-            // Creator VRM can edit before and after BM allocation (until case is created).
-            return (int) ($lead->created_by ?? 0) === (int) $user->id;
+            // Creator VRM, or the VRM who converted a campaign contact, can edit until a case exists.
+            return $lead->isVisibleToVrmUser((int) $user->id);
         }
 
         return false;
@@ -1131,7 +1131,7 @@ class GoalLoanLeadController extends Controller
 
         // VRM creator: before BM allocation only Closed / Lost; after allocation same moves as sales.
         if ($role === 9 || strtolower((string) ($user->job_role ?? '')) === 'vrm') {
-            if ((int) ($lead->created_by ?? 0) !== (int) $user->id && ! $user->hasCrmPermission('bm_allocation_guard')) {
+            if (! $lead->isVisibleToVrmUser((int) $user->id) && ! $user->hasCrmPermission('bm_allocation_guard')) {
                 return [];
             }
 
@@ -1159,8 +1159,8 @@ class GoalLoanLeadController extends Controller
             abort(403, 'Lead is outside your branch scope.');
         }
 
-        if ($this->isBranchLockedToOwn() && (int) ($lead->created_by ?? 0) !== (int) auth()->id()) {
-            abort(403, 'You can only access leads you created.');
+        if ($this->isBranchLockedToOwn() && ! $lead->isVisibleToVrmUser((int) auth()->id())) {
+            abort(403, 'You can only access leads you created or converted from a call.');
         }
 
         if ($this->isSalesAssigneeRole() && (int) ($lead->assigned_to ?? 0) !== (int) auth()->id()) {

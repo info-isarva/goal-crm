@@ -94,9 +94,9 @@ class GoalDashboardService
             $leadsQ->where('assigned_to', $user->id);
             $casesQ->where('owner_id', $user->id);
         }
-        // VRM: only leads they created
+        // VRM: leads they created, plus campaign contacts they converted from a call.
         if ($roleKey === 'vrm') {
-            $leadsQ->where('created_by', $user->id);
+            $leadsQ->visibleToVrmUser((int) $user->id);
         }
         // BM: recent-leads focus stays branch-scoped; allocation queue uses pending status below
         if ($roleKey === 'bm') {
@@ -1035,7 +1035,7 @@ class GoalDashboardService
             $cq->where('owner_id', $user->id);
         }
         if ($roleKey === 'vrm') {
-            $lq->where('created_by', $user->id);
+            $lq->visibleToVrmUser((int) $user->id);
         }
 
         $callCount = 0;

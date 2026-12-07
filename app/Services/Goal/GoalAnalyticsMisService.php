@@ -238,7 +238,7 @@ class GoalAnalyticsMisService
             $q->whereIn('goal_org_unit_id', $scopeIds);
         }
         if ($roleKey === 'vrm') {
-            $q->where('created_by', $user->id);
+            $q->visibleToVrmUser((int) $user->id);
         }
         // Field sales: only leads assigned to them.
         if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin()) {

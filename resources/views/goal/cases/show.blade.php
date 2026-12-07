@@ -125,6 +125,19 @@
     .cw-page .cw-field-row > .cw-field-error{grid-column:2}
 }
 .cw-page .cw-field-error.is-visible{display:block}
+.cw-page .cw-reco-req-top > div,
+.cw-page .cw-reco-req-mid > div,
+.cw-page .cw-reco-req-bottom > div,
+.cw-page .cw-reco-req-side > div{min-width:0}
+.cw-page .invalid-feedback.cw-ajax-err{
+    display:block;width:100%;max-width:100%;margin:.28rem 0 0;padding:0;
+    font-size:.72rem;font-weight:650;line-height:1.35;color:#dc2626;
+    white-space:normal;overflow-wrap:anywhere;word-break:break-word;
+}
+.cw-page .cw-input-group + .invalid-feedback.cw-ajax-err,
+.cw-page .cw-input-group + .cw-field-error{margin-top:.28rem}
+.cw-page .invalid-feedback.cw-ajax-err + .cw-field-hint,
+.cw-page .cw-field-error.is-visible + .cw-field-hint{display:none}
 .cw-page .cw-input.is-invalid,
 .cw-page .cw-select.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
 .cw-page .cw-input-group.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
@@ -2601,6 +2614,13 @@
                 || control.closest('.col-md-4')
                 || control.closest('.col-md-12')
                 || control.parentElement;
+            var group = control.closest('.cw-input-group');
+            if (group && host && (host === group || group.contains(host))) {
+                host = group.parentElement || host;
+            }
+            if (host && host.classList && host.classList.contains('cw-input-group')) {
+                host = host.parentElement || host;
+            }
             if (!host) return control;
 
             var err = document.createElement('div');
@@ -2609,7 +2629,11 @@
                 : 'invalid-feedback d-block cw-ajax-err';
             err.setAttribute('data-error-for', name);
             err.textContent = message;
-            host.appendChild(err);
+            if (group && group.parentElement === host) {
+                group.insertAdjacentElement('afterend', err);
+            } else {
+                host.appendChild(err);
+            }
             return control;
         }
 
@@ -3561,6 +3585,8 @@
             var recommendedAmt = parseFloat(String(recEl.value || '').replace(/[^\d.\-]/g, ''));
             var invalid = isFinite(requiredAmt) && isFinite(recommendedAmt) && recommendedAmt > requiredAmt + 0.009;
             recEl.classList.toggle('is-invalid', invalid);
+            var recGroup = recEl.closest('.cw-input-group');
+            if (recGroup) recGroup.classList.toggle('is-invalid', invalid);
             var hint = recEl.closest('div') && recEl.closest('div').parentElement
                 ? recEl.closest('div').parentElement.querySelector('.cw-field-hint')
                 : null;

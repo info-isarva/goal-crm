@@ -242,6 +242,7 @@ class GoalAccountsController extends Controller
         $data = $request->validate([
             'bank_invoice_number' => 'required|string|max:100',
             'bank_invoice_date' => 'required|date',
+            'loan_amount' => 'required|numeric|min:0.01',
             'payin_pct' => 'required|numeric|min:0|max:100',
             'gst_pct' => 'required|numeric|min:0|max:100',
             'remarks' => 'nullable|string|max:2000',

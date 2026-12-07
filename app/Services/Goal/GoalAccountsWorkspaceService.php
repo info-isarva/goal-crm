@@ -125,6 +125,11 @@ class GoalAccountsWorkspaceService
     public function invoiceLoanAmount(GoalAccountsItem $item): float
     {
         $item->loadMissing(['loanCase', 'disbursement']);
+        $fromBank = (float) ($item->bank_loan_amount ?? 0);
+        if ($fromBank > 0) {
+            return round($fromBank, 2);
+        }
+
         $fromCase = (float) ($item->loanCase?->loan_amount ?? 0);
         if ($fromCase > 0) {
             return round($fromCase, 2);
@@ -137,6 +142,7 @@ class GoalAccountsWorkspaceService
      * @param  array{
      *   bank_invoice_number:string,
      *   bank_invoice_date:?string,
+     *   loan_amount?:float|string,
      *   payin_pct:float|string,
      *   gst_pct:float|string,
      *   remarks?:?string,
@@ -164,7 +170,14 @@ class GoalAccountsWorkspaceService
             throw ValidationException::withMessages(['gst_pct' => 'GST % must be between 0 and 100.']);
         }
 
-        $loanAmount = $this->invoiceLoanAmount($item);
+        $loanAmount = array_key_exists('loan_amount', $data) && $data['loan_amount'] !== null && $data['loan_amount'] !== ''
+            ? round((float) $data['loan_amount'], 2)
+            : $this->invoiceLoanAmount($item);
+        if ($loanAmount <= 0) {
+            throw ValidationException::withMessages([
+                'loan_amount' => 'Enter the loan amount from the bank invoice.',
+            ]);
+        }
         $taxable = round($loanAmount * ($payinPct / 100), 2);
         $gstAmount = round($taxable * ($gstPct / 100), 2);
         $total = round($taxable + $gstAmount, 2);
@@ -177,16 +190,11 @@ class GoalAccountsWorkspaceService
             $path = $file->store('goal/accounts/bank-invoices', 'local');
         }
 
-        if ($mode === 'continue' && ! $path && ! $item->bank_invoice_path) {
-            throw ValidationException::withMessages([
-                'bank_invoice' => 'Upload the bank invoice (PDF, Excel or Image).',
-            ]);
-        }
-
         $payload = [
             'bank_invoice_number' => $number,
             'bank_invoice_date' => $data['bank_invoice_date'] ?? null,
             'bank_invoice_path' => $path ?: $item->bank_invoice_path,
+            'bank_loan_amount' => $loanAmount,
             'payin_pct_verified' => $payinPct,
             'gst_pct' => $gstPct,
             'gst_amount' => $gstAmount,

@@ -179,6 +179,7 @@ class AccountsQueueTest extends TestCase
             ->post(route('goal.accounts.bank-invoice', $item), [
                 'bank_invoice_number' => 'BI-1001',
                 'bank_invoice_date' => now()->toDateString(),
+                'loan_amount' => 80000,
                 'payin_pct' => 2.5,
                 'gst_pct' => 18,
                 'mode' => 'continue',
@@ -187,8 +188,8 @@ class AccountsQueueTest extends TestCase
             ->assertRedirect();
 
         $item = $item->fresh();
-        $loanAmount = (float) ($item->loanCase?->loan_amount ?: $item->disbursement?->amount ?: 0);
-        $taxable = round($loanAmount * 0.025, 2);
+        $this->assertEquals(80000, (float) $item->bank_loan_amount);
+        $taxable = round(80000 * 0.025, 2);
         $gst = round($taxable * 0.18, 2);
         $this->assertSame('Received', $item->bank_invoice_status);
         $this->assertSame('BI-1001', $item->bank_invoice_number);
@@ -198,6 +199,31 @@ class AccountsQueueTest extends TestCase
         $this->assertEquals($gst, (float) $item->gst_amount);
         $this->assertEquals(round($taxable + $gst, 2), (float) $item->invoice_total_amount);
         $this->assertNotNull($item->bank_invoice_path);
+    }
+
+    public function test_bank_invoice_can_continue_without_file(): void
+    {
+        $org = GoalOrgUnit::factory()->create();
+        $user = $this->accountsUser($org, ['accounts_queue_guard', 'record_receipt_guard']);
+        $data = $this->verifiedCase($user, $org);
+        $item = $data['item'];
+
+        $this->actingAs($user)
+            ->post(route('goal.accounts.bank-invoice', $item), [
+                'bank_invoice_number' => 'BI-NOFILE',
+                'bank_invoice_date' => now()->toDateString(),
+                'loan_amount' => 50000,
+                'payin_pct' => 0.3,
+                'gst_pct' => 18,
+                'mode' => 'continue',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $item = $item->fresh();
+        $this->assertSame('Received', $item->bank_invoice_status);
+        $this->assertSame('BI-NOFILE', $item->bank_invoice_number);
+        $this->assertNull($item->bank_invoice_path);
     }
 
     public function test_company_invoice_prepare_and_payin_partial_to_completed(): void
@@ -211,6 +237,7 @@ class AccountsQueueTest extends TestCase
         $this->actingAs($user)->post(route('goal.accounts.bank-invoice', $item), [
             'bank_invoice_number' => 'BI-2002',
             'bank_invoice_date' => now()->toDateString(),
+            'loan_amount' => (float) ($item->loanCase?->loan_amount ?: $item->disbursement?->amount ?: 100000),
             'payin_pct' => 1,
             'gst_pct' => 0,
             'mode' => 'continue',

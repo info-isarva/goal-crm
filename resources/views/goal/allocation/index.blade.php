@@ -684,7 +684,7 @@ body > .select2-container .select2-dropdown{
                                 <span class="pill pill-slate">Low</span>
                             @endif
                         </td>
-                        <td><span class="meta"><i class="bi bi-calendar3"></i>{{ optional($lead->created_at)->format('d M Y, h:i a') }}</span></td>
+                        <td data-order="{{ optional($lead->created_at)->timestamp ?? 0 }}"><span class="meta"><i class="bi bi-calendar3"></i>{{ optional($lead->created_at)->format('d M Y, h:i a') }}</span></td>
                         <td class="ba-col-assign">
                             <select class="form-select ba-sales" data-search="true" data-placeholder="Select Sales (JSM / SM / SSM)" data-branch-id="{{ $branchId }}" aria-label="Assign to">
                                 <option value="">Select Sales (JSM / SM / SSM)</option>
