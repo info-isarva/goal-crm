@@ -1102,9 +1102,9 @@
                             </td>
                             <td data-label="Customer">
                                 <div class="cust-cell">
-                                    <span class="cust-avatar">{{ $initials($case->customer_name) }}</span>
+                                    <span class="cust-avatar">{{ $initials($case->enteredCustomerName()) }}</span>
                                     <div>
-                                        <div class="cust-name">{{ $case->customer_name }}</div>
+                                        <div class="cust-name">{{ $case->enteredCustomerName() ?: '—' }}</div>
                                         @if($case->mobile)
                                             <div class="cust-mobile">{{ $case->mobile }}</div>
                                         @endif

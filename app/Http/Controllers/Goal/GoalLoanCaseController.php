@@ -960,7 +960,7 @@ class GoalLoanCaseController extends Controller
         $case = DB::transaction(function () use ($source, $branchId, $ownerId, $bmId, $now, $connector) {
             $lead = GoalLoanLead::create([
                 'ref_no' => 'LD-' . $now->format('ymd') . '-' . Str::upper(Str::random(4)),
-                'customer_name' => 'New Customer',
+                'customer_name' => '',
                 'mobile' => null,
                 'source' => $source['code'],
                 'lead_type' => 'immediate',
@@ -987,7 +987,7 @@ class GoalLoanCaseController extends Controller
                 'goal_org_unit_id' => $branchId,
                 'owner_id' => $ownerId,
                 'status' => 'Draft',
-                'customer_name' => 'New Customer',
+                'customer_name' => '',
                 'mobile' => null,
                 'customer_details' => array_filter([
                     'customer_ref' => $this->customerRefForLead($lead),
@@ -2558,7 +2558,7 @@ class GoalLoanCaseController extends Controller
         };
 
         return [
-            'customer_name' => (string) ($case->customer_name ?? ''),
+            'customer_name' => $case->enteredCustomerName(),
             'mobile' => (string) ($case->mobile ?? ''),
             'mobile_digits' => $mobileDigits,
             'mobile_display' => $mobileDisplay,
@@ -2578,7 +2578,7 @@ class GoalLoanCaseController extends Controller
                 ?: data_get($cd, 'lan_number')
                 ?: ''
             ) ?: '—'),
-            'applicant_name' => (string) ($app['name'] ?? $case->customer_name ?? ''),
+            'applicant_name' => (string) ($app['name'] ?? $case->enteredCustomerName()),
             'applicant_age' => (string) ($app['age'] ?? ''),
             'applicant_dob' => (string) ($app['dob'] ?? ''),
             'applicant_pan' => (string) (($app['pan'] ?? ($cd['pan'] ?? '')) ?: '—'),

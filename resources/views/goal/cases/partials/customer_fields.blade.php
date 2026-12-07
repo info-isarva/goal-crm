@@ -93,7 +93,7 @@
                 <div class="cw-party-body">
                     <div class="cw-field-row">
                         <label class="cw-label-inline">Name{!! $reqMark('applicant.name') !!}</label>
-                        <input class="cw-input" name="customer_details[applicant][name]" value="{{ $app['name'] ?? $case->customer_name }}" placeholder="Enter name" {{ $ro }} {{ $reqAttr('applicant.name') }}>
+                        <input class="cw-input" name="customer_details[applicant][name]" value="{{ old('customer_details.applicant.name', $case->enteredCustomerName()) }}" placeholder="Enter name" {{ $ro }} {{ $reqAttr('applicant.name') }}>
                     </div>
                     <div class="cw-field-row">
                         <label class="cw-label-inline">Father Name{!! $reqMark('applicant.father_name') !!}</label>
@@ -692,5 +692,5 @@
         </div>
     </div>
 
-    <input type="hidden" name="customer_name" id="cw_customer_name" value="{{ old('customer_name', $case->customer_name) }}">
+    <input type="hidden" name="customer_name" id="cw_customer_name" value="{{ old('customer_name', $case->enteredCustomerName()) }}">
     <input type="hidden" name="mobile" id="cw_mobile" value="{{ old('mobile', $case->mobile) }}">

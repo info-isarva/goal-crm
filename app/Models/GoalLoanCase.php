@@ -38,6 +38,21 @@ class GoalLoanCase extends Model
         return $this->belongsTo(GoalLoanLead::class, 'goal_loan_lead_id');
     }
 
+    public function enteredCustomerName(): string
+    {
+        $applicant = trim((string) data_get($this->customer_details, 'applicant.name', ''));
+        if ($applicant !== '') {
+            return $applicant;
+        }
+
+        $name = trim((string) $this->customer_name);
+        if ($name === '' || strcasecmp($name, 'New Customer') === 0) {
+            return '';
+        }
+
+        return $name;
+    }
+
     public function party()
     {
         return $this->belongsTo(GoalCustomerParty::class, 'goal_party_id');

@@ -1552,7 +1552,7 @@
                 <i class="bi bi-person rb-ico" aria-hidden="true"></i>
                 <div class="rb-text">
                     <div class="rb-label">Customer</div>
-                    <div class="rb-value"><span data-cw-live="customer_name">{{ $case->customer_name }}</span></div>
+                    <div class="rb-value"><span data-cw-live="customer_name">{{ $case->enteredCustomerName() ?: '—' }}</span></div>
                 </div>
             </div>
             <div class="rb-item">
@@ -1717,7 +1717,7 @@
                     <div class="sec-body">
                         <div class="detail-mobile-hero">
                             <div class="dmh-top">
-                                <div class="dmh-name" data-cw-live="customer_name">{{ $case->customer_name ?: '—' }}</div>
+                                <div class="dmh-name" data-cw-live="customer_name">{{ $case->enteredCustomerName() ?: '—' }}</div>
                                 <span class="pill-soft product" data-cw-live="product" data-cw-live-hide-empty="1" @if(!$case->product) style="display:none" @endif>{{ $case->product }}</span>
                             </div>
                             <div class="dmh-meta">
@@ -1731,9 +1731,9 @@
                                     <div class="d-label" data-short="Ref">Customer Reference</div><div class="d-sep">:</div>
                                     <div class="d-value">{{ $customerRef }}</div>
                                 </div>
-                                <div class="detail-row is-key {{ $cwBlank($case->customer_name) ? 'is-empty' : '' }}" data-cw-live-row="customer_name">
+                                <div class="detail-row is-key {{ $cwBlank($case->enteredCustomerName()) ? 'is-empty' : '' }}" data-cw-live-row="customer_name">
                                     <div class="d-label" data-short="Name">Customer Name</div><div class="d-sep">:</div>
-                                    <div class="d-value is-strong" data-cw-live="customer_name">{{ $case->customer_name }}</div>
+                                    <div class="d-value is-strong" data-cw-live="customer_name">{{ $case->enteredCustomerName() ?: '—' }}</div>
                                 </div>
                                 <div class="detail-row is-key {{ $mobileDisplay ? '' : 'is-empty' }}" data-cw-live-row="mobile_display">
                                     <div class="d-label" data-short="Mobile">Mobile Number</div><div class="d-sep">:</div>
