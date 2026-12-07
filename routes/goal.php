@@ -145,6 +145,7 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('cases/create', [GoalLoanCaseController::class, 'create'])->name('cases.create');
     Route::get('cases/lead-lookup', [GoalLoanCaseController::class, 'leadLookup'])->name('cases.lead-lookup');
     Route::get('cases/product-documents', [GoalLoanCaseController::class, 'productDocuments'])->name('cases.product-documents');
+    Route::post('cases/direct', [GoalLoanCaseController::class, 'storeDirect'])->name('cases.direct');
     Route::post('cases', [GoalLoanCaseController::class, 'store'])->name('cases.store');
     Route::get('cases/{case}', [GoalLoanCaseController::class, 'show'])->name('cases.show');
     Route::post('cases/{case}/workspace', [GoalLoanCaseController::class, 'updateWorkspace'])->name('cases.workspace');

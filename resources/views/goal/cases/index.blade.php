@@ -164,6 +164,98 @@
     box-shadow:0 6px 14px var(--theme-primary-ring);
 }
 .lc-page .btn-create-sm:hover{filter:brightness(1.05);color:#fff}
+.lc-create-modal .modal-dialog,
+.lc-create-modal .modal-content,
+.lc-create-modal .modal-body{overflow:visible}
+.lc-create-modal .modal-content{border:0;border-radius:16px;box-shadow:0 18px 40px rgba(15,23,42,.18)}
+.lc-create-modal .modal-header{padding:16px 18px 8px;border:0}
+.lc-create-modal .modal-title{font-size:1.05rem;font-weight:800;color:#0f172a}
+.lc-create-modal .modal-body{padding:8px 18px 6px}
+.lc-create-modal .modal-footer{padding:12px 18px 16px;border:0;gap:8px}
+.lc-create-modal .lc-source-label{display:block;margin:0 0 6px;font-size:.78rem;font-weight:700;color:#334155}
+.lc-create-modal .lc-branch-label,
+.lc-create-modal .lc-connector-label{margin-top:12px}
+.lc-create-modal .lc-connector-fields{display:none;margin-top:4px}
+.lc-create-modal .lc-connector-fields.is-open{display:block}
+.lc-create-modal .lc-connector-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px}
+.lc-create-modal .lc-connector-grid .lc-span-2{grid-column:1 / -1}
+.lc-create-modal .lc-field-label{display:block;margin:0 0 6px;font-size:.76rem;font-weight:700;color:#334155}
+.lc-create-modal .lc-text-input{
+    width:100%;height:42px;border:1px solid #dbe3f0;border-radius:10px;background:#fff;
+    padding:0 12px;font-size:.9rem;font-weight:600;color:#0f172a;
+}
+.lc-create-modal .lc-text-input:focus{
+    outline:0;border-color:var(--theme-300,#99F6E4);
+    box-shadow:0 0 0 3px var(--theme-primary-ring,rgba(13,148,136,.28));
+}
+.lc-create-modal .lc-text-input.is-invalid{
+    border-color:#f87171;box-shadow:0 0 0 3px rgba(239,68,68,.12);
+}
+.lc-create-modal .lc-bank-head{
+    margin:14px 0 8px;font-size:.78rem;font-weight:800;color:#0f172a;
+}
+.lc-create-modal.has-connector .modal-body{max-height:min(62vh,520px);overflow:auto}
+@media (max-width:575.98px){
+    .lc-create-modal .lc-connector-grid{grid-template-columns:1fr}
+    .lc-create-modal .lc-connector-grid .lc-span-2{grid-column:auto}
+}
+.lc-create-modal .select2-container{width:100%!important}
+.lc-create-modal .select2-container--default .select2-selection--single{
+    height:42px!important;min-height:42px!important;border:1px solid #dbe3f0!important;
+    border-radius:10px!important;background:#fff!important;
+}
+.lc-create-modal .select2-container--default .select2-selection--single .select2-selection__rendered{
+    line-height:40px!important;padding-left:12px!important;padding-right:32px!important;
+    color:#0f172a!important;font-size:.9rem!important;font-weight:600;
+}
+.lc-create-modal .select2-container--default .select2-selection--single .select2-selection__placeholder{
+    color:#94a3b8!important;font-weight:500;
+}
+.lc-create-modal .select2-container--default .select2-selection--single .select2-selection__arrow{
+    height:40px!important;width:28px!important;right:6px!important;
+}
+.lc-create-modal .select2-container--default.select2-container--focus .select2-selection--single,
+.lc-create-modal .select2-container--default.select2-container--open .select2-selection--single{
+    border-color:var(--theme-300,#99F6E4)!important;
+    box-shadow:0 0 0 3px var(--theme-primary-ring,rgba(13,148,136,.28))!important;
+}
+.lc-create-modal .select2-dropdown{
+    border:1px solid #e2e8f0!important;border-radius:12px!important;overflow:hidden;
+    box-shadow:0 14px 30px rgba(15,23,42,.16)!important;margin-top:6px;
+}
+.lc-create-modal .select2-container--default .select2-search--dropdown{padding:8px 8px 4px}
+.lc-create-modal .select2-container--default .select2-search--dropdown .select2-search__field{
+    height:38px!important;border:1px solid #dbe3f0!important;border-radius:8px!important;
+    padding:0 12px!important;font-size:.88rem!important;
+}
+.lc-create-modal .select2-container--default .select2-results__option{
+    padding:10px 12px!important;font-size:.88rem!important;font-weight:600;color:#0f172a!important;
+}
+.lc-create-modal .select2-container--default .select2-results__option--highlighted{
+    background:var(--theme-primary,#0D9488)!important;color:#fff!important;
+}
+.lc-create-modal .select2-container--default .select2-results__option--selected{
+    background:var(--theme-primary-softer,#F0FDFA)!important;color:var(--theme-primary-hover,#0F766E)!important;
+}
+.lc-create-modal .select2-container--default .select2-results__option--selected.select2-results__option--highlighted{
+    background:var(--theme-primary,#0D9488)!important;color:#fff!important;
+}
+.lc-create-modal .lc-req{color:#dc2626;font-weight:700}
+.lc-create-modal .lc-field-error{margin:6px 0 0;font-size:.76rem;font-weight:600;color:#dc2626}
+.lc-create-modal .select2-container--default .select2-selection--single.is-invalid{
+    border-color:#f87171!important;
+    box-shadow:0 0 0 3px rgba(239,68,68,.12)!important;
+}
+.lc-create-modal .lc-source-hint{margin:8px 0 0;font-size:.76rem;color:#64748b}
+.lc-create-modal .btn-lc-cancel{
+    height:40px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#334155;
+    padding:0 14px;font-weight:650;
+}
+.lc-create-modal .btn-lc-continue{
+    height:40px;border-radius:10px;border:0;color:#fff;padding:0 16px;font-weight:700;
+    background:linear-gradient(90deg,var(--theme-primary),#7c3aed);
+}
+.lc-create-modal .btn-lc-continue:disabled{opacity:.55;cursor:not-allowed}
 
 .lc-page .table-card-head{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
@@ -888,7 +980,9 @@
                 <button type="submit" class="btn-reset" id="lcFilterApply" title="Apply filters"><i class="bi bi-funnel"></i> Apply</button>
                 <a href="{{ route('goal.cases.index', array_filter(['tab' => $tab, 'module' => $module ?: null])) }}" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
                 @if($canCreate)
-                    <a href="{{ route('goal.cases.create') }}" class="btn-create-sm"><i class="bi bi-plus-lg"></i> Create Case</a>
+                    <button type="button" class="btn-create-sm" data-bs-toggle="modal" data-bs-target="#lcCreateSourceModal">
+                        <i class="bi bi-plus-lg"></i> Create Case
+                    </button>
                 @endif
             </div>
         </form>
@@ -1182,6 +1276,95 @@
     </div>{{-- /.lc-folder --}}
 </div>
 
+@if($canCreate)
+<div class="modal fade lc-create-modal" id="lcCreateSourceModal" tabindex="-1" aria-labelledby="lcCreateSourceTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('goal.cases.direct') }}" class="modal-content" id="lcCreateSourceForm" novalidate>
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title" id="lcCreateSourceTitle">Create Case</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <label class="lc-source-label" for="lcCaseSource">Source <span class="lc-req">*</span></label>
+                <select name="case_source" id="lcCaseSource" class="form-select js-select2" required
+                        data-search="true"
+                        data-placeholder="Select source"
+                        data-allow-clear="false"
+                        data-dropdown-parent="#lcCreateSourceModal">
+                    <option value="">Select source</option>
+                    <option value="direct" @selected(old('case_source') === 'direct')>Direct Source</option>
+                    <option value="connector" @selected(old('case_source') === 'connector')>Connector Source</option>
+                    <option value="distributor" @selected(old('case_source') === 'distributor')>Distribution/Aggregator Source</option>
+                </select>
+                <div class="lc-field-error" id="lcCaseSourceError" @if(!$errors->has('case_source')) hidden @endif>{{ $errors->first('case_source') ?: 'Source is required.' }}</div>
+                @if(!empty($createCaseNeedsBranch))
+                    <label class="lc-source-label lc-branch-label" for="lcCaseBranch">Branch <span class="lc-req">*</span></label>
+                    <select name="goal_org_unit_id" id="lcCaseBranch" class="form-select js-select2" required
+                            data-search="true"
+                            data-placeholder="Select branch"
+                            data-allow-clear="false"
+                            data-dropdown-parent="#lcCreateSourceModal">
+                        <option value="">Select branch</option>
+                        @foreach($branches as $b)
+                            <option value="{{ $b->id }}" @selected((string) old('goal_org_unit_id') === (string) $b->id)>{{ $b->name }}</option>
+                        @endforeach
+                    </select>
+                    <div class="lc-field-error" id="lcCaseBranchError" @if(!$errors->has('goal_org_unit_id')) hidden @endif>{{ $errors->first('goal_org_unit_id') ?: 'Branch is required.' }}</div>
+                @endif
+                <div class="lc-connector-fields {{ old('case_source') === 'connector' ? 'is-open' : '' }}" id="lcConnectorFields">
+                    <label class="lc-source-label lc-connector-label">Connector details</label>
+                    <div class="lc-connector-grid">
+                        <div>
+                            <label class="lc-field-label" for="lcConnectorName">Name <span class="lc-req">*</span></label>
+                            <input type="text" name="connector_name" id="lcConnectorName" class="lc-text-input" maxlength="150" value="{{ old('connector_name') }}" autocomplete="off">
+                            <div class="lc-field-error" id="lcConnectorNameError" @if(!$errors->has('connector_name')) hidden @endif>{{ $errors->first('connector_name') ?: 'Name is required.' }}</div>
+                        </div>
+                        <div>
+                            <label class="lc-field-label" for="lcConnectorEmail">Email</label>
+                            <input type="email" name="connector_email" id="lcConnectorEmail" class="lc-text-input" maxlength="150" value="{{ old('connector_email') }}" autocomplete="off">
+                            <div class="lc-field-error" id="lcConnectorEmailError" @if(!$errors->has('connector_email')) hidden @endif>{{ $errors->first('connector_email') ?: 'Enter a valid email.' }}</div>
+                        </div>
+                        <div class="lc-span-2">
+                            <label class="lc-field-label" for="lcConnectorPhone">Phone no <span class="lc-req">*</span></label>
+                            <input type="text" name="connector_phone" id="lcConnectorPhone" class="lc-text-input" inputmode="numeric" maxlength="10" value="{{ old('connector_phone') }}" autocomplete="off">
+                            <div class="lc-field-error" id="lcConnectorPhoneError" @if(!$errors->has('connector_phone')) hidden @endif>{{ $errors->first('connector_phone') ?: 'Phone number is required.' }}</div>
+                        </div>
+                    </div>
+                    <div class="lc-bank-head">Bank details</div>
+                    <div class="lc-connector-grid">
+                        <div>
+                            <label class="lc-field-label" for="lcConnectorBank">Bank name <span class="lc-req">*</span></label>
+                            <input type="text" name="connector_bank_name" id="lcConnectorBank" class="lc-text-input" maxlength="150" value="{{ old('connector_bank_name') }}" autocomplete="off">
+                            <div class="lc-field-error" id="lcConnectorBankError" @if(!$errors->has('connector_bank_name')) hidden @endif>{{ $errors->first('connector_bank_name') ?: 'Bank name is required.' }}</div>
+                        </div>
+                        <div>
+                            <label class="lc-field-label" for="lcConnectorAccount">Account number <span class="lc-req">*</span></label>
+                            <input type="text" name="connector_account_number" id="lcConnectorAccount" class="lc-text-input" inputmode="numeric" maxlength="18" value="{{ old('connector_account_number') }}" autocomplete="off">
+                            <div class="lc-field-error" id="lcConnectorAccountError" @if(!$errors->has('connector_account_number')) hidden @endif>{{ $errors->first('connector_account_number') ?: 'Account number is required.' }}</div>
+                        </div>
+                        <div>
+                            <label class="lc-field-label" for="lcConnectorIfsc">IFSC <span class="lc-req">*</span></label>
+                            <input type="text" name="connector_ifsc" id="lcConnectorIfsc" class="lc-text-input text-uppercase" maxlength="11" value="{{ old('connector_ifsc') }}" autocomplete="off" placeholder="SBIN0001234">
+                            <div class="lc-field-error" id="lcConnectorIfscError" @if(!$errors->has('connector_ifsc')) hidden @endif>{{ $errors->first('connector_ifsc') ?: 'IFSC is required.' }}</div>
+                        </div>
+                        <div>
+                            <label class="lc-field-label" for="lcConnectorBankBranch">Branch</label>
+                            <input type="text" name="connector_bank_branch" id="lcConnectorBankBranch" class="lc-text-input" maxlength="150" value="{{ old('connector_bank_branch') }}" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
+                <p class="lc-source-hint" id="lcSourceHint">Select a source to create the case number and open the Customer tab.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-lc-cancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn-lc-continue" id="lcCreateSourceContinue">Continue</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
+
 @endsection
 
 @push('scripts')
@@ -1275,6 +1458,203 @@
                 submitFilters();
             }
         });
+    }
+})(window.jQuery);
+</script>
+<script>
+(function ($) {
+    var form = document.getElementById('lcCreateSourceForm');
+    var source = document.getElementById('lcCaseSource');
+    var branch = document.getElementById('lcCaseBranch');
+    var sourceError = document.getElementById('lcCaseSourceError');
+    var branchError = document.getElementById('lcCaseBranchError');
+    var continueBtn = document.getElementById('lcCreateSourceContinue');
+    var modal = document.getElementById('lcCreateSourceModal');
+    var connectorFields = document.getElementById('lcConnectorFields');
+    var sourceHint = document.getElementById('lcSourceHint');
+    var connectorInputs = {
+        name: document.getElementById('lcConnectorName'),
+        email: document.getElementById('lcConnectorEmail'),
+        phone: document.getElementById('lcConnectorPhone'),
+        bank: document.getElementById('lcConnectorBank'),
+        account: document.getElementById('lcConnectorAccount'),
+        ifsc: document.getElementById('lcConnectorIfsc')
+    };
+    var connectorErrors = {
+        name: document.getElementById('lcConnectorNameError'),
+        email: document.getElementById('lcConnectorEmailError'),
+        phone: document.getElementById('lcConnectorPhoneError'),
+        bank: document.getElementById('lcConnectorBankError'),
+        account: document.getElementById('lcConnectorAccountError'),
+        ifsc: document.getElementById('lcConnectorIfscError')
+    };
+    if (!form || !source || !continueBtn) return;
+
+    function connectorSelected() {
+        return source.value === 'connector';
+    }
+
+    function syncConnectorFields() {
+        var open = connectorSelected();
+        if (connectorFields) connectorFields.classList.toggle('is-open', open);
+        if (modal) modal.classList.toggle('has-connector', open);
+        Object.keys(connectorInputs).forEach(function (key) {
+            if (connectorInputs[key]) connectorInputs[key].disabled = !open;
+        });
+        var branchInput = document.getElementById('lcConnectorBankBranch');
+        if (branchInput) branchInput.disabled = !open;
+        if (sourceHint) {
+            sourceHint.textContent = open
+                ? 'Connector Source saves the connector details and opens the Customer tab.'
+                : 'Direct Source creates the case number and opens the Customer tab.';
+            if (source.value === 'distributor') {
+                sourceHint.textContent = 'Distribution/Aggregator Source creates the case number and opens the Customer tab.';
+            }
+            if (!source.value) {
+                sourceHint.textContent = 'Select a source to create the case number and open the Customer tab.';
+            }
+        }
+    }
+
+    function connectorMessage(key) {
+        var value = connectorInputs[key] ? String(connectorInputs[key].value || '').trim() : '';
+        if (key === 'name') return value ? '' : 'Name is required.';
+        if (key === 'email') {
+            if (!value) return '';
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? '' : 'Enter a valid email.';
+        }
+        if (key === 'phone') {
+            if (!value) return 'Phone number is required.';
+            return /^\d{10}$/.test(value) ? '' : 'Phone number must be exactly 10 digits.';
+        }
+        if (key === 'bank') return value ? '' : 'Bank name is required.';
+        if (key === 'account') {
+            if (!value) return 'Account number is required.';
+            return /^\d{9,18}$/.test(value) ? '' : 'Account number must be 9 to 18 digits.';
+        }
+        if (key === 'ifsc') {
+            if (!value) return 'IFSC is required.';
+            return /^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(value) ? '' : 'Enter a valid IFSC.';
+        }
+        return '';
+    }
+
+    function clearConnectorErrors() {
+        Object.keys(connectorInputs).forEach(function (key) {
+            setFieldError(connectorInputs[key], connectorErrors[key], false);
+            if (connectorErrors[key]) connectorErrors[key].hidden = true;
+        });
+    }
+
+    function validateConnector(showAll) {
+        if (!connectorSelected()) {
+            clearConnectorErrors();
+            return true;
+        }
+        var ok = true;
+        Object.keys(connectorInputs).forEach(function (key) {
+            var message = connectorMessage(key);
+            if (message) ok = false;
+            if (showAll || message === '' || (connectorErrors[key] && !connectorErrors[key].hidden)) {
+                if (connectorErrors[key]) {
+                    connectorErrors[key].textContent = message || connectorErrors[key].textContent;
+                    connectorErrors[key].hidden = !message;
+                }
+                markInvalid(connectorInputs[key], !!message);
+            }
+        });
+        return ok;
+    }
+
+    function markInvalid(el, invalid) {
+        if (!el) return;
+        var box = el.nextElementSibling;
+        var selection = box && box.classList.contains('select2-container')
+            ? box.querySelector('.select2-selection')
+            : null;
+        if (selection) selection.classList.toggle('is-invalid', invalid);
+        el.classList.toggle('is-invalid', invalid);
+    }
+
+    function setFieldError(el, errorEl, invalid) {
+        if (errorEl) errorEl.hidden = !invalid;
+        markInvalid(el, invalid);
+    }
+
+    function syncFieldErrors() {
+        if (source.value) setFieldError(source, sourceError, false);
+        if (branch && branch.value) setFieldError(branch, branchError, false);
+        syncConnectorFields();
+        if (connectorSelected()) validateConnector(false);
+    }
+
+    function validateForm() {
+        var sourceMissing = !source.value;
+        var branchMissing = !!branch && !branch.value;
+        setFieldError(source, sourceError, sourceMissing);
+        setFieldError(branch, branchError, branchMissing);
+        var connectorOk = validateConnector(true);
+        return !sourceMissing && !branchMissing && connectorOk;
+    }
+
+    function bindSelect(el, placeholder) {
+        if (!$ || !el || !modal) return;
+        var $el = $(el);
+        if ($el.hasClass('select2-hidden-accessible')) {
+            try { $el.select2('destroy'); } catch (e) {}
+        }
+        if (window.IsarvaSelect2) {
+            window.IsarvaSelect2.initOne(el, modal);
+        }
+        $el.off('select2:select.selectCase select2:clear.selectCase select2:open.selectCase')
+            .on('select2:select.selectCase select2:clear.selectCase', syncFieldErrors)
+            .on('select2:open.selectCase', function () {
+                var field = modal.querySelector('.select2-container--open .select2-search__field');
+                if (field) field.setAttribute('placeholder', placeholder);
+            });
+    }
+
+    source.addEventListener('change', syncFieldErrors);
+    if (branch) branch.addEventListener('change', syncFieldErrors);
+    Object.keys(connectorInputs).forEach(function (key) {
+        var input = connectorInputs[key];
+        if (!input) return;
+        input.addEventListener('input', function () {
+            if (key === 'phone' || key === 'account') {
+                input.value = input.value.replace(/\D+/g, '').slice(0, key === 'phone' ? 10 : 18);
+            }
+            if (key === 'ifsc') input.value = input.value.toUpperCase().replace(/\s+/g, '').slice(0, 11);
+            if (connectorErrors[key] && !connectorErrors[key].hidden) validateConnector(false);
+        });
+    });
+    syncConnectorFields();
+    form.addEventListener('submit', function (e) {
+        if (!validateForm()) e.preventDefault();
+    });
+    if ($) {
+        $(source).on('select2:select select2:clear', syncFieldErrors);
+        if (branch) $(branch).on('select2:select select2:clear', syncFieldErrors);
+        if (modal) {
+            $(modal).on('shown.bs.modal', function () {
+                bindSelect(source, 'Search source');
+                bindSelect(branch, 'Search branch');
+                syncFieldErrors();
+            });
+            $(modal).on('hidden.bs.modal', function () {
+                setFieldError(source, sourceError, false);
+                setFieldError(branch, branchError, false);
+                clearConnectorErrors();
+                syncConnectorFields();
+            });
+        }
+    }
+    if ((sourceError && !sourceError.hidden) || (branchError && !branchError.hidden)) {
+        markInvalid(source, sourceError && !sourceError.hidden);
+        markInvalid(branch, branchError && !branchError.hidden);
+    }
+
+    if (modal && window.bootstrap && {{ $errors->hasAny(['case_source', 'goal_org_unit_id', 'connector_name', 'connector_email', 'connector_phone', 'connector_bank_name', 'connector_account_number', 'connector_ifsc', 'connector_bank_branch']) ? 'true' : 'false' }}) {
+        bootstrap.Modal.getOrCreateInstance(modal).show();
     }
 })(window.jQuery);
 </script>

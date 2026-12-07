@@ -312,6 +312,7 @@ class GoalLoanCaseController extends Controller
             ->get(['id', 'product_name']);
 
         $canCreate = auth()->user()->hasCrmPermission('edit_case_workspace_guard');
+        $createCaseNeedsBranch = $canCreate && $this->directCaseNeedsBranchSelect(auth()->user());
 
         $tabCounts = [
             'all' => (int) ($kpis['total'] ?? 0),
@@ -438,6 +439,7 @@ class GoalLoanCaseController extends Controller
             'branches',
             'products',
             'canCreate',
+            'createCaseNeedsBranch',
             'tab',
             'tabs',
             'perPage',
@@ -884,6 +886,222 @@ class GoalLoanCaseController extends Controller
         $request->merge(['goal_loan_lead_id' => $lead->id]);
 
         return $this->store($request);
+    }
+
+    public function storeDirect(Request $request)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+
+        $sources = [
+            'direct' => ['code' => 'direct_source', 'label' => 'Direct Source'],
+            'connector' => ['code' => 'connector_source', 'label' => 'Connector Source'],
+            'distributor' => ['code' => 'distributor_source', 'label' => 'Distribution/Aggregator Source'],
+        ];
+
+        $user = auth()->user();
+        $scope = $this->scopedOrgIds();
+        $needsBranch = $this->directCaseNeedsBranchSelect($user);
+
+        $isConnector = $request->input('case_source') === 'connector';
+        if (trim((string) $request->input('connector_email')) === '') {
+            $request->merge(['connector_email' => null]);
+        }
+        $data = $request->validate([
+            'case_source' => 'required|in:direct,connector,distributor',
+            'goal_org_unit_id' => ($needsBranch ? 'required' : 'nullable') . '|integer',
+            'connector_name' => ($isConnector ? 'required' : 'nullable') . '|string|max:150',
+            'connector_email' => 'nullable|email|max:150',
+            'connector_phone' => $isConnector ? PhoneNumber::mobileRules(true) : ['nullable', 'string'],
+            'connector_bank_name' => ($isConnector ? 'required' : 'nullable') . '|string|max:150',
+            'connector_account_number' => ($isConnector ? 'required' : 'nullable') . '|string|regex:/^\d{9,18}$/',
+            'connector_ifsc' => ($isConnector ? 'required' : 'nullable') . '|string|regex:/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/',
+            'connector_bank_branch' => 'nullable|string|max:150',
+        ], array_merge([
+            'case_source.required' => 'Select a source to create the case.',
+            'case_source.in' => 'Select a valid source.',
+            'goal_org_unit_id.required' => 'Select a branch to create the case.',
+            'connector_name.required' => 'Connector name is required.',
+            'connector_email.email' => 'Enter a valid email.',
+            'connector_bank_name.required' => 'Bank name is required.',
+            'connector_account_number.required' => 'Account number is required.',
+            'connector_account_number.regex' => 'Account number must be 9 to 18 digits.',
+            'connector_ifsc.required' => 'IFSC is required.',
+            'connector_ifsc.regex' => 'Enter a valid IFSC.',
+        ], array_merge(PhoneNumber::messages('connector_phone'), [
+            'connector_phone.required' => 'Phone number is required.',
+        ])));
+
+        $source = $sources[$data['case_source']];
+        $connector = null;
+        if ($data['case_source'] === 'connector') {
+            $connector = [
+                'name' => trim((string) $data['connector_name']),
+                'email' => strtolower(trim((string) ($data['connector_email'] ?? ''))),
+                'phone' => trim((string) $data['connector_phone']),
+                'bank_name' => trim((string) $data['connector_bank_name']),
+                'account_number' => preg_replace('/\s+/', '', (string) $data['connector_account_number']),
+                'ifsc' => strtoupper(preg_replace('/\s+/', '', (string) $data['connector_ifsc'])),
+                'branch' => trim((string) ($data['connector_bank_branch'] ?? '')),
+            ];
+        }
+        $branchId = $needsBranch
+            ? $this->directCaseSelectedBranchId((int) $data['goal_org_unit_id'], $scope)
+            : $this->directCaseBranchId($user, $scope);
+
+        if ($needsBranch && ! $branchId) {
+            return back()->withInput()->withErrors([
+                'goal_org_unit_id' => 'Select a branch in your scope.',
+            ]);
+        }
+        $ownerId = (int) $user->id;
+        $bmId = $branchId ? $this->defaultBmForBranch($branchId, $scope)?->id : null;
+        $now = now();
+
+        $case = DB::transaction(function () use ($source, $branchId, $ownerId, $bmId, $now, $connector) {
+            $lead = GoalLoanLead::create([
+                'ref_no' => 'LD-' . $now->format('ymd') . '-' . Str::upper(Str::random(4)),
+                'customer_name' => 'New Customer',
+                'mobile' => null,
+                'source' => $source['code'],
+                'lead_type' => 'immediate',
+                'status' => 'Qualified',
+                'consent_recorded' => false,
+                'goal_org_unit_id' => $branchId,
+                'created_by' => auth()->id(),
+                'assigned_to' => $ownerId,
+                'assigned_by' => auth()->id(),
+                'assigned_at' => $now,
+            ]);
+
+            GoalLoanLeadEvent::record(
+                $lead,
+                'status_change',
+                'Lead Created',
+                'Created with case · Source: ' . $source['label'],
+                ['from_status' => null, 'to_status' => 'Qualified']
+            );
+
+            $case = GoalLoanCase::create([
+                'case_no' => 'CS-' . $now->format('ymd') . '-' . Str::upper(Str::random(4)),
+                'goal_loan_lead_id' => $lead->id,
+                'goal_org_unit_id' => $branchId,
+                'owner_id' => $ownerId,
+                'status' => 'Draft',
+                'customer_name' => 'New Customer',
+                'mobile' => null,
+                'customer_details' => array_filter([
+                    'customer_ref' => $this->customerRefForLead($lead),
+                    'lead_ref' => $lead->ref_no,
+                    'lead_source' => $source['code'],
+                    'case_source' => $source['code'],
+                    'case_source_label' => $source['label'],
+                    'branch_manager_id' => $bmId,
+                    'connector' => $connector,
+                ], fn ($v) => $v !== null && $v !== ''),
+                'bm_reco' => [
+                    'approval_status' => 'Draft',
+                    'status' => 'Draft',
+                ],
+            ]);
+
+            GoalCaseAudit::record($case, 'created', 'Case created', auth()->user(), [
+                'to' => $case->case_no,
+                'meta' => [
+                    'lead_id' => $lead->id,
+                    'case_source' => $source['code'],
+                ],
+            ]);
+
+            GoalLoanLeadEvent::record(
+                $lead,
+                'case',
+                'Case Created · ' . $case->case_no,
+                'Loan case created from ' . $source['label'],
+                [
+                    'from_status' => $lead->status,
+                    'to_status' => $lead->status,
+                    'meta' => [
+                        'case_id' => $case->id,
+                        'case_no' => $case->case_no,
+                        'case_origin' => 'direct_case',
+                        'case_source' => $source['code'],
+                    ],
+                ]
+            );
+
+            return $case;
+        });
+
+        return redirect()
+            ->route('goal.cases.show', ['case' => $case, 'tab' => 'customer'])
+            ->with('success', 'Case ' . $case->case_no . ' created. Continue on the Customer tab.');
+    }
+
+    protected function caseHasConnectorDetails(GoalLoanCase $case): bool
+    {
+        $connector = data_get($case->customer_details, 'connector');
+        if (! is_array($connector)) {
+            return false;
+        }
+
+        foreach (['name', 'email', 'phone', 'bank_name', 'account_number', 'ifsc'] as $key) {
+            if (trim((string) ($connector[$key] ?? '')) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function directCaseNeedsBranchSelect(User $user): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+
+        return in_array($roleKey, ['md', 'ceo', 'rd', 'cluster'], true);
+    }
+
+    protected function directCaseSelectedBranchId(int $branchId, array $scope): ?int
+    {
+        if ($branchId <= 0) {
+            return null;
+        }
+
+        $branch = GoalOrgUnit::query()
+            ->ofType('branch')
+            ->active()
+            ->whereKey($branchId)
+            ->when($scope !== [], fn ($q) => $q->whereIn('id', $scope))
+            ->first();
+
+        return $branch ? (int) $branch->id : null;
+    }
+
+    protected function directCaseBranchId(User $user, array $scope): ?int
+    {
+        $ownBranchId = (int) ($user->goal_org_unit_id ?? 0);
+        if ($ownBranchId > 0) {
+            $ownBranch = GoalOrgUnit::query()
+                ->ofType('branch')
+                ->whereKey($ownBranchId)
+                ->when($scope !== [], fn ($q) => $q->whereIn('id', $scope))
+                ->first();
+            if ($ownBranch) {
+                return (int) $ownBranch->id;
+            }
+        }
+
+        $branch = GoalOrgUnit::query()
+            ->ofType('branch')
+            ->active()
+            ->when($scope !== [], fn ($q) => $q->whereIn('id', $scope))
+            ->orderBy('name')
+            ->first();
+
+        return $branch ? (int) $branch->id : null;
     }
 
     public function store(Request $request)
@@ -1416,9 +1634,12 @@ class GoalLoanCaseController extends Controller
         $documentsFeatureEnabled = false;
         $workspaceTabs = [
             'overview' => ['label' => 'Overview', 'icon' => 'bi-grid'],
-            'customer' => ['label' => 'Customer', 'icon' => 'bi-person'],
-            'recommendation' => ['label' => 'Recommendation', 'icon' => 'bi-lightbulb'],
         ];
+        if ($this->caseHasConnectorDetails($case)) {
+            $workspaceTabs['connector'] = ['label' => 'Connector', 'icon' => 'bi-person-vcard'];
+        }
+        $workspaceTabs['customer'] = ['label' => 'Customer', 'icon' => 'bi-person'];
+        $workspaceTabs['recommendation'] = ['label' => 'Recommendation', 'icon' => 'bi-lightbulb'];
         if ($documentsFeatureEnabled) {
             $workspaceTabs['documents'] = ['label' => 'Documents', 'icon' => 'bi-file-earmark'];
         }

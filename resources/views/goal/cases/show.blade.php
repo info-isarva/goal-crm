@@ -1517,6 +1517,34 @@
                     </div>
                 </div>
             </div>
+            @php
+                $caseSourceRaw = data_get($case->customer_details, 'case_source')
+                    ?: data_get($case->customer_details, 'lead_source')
+                    ?: $case->lead?->source;
+                $caseSourceMap = [
+                    'direct_case' => 'Direct Source',
+                    'direct_source' => 'Direct Source',
+                    'connector_source' => 'Connector Source',
+                    'distributor_source' => 'Distribution/Aggregator Source',
+                    'vrm' => 'VRM Calling',
+                    'vrm_calling' => 'VRM Calling',
+                    'walk_in' => 'Walk-in',
+                    'referral' => 'Referral',
+                    'partner' => 'Partner',
+                    'digital' => 'Digital',
+                ];
+                $caseSourceLabel = data_get($case->customer_details, 'case_source_label')
+                    ?: ($caseSourceRaw
+                        ? ($caseSourceMap[strtolower((string) $caseSourceRaw)] ?? \Illuminate\Support\Str::title(str_replace('_', ' ', (string) $caseSourceRaw)))
+                        : '—');
+            @endphp
+            <div class="rb-item">
+                <i class="bi bi-diagram-3 rb-ico" aria-hidden="true"></i>
+                <div class="rb-text">
+                    <div class="rb-label">Source</div>
+                    <div class="rb-value"><span id="cwCaseSource">{{ $caseSourceLabel }}</span></div>
+                </div>
+            </div>
             <div class="rb-item">
                 <i class="bi bi-person rb-ico" aria-hidden="true"></i>
                 <div class="rb-text">
@@ -1661,6 +1689,12 @@
         $empTypeVal = $emp['type_applicant'] ?? ($cd['employment_type'] ?? '—');
         $incomeVal = $fmtInr($emp['income_applicant'] ?? ($cd['monthly_income'] ?? null));
         $amountVal = $fmtInr($case->loan_amount);
+        $connector = is_array($cd['connector'] ?? null) ? $cd['connector'] : [];
+        $hasConnectorDetails = ! empty($workspaceTabs['connector']);
+        $connectorPhoneDigits = preg_replace('/\D+/', '', (string) ($connector['phone'] ?? ''));
+        $connectorPhoneDisplay = strlen($connectorPhoneDigits) === 10
+            ? ('+91 '.substr($connectorPhoneDigits, 0, 5).' '.substr($connectorPhoneDigits, 5))
+            : trim((string) ($connector['phone'] ?? ''));
     @endphp
     <div class="cw-pane {{ $activeTab === 'overview' ? 'active' : '' }}" data-pane="overview">
         <div class="overview-grid">
@@ -1930,10 +1964,15 @@
                         'referral' => 'Referral',
                         'partner' => 'Partner',
                         'digital' => 'Digital',
+                        'direct_case' => 'Direct Source',
+                        'direct_source' => 'Direct Source',
+                        'connector_source' => 'Connector Source',
+                        'distributor_source' => 'Distribution/Aggregator Source',
                     ];
-                    $leadSourceLabel = $leadSourceRaw
-                        ? ($leadSourceMap[strtolower((string) $leadSourceRaw)] ?? \Illuminate\Support\Str::title(str_replace('_', ' ', (string) $leadSourceRaw)))
-                        : '—';
+                    $leadSourceLabel = data_get($cd, 'case_source_label')
+                        ?: ($leadSourceRaw
+                            ? ($leadSourceMap[strtolower((string) $leadSourceRaw)] ?? \Illuminate\Support\Str::title(str_replace('_', ' ', (string) $leadSourceRaw)))
+                            : '—');
                     $ownerDisplay = $case->owner ? ($roleLabel($case->owner).' - '.$case->owner->name) : '—';
                     $bmDisplay = $branchManager ? ($roleLabel($branchManager).' - '.$branchManager->name) : '—';
                     $queryOwner = $openQuery?->responsible
@@ -2167,8 +2206,109 @@
         </div>
     </div>
 
+    @if($hasConnectorDetails)
+    {{-- ===================== CONNECTOR ===================== --}}
+    <div class="cw-pane {{ $activeTab === 'connector' ? 'active' : '' }}" data-pane="connector">
+        <div class="sec-card detail-card">
+            <div class="sec-head">
+                <div class="sec-head-left">
+                    <span class="sec-ico"><i class="bi bi-person-vcard"></i></span>
+                    <div>
+                        <h6>Connector Details</h6>
+                    </div>
+                </div>
+            </div>
+            <div class="sec-body">
+                <div class="detail-grid">
+                    <div class="detail-col" data-section="Connector">
+                        <div class="detail-row {{ $cwBlank($connector['name'] ?? '') ? 'is-empty' : '' }}">
+                            <div class="d-label">Name</div><div class="d-sep">:</div>
+                            <div class="d-value is-strong">{{ trim((string) ($connector['name'] ?? '')) ?: '—' }}</div>
+                        </div>
+                        <div class="detail-row {{ $cwBlank($connector['email'] ?? '') ? 'is-empty' : '' }}">
+                            <div class="d-label">Email</div><div class="d-sep">:</div>
+                            <div class="d-value">
+                                @if(! $cwBlank($connector['email'] ?? ''))
+                                    <a href="mailto:{{ $connector['email'] }}">{{ $connector['email'] }}</a>
+                                @else
+                                    —
+                                @endif
+                            </div>
+                        </div>
+                        <div class="detail-row {{ $cwBlank($connectorPhoneDisplay) ? 'is-empty' : '' }}">
+                            <div class="d-label">Phone no</div><div class="d-sep">:</div>
+                            <div class="d-value">
+                                @if($connectorPhoneDigits !== '')
+                                    <a href="tel:+91{{ $connectorPhoneDigits }}">{{ $connectorPhoneDisplay }}</a>
+                                @else
+                                    —
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                    <div class="detail-col" data-section="Bank">
+                        <div class="detail-row {{ $cwBlank($connector['bank_name'] ?? '') ? 'is-empty' : '' }}">
+                            <div class="d-label">Bank name</div><div class="d-sep">:</div>
+                            <div class="d-value">{{ trim((string) ($connector['bank_name'] ?? '')) ?: '—' }}</div>
+                        </div>
+                        <div class="detail-row {{ $cwBlank($connector['account_number'] ?? '') ? 'is-empty' : '' }}">
+                            <div class="d-label">Account number</div><div class="d-sep">:</div>
+                            <div class="d-value">{{ trim((string) ($connector['account_number'] ?? '')) ?: '—' }}</div>
+                        </div>
+                        <div class="detail-row {{ $cwBlank($connector['ifsc'] ?? '') ? 'is-empty' : '' }}">
+                            <div class="d-label">IFSC</div><div class="d-sep">:</div>
+                            <div class="d-value">{{ trim((string) ($connector['ifsc'] ?? '')) ?: '—' }}</div>
+                        </div>
+                        <div class="detail-row {{ $cwBlank($connector['branch'] ?? '') ? 'is-empty' : '' }}">
+                            <div class="d-label">Branch</div><div class="d-sep">:</div>
+                            <div class="d-value">{{ trim((string) ($connector['branch'] ?? '')) ?: '—' }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    @endif
+
     {{-- ===================== CUSTOMER ===================== --}}
     <div class="cw-pane {{ $activeTab === 'customer' ? 'active' : '' }}" data-pane="customer">
+        @if($hasConnectorDetails)
+            <div class="sec-card detail-card" style="margin-bottom:12px">
+                <div class="sec-head">
+                    <div class="sec-head-left">
+                        <span class="sec-ico"><i class="bi bi-person-vcard"></i></span>
+                        <div>
+                            <h6>Connector</h6>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-link-cw" data-cw-tab-jump="connector">View connector</button>
+                </div>
+                <div class="sec-body">
+                    <div class="detail-grid">
+                        <div class="detail-col">
+                            <div class="detail-row">
+                                <div class="d-label">Name</div><div class="d-sep">:</div>
+                                <div class="d-value is-strong">{{ trim((string) ($connector['name'] ?? '')) ?: '—' }}</div>
+                            </div>
+                            <div class="detail-row">
+                                <div class="d-label">Phone no</div><div class="d-sep">:</div>
+                                <div class="d-value">{{ $connectorPhoneDisplay !== '' ? $connectorPhoneDisplay : '—' }}</div>
+                            </div>
+                        </div>
+                        <div class="detail-col">
+                            <div class="detail-row">
+                                <div class="d-label">Email</div><div class="d-sep">:</div>
+                                <div class="d-value">{{ trim((string) ($connector['email'] ?? '')) ?: '—' }}</div>
+                            </div>
+                            <div class="detail-row">
+                                <div class="d-label">Bank</div><div class="d-sep">:</div>
+                                <div class="d-value">{{ trim((string) ($connector['bank_name'] ?? '')) ?: '—' }}{{ !empty($connector['account_number']) ? ' · '.$connector['account_number'] : '' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
         <form method="POST" action="{{ route('goal.cases.workspace', $case) }}" id="cwWorkspaceForm" class="js-cw-ajax-save" data-no-loader novalidate>
             @csrf
             <input type="hidden" name="cw_tab" value="customer" data-cw-fixed-tab="1">
