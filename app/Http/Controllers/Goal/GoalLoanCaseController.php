@@ -1037,6 +1037,17 @@ class GoalLoanCaseController extends Controller
             ->with('success', 'Case ' . $case->case_no . ' created. Continue on the Customer tab.');
     }
 
+    protected function isDirectWorkspaceCase(GoalLoanCase $case): bool
+    {
+        $source = strtolower((string) (
+            data_get($case->customer_details, 'case_source')
+            ?: data_get($case->customer_details, 'lead_source')
+            ?: ($case->lead->source ?? '')
+        ));
+
+        return in_array($source, ['direct_source', 'connector_source', 'distributor_source', 'direct_case'], true);
+    }
+
     protected function caseHasConnectorDetails(GoalLoanCase $case): bool
     {
         $connector = data_get($case->customer_details, 'connector');
@@ -1949,6 +1960,7 @@ class GoalLoanCaseController extends Controller
             'mobile' => PhoneNumber::mobileRules(true),
             'product' => 'nullable|string|max:100',
             'loan_amount' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'consent_recorded' => 'nullable|boolean',
             'lender_name' => 'nullable|string|max:150',
             'application_ref' => 'nullable|string|max:100',
             'customer_details' => 'nullable|array',
@@ -1974,7 +1986,25 @@ class GoalLoanCaseController extends Controller
             'customer_name.required' => 'Customer name is required.',
             'loan_amount.numeric' => 'Enter a valid requested amount.',
             'loan_amount.min' => 'Requested amount must be zero or greater.',
+            'consent_recorded.boolean' => 'Consent recorded is required.',
         ], PhoneNumber::messages('mobile'), PhoneNumber::messages('customer_details.applicant.mobile'), PhoneNumber::messages('customer_details.co_applicant.mobile')));
+
+        if ((string) ($data['cw_tab'] ?? $request->input('cw_tab', '')) === 'customer') {
+            $customerErrors = [];
+            if (trim((string) ($data['product'] ?? '')) === '') {
+                $customerErrors['product'] = 'Product is required.';
+            }
+            if (($data['loan_amount'] ?? null) === null || (float) $data['loan_amount'] <= 0) {
+                $customerErrors['loan_amount'] = 'Requested amount is required.';
+            }
+            $case->loadMissing('lead:id,source,consent_recorded');
+            if ($this->isDirectWorkspaceCase($case) && ! $request->boolean('consent_recorded')) {
+                $customerErrors['consent_recorded'] = 'Consent recorded is required.';
+            }
+            if ($customerErrors !== []) {
+                return $this->workspaceValidationError($request, $customerErrors, 'customer');
+            }
+        }
 
         // Use the full posted customer_details payload. $request->validate() / validated()
         // drops nested keys that are not listed in the rules (e.g. father_name, employment),
@@ -2073,6 +2103,16 @@ class GoalLoanCaseController extends Controller
             'loan_amount' => (string) $case->loan_amount,
         ];
 
+        if ((string) ($data['cw_tab'] ?? $request->input('cw_tab', '')) === 'customer' && $this->isDirectWorkspaceCase($case) && $request->boolean('consent_recorded')) {
+            $prevConsent = data_get($mergedCd, 'consent');
+            if (! is_array($prevConsent) || empty($prevConsent['recorded'])) {
+                $mergedCd['consent'] = [
+                    'recorded' => true,
+                    'recorded_at' => now()->toIso8601String(),
+                    'recorded_by' => auth()->id(),
+                ];
+            }
+        }
         $case->customer_details = $mergedCd;
         $prevEquifax = data_get($case->bm_reco, 'equifax');
         $prevBm = is_array($case->bm_reco) ? $case->bm_reco : [];
@@ -3363,6 +3403,10 @@ class GoalLoanCaseController extends Controller
         }
         if ($case->loan_amount !== null && (string) ($lead->loan_amount ?? '') !== (string) $case->loan_amount) {
             $lead->loan_amount = $case->loan_amount;
+            $dirty = true;
+        }
+        if (! empty(data_get($case->customer_details, 'consent.recorded')) && ! $lead->consent_recorded) {
+            $lead->consent_recorded = true;
             $dirty = true;
         }
 

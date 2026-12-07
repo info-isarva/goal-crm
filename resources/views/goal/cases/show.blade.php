@@ -142,6 +142,9 @@
 .cw-page .cw-select.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
 .cw-page .cw-input-group.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
 .cw-page .select2-container .select2-selection.is-invalid{border-color:#f87171 !important}
+.cw-page .cw-consent-check{cursor:pointer;justify-content:flex-start}
+.cw-page .cw-consent-check input{width:16px;height:16px;margin:0;flex:0 0 auto;accent-color:var(--theme-primary)}
+.cw-page .cw-consent-check.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
 .cw-page .cw-actions .dropdown{position:relative;z-index:30}
 .cw-page .cw-actions .dropdown-menu{z-index:40;min-width:220px}
 .cw-page .cw-table-card .table-responsive,
@@ -2748,6 +2751,7 @@
             markInvalid(control);
 
             var host = control.closest('.cw-field-row')
+                || control.closest('.cw-case-info-grid > div')
                 || control.closest('.cw-emp-row > div')
                 || control.closest('.mb-3')
                 || control.closest('.col-md-6')
@@ -3117,6 +3121,30 @@
             return false;
         }
 
+        function validateCustomerCaseInfo(form) {
+            if (!form || form.id !== 'cwWorkspaceForm') return true;
+            var errors = {};
+            var product = form.querySelector('[name="product"]');
+            var amount = form.querySelector('[name="loan_amount"]');
+            var consent = form.querySelector('[name="consent_recorded"]');
+            if (product && String(product.value || '').trim() === '') {
+                errors.product = 'Product is required.';
+            }
+            var rawAmount = amount ? String(amount.value || '').replace(/[^\d.]/g, '') : '';
+            var amountValue = rawAmount === '' ? NaN : Number(rawAmount);
+            if (!amount || !isFinite(amountValue) || amountValue <= 0) {
+                errors.loan_amount = 'Requested amount is required.';
+            }
+            if (consent && !consent.checked) {
+                errors.consent_recorded = 'Consent recorded is required.';
+            }
+            if (Object.keys(errors).length) {
+                applyErrors(form, errors);
+                return false;
+            }
+            return true;
+        }
+
         function submitAjaxForm(form) {
             if (form.id === 'cwWorkspaceForm') {
                 var nameEl = form.querySelector('[name="customer_details[applicant][name]"]');
@@ -3125,6 +3153,10 @@
                 var hiddenMob = document.getElementById('cw_mobile');
                 if (nameEl && hiddenName && nameEl.value) hiddenName.value = nameEl.value;
                 if (mobEl && hiddenMob && mobEl.value) hiddenMob.value = mobEl.value;
+            }
+
+            if (!validateCustomerCaseInfo(form)) {
+                return;
             }
 
             if (!validateRecommendedAmount(form)) {
@@ -3262,6 +3294,21 @@
             });
         });
     })();
+
+    var consentBox = document.getElementById('cwConsentRecorded');
+    if (consentBox) {
+        var syncConsentCheck = function () {
+            var wrap = consentBox.closest('.cw-consent-check');
+            var label = wrap ? wrap.querySelector('span') : null;
+            if (label) label.textContent = consentBox.checked ? 'Consent recorded' : 'Not recorded';
+            if (wrap) {
+                wrap.classList.toggle('cw-consent-ok', consentBox.checked);
+                wrap.classList.toggle('cw-consent-warn', !consentBox.checked);
+            }
+        };
+        consentBox.addEventListener('change', syncConsentCheck);
+        syncConsentCheck();
+    }
 
     var custLayout = document.getElementById('cwCustomerLayout');
     if (custLayout) {

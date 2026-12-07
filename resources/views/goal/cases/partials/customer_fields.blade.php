@@ -3,6 +3,15 @@
         ? ('Recorded · ' . ($consent['recorded_at'] ?? ''))
         : ($case->lead?->consent_recorded ? 'Recorded on lead' : 'Not recorded');
     $consentOk = $consentText !== 'Not recorded';
+    $caseSourceKey = strtolower((string) (
+        data_get($cd, 'case_source')
+        ?: data_get($cd, 'lead_source')
+        ?: ($case->lead->source ?? '')
+    ));
+    $isDirectCase = in_array($caseSourceKey, ['direct_source', 'connector_source', 'distributor_source', 'direct_case'], true);
+    $consentChecked = old('consent_recorded') !== null
+        ? (bool) old('consent_recorded')
+        : ($consentOk || $isDirectCase);
     $reqMap = \App\Services\Goal\GoalCaseRequiredFields::map();
     $isReq = fn (string $key) => ! empty($reqMap[$key]);
     $reqMark = fn (string $key) => $isReq($key) ? ' <span class="text-red-500">*</span>' : '';
@@ -238,6 +247,98 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Case Information (Product · Amount · Contact · Consent) --}}
+    <div class="cw-card-tw">
+        <div class="cw-card-head border-b border-slate-100">
+            <span class="cw-ico"><i class="bi bi-layers"></i></span>
+            <h6 class="cw-card-title">Case Information</h6>
+        </div>
+        <div class="cw-case-info-grid">
+            <div>
+                <label class="cw-label">Product <span class="text-red-500">*</span></label>
+                @php
+                    $productOptions = collect($products ?? []);
+                    $selectedProduct = old('product', $case->product);
+                    $selectedInMaster = $selectedProduct
+                        && $productOptions->contains(fn ($p) => $p->product_name === $selectedProduct);
+                @endphp
+                <select class="cw-select cw-product-input js-select2" name="product" data-search="false" data-allow-clear="false" required {{ $dis }}>
+                    <option value="">Select product</option>
+                    @foreach($productOptions as $p)
+                        <option value="{{ $p->product_name }}" @selected($selectedInMaster && $selectedProduct === $p->product_name)>{{ $p->product_name }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="cw-label">Requested Amount <span class="text-red-500">*</span></label>
+                @php
+                    $caseAmt = \App\Helpers\MoneyFormatter::parseAmount(old('loan_amount', $case->loan_amount));
+                    $leadAmt = \App\Helpers\MoneyFormatter::parseAmount($case->lead->loan_amount ?? null);
+                    if ($caseAmt === null || $caseAmt <= 0) {
+                        $caseAmt = ($leadAmt !== null && $leadAmt > 0) ? $leadAmt : null;
+                    }
+                    $requestedAmount = $caseAmt !== null
+                        ? \App\Helpers\MoneyFormatter::formatIndian($caseAmt, 2)
+                        : '';
+                    $leadAmountAttr = ($leadAmt !== null && $leadAmt > 0)
+                        ? \App\Helpers\MoneyFormatter::formatIndian($leadAmt, 2)
+                        : '';
+                @endphp
+                <div class="cw-input-group">
+                    <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
+                    <input type="text" inputmode="decimal" data-decimals="2"
+                           class="cw-input js-decimal" name="loan_amount" id="cwRequestedAmount"
+                           value="{{ $requestedAmount }}"
+                           data-lead-amount="{{ $leadAmountAttr }}"
+                           placeholder="Enter requested amount" required {{ $ro }}>
+                </div>
+            </div>
+            <div>
+                <label class="cw-label">Preferred Contact Time</label>
+                @php
+                    $pctVal = old('customer_details.preferred_contact_time', $cd['preferred_contact_time'] ?? '');
+                    $pctFrom = old('customer_details.preferred_contact_from', '');
+                    $pctTo = old('customer_details.preferred_contact_to', '');
+                    if ($pctVal && str_contains((string) $pctVal, ' - ') && ($pctFrom === '' || $pctTo === '')) {
+                        [$pctFrom, $pctTo] = array_map('trim', explode(' - ', (string) $pctVal, 2));
+                    } elseif ($pctVal && $pctFrom === '' && $pctTo === '') {
+                        $pctFrom = (string) $pctVal;
+                    }
+                @endphp
+                <input type="hidden" name="customer_details[preferred_contact_time]" id="cw_preferred_contact_time" value="{{ $pctVal }}">
+                <div class="cw-pct-row">
+                    <div class="cw-input-group">
+                        <span class="cw-input-group-ico"><i class="bi bi-clock"></i></span>
+                        <input type="text" class="cw-input js-timepicker" id="cw_preferred_contact_from"
+                               value="{{ $pctFrom }}" placeholder="From" autocomplete="off"
+                               data-minute-increment="15" {{ $ro }}>
+                    </div>
+                    <span class="cw-pct-sep">–</span>
+                    <div class="cw-input-group">
+                        <span class="cw-input-group-ico"><i class="bi bi-clock"></i></span>
+                        <input type="text" class="cw-input js-timepicker" id="cw_preferred_contact_to"
+                               value="{{ $pctTo }}" placeholder="To" autocomplete="off"
+                               data-minute-increment="15" {{ $ro }}>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <label class="cw-label">Consent @if($isDirectCase)<span class="text-red-500">*</span>@endif</label>
+                @if($isDirectCase)
+                    <label class="cw-consent cw-consent-check {{ $consentChecked ? 'cw-consent-ok' : 'cw-consent-warn' }}" for="cwConsentRecorded">
+                        <input type="checkbox" name="consent_recorded" id="cwConsentRecorded" value="1" @checked($consentChecked) {{ $dis }} required>
+                        <span>{{ $consentChecked ? 'Consent recorded' : 'Not recorded' }}</span>
+                    </label>
+                @else
+                    <div class="cw-consent {{ $consentOk ? 'cw-consent-ok' : 'cw-consent-warn' }}">
+                        @if($consentOk)<i class="bi bi-check-circle-fill"></i>@else<i class="bi bi-exclamation-circle"></i>@endif
+                        <span>{{ $consentText }}</span>
+                    </div>
+                @endif
             </div>
         </div>
     </div>
@@ -586,91 +687,6 @@
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Case Information (Product · Amount · Contact · Consent) --}}
-    <div class="cw-card-tw">
-        <div class="cw-card-head border-b border-slate-100">
-            <span class="cw-ico"><i class="bi bi-layers"></i></span>
-            <h6 class="cw-card-title">Case Information</h6>
-        </div>
-        <div class="cw-case-info-grid">
-            <div>
-                <label class="cw-label">Product</label>
-                @php
-                    $productOptions = collect($products ?? []);
-                    $selectedProduct = old('product', $case->product);
-                    $selectedInMaster = $selectedProduct
-                        && $productOptions->contains(fn ($p) => $p->product_name === $selectedProduct);
-                @endphp
-                <select class="cw-select cw-product-input js-select2" name="product" data-search="false" data-allow-clear="false" {{ $dis }}>
-                    <option value="">Select product</option>
-                    @foreach($productOptions as $p)
-                        <option value="{{ $p->product_name }}" @selected($selectedInMaster && $selectedProduct === $p->product_name)>{{ $p->product_name }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label class="cw-label">Requested Amount</label>
-                @php
-                    $caseAmt = \App\Helpers\MoneyFormatter::parseAmount(old('loan_amount', $case->loan_amount));
-                    $leadAmt = \App\Helpers\MoneyFormatter::parseAmount($case->lead->loan_amount ?? null);
-                    if ($caseAmt === null || $caseAmt <= 0) {
-                        $caseAmt = ($leadAmt !== null && $leadAmt > 0) ? $leadAmt : null;
-                    }
-                    $requestedAmount = $caseAmt !== null
-                        ? \App\Helpers\MoneyFormatter::formatIndian($caseAmt, 2)
-                        : '';
-                    $leadAmountAttr = ($leadAmt !== null && $leadAmt > 0)
-                        ? \App\Helpers\MoneyFormatter::formatIndian($leadAmt, 2)
-                        : '';
-                @endphp
-                <div class="cw-input-group">
-                    <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                    <input type="text" inputmode="decimal" data-decimals="2"
-                           class="cw-input js-decimal" name="loan_amount" id="cwRequestedAmount"
-                           value="{{ $requestedAmount }}"
-                           data-lead-amount="{{ $leadAmountAttr }}"
-                           placeholder="From lead loan amount" {{ $ro }}>
-                </div>
-            </div>
-            <div>
-                <label class="cw-label">Preferred Contact Time</label>
-                @php
-                    $pctVal = old('customer_details.preferred_contact_time', $cd['preferred_contact_time'] ?? '');
-                    $pctFrom = old('customer_details.preferred_contact_from', '');
-                    $pctTo = old('customer_details.preferred_contact_to', '');
-                    if ($pctVal && str_contains((string) $pctVal, ' - ') && ($pctFrom === '' || $pctTo === '')) {
-                        [$pctFrom, $pctTo] = array_map('trim', explode(' - ', (string) $pctVal, 2));
-                    } elseif ($pctVal && $pctFrom === '' && $pctTo === '') {
-                        $pctFrom = (string) $pctVal;
-                    }
-                @endphp
-                <input type="hidden" name="customer_details[preferred_contact_time]" id="cw_preferred_contact_time" value="{{ $pctVal }}">
-                <div class="cw-pct-row">
-                    <div class="cw-input-group">
-                        <span class="cw-input-group-ico"><i class="bi bi-clock"></i></span>
-                        <input type="text" class="cw-input js-timepicker" id="cw_preferred_contact_from"
-                               value="{{ $pctFrom }}" placeholder="From" autocomplete="off"
-                               data-minute-increment="15" {{ $ro }}>
-                    </div>
-                    <span class="cw-pct-sep">–</span>
-                    <div class="cw-input-group">
-                        <span class="cw-input-group-ico"><i class="bi bi-clock"></i></span>
-                        <input type="text" class="cw-input js-timepicker" id="cw_preferred_contact_to"
-                               value="{{ $pctTo }}" placeholder="To" autocomplete="off"
-                               data-minute-increment="15" {{ $ro }}>
-                    </div>
-                </div>
-            </div>
-            <div>
-                <label class="cw-label">Consent</label>
-                <div class="cw-consent {{ $consentOk ? 'cw-consent-ok' : 'cw-consent-warn' }}">
-                    @if($consentOk)<i class="bi bi-check-circle-fill"></i>@else<i class="bi bi-exclamation-circle"></i>@endif
-                    <span>{{ $consentText }}</span>
                 </div>
             </div>
         </div>
