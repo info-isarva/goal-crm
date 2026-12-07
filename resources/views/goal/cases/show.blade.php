@@ -89,7 +89,8 @@
         if ($n === null || $n === '') {
             return '—';
         }
-        $num = (float) $n;
+        $parsed = \App\Helpers\MoneyFormatter::parseAmount($n);
+        $num = $parsed === null ? 0.0 : $parsed;
         $neg = $num < 0;
         $num = abs($num);
         $int = (string) (int) floor($num);
@@ -2842,7 +2843,9 @@
             var el = form.querySelector('[name="bm_reco[profile][' + party + '][' + key + ']"]');
             if (!el) return;
             var str = String(value);
-            if (el._flatpickr) {
+            if (el.classList.contains('js-decimal') && window.DecimalInput && typeof DecimalInput.setValue === 'function') {
+                DecimalInput.setValue(el, str, { forceDecimals: true });
+            } else if (el._flatpickr) {
                 try { el._flatpickr.setDate(str || null, true); } catch (e) { el.value = str; }
             } else {
                 el.value = str;
@@ -3070,6 +3073,7 @@
                 if (hiddenMob && payload.mobile) hiddenMob.value = payload.mobile;
                 var banner = recoForm.querySelector('.cw-reco-banner-sub strong');
                 if (banner && payload.customer_name) banner.textContent = String(payload.customer_name).toUpperCase();
+                applyRecommendationFromCustomerSave(payload, recoForm);
             }
             applyCustomerFormFromSave(payload);
             applyLiveDisplays(payload.live || {
@@ -3078,9 +3082,44 @@
                 mobile_display: payload.mobile,
                 email: (payload.customer_details && payload.customer_details.applicant && payload.customer_details.applicant.email) || '—',
                 employment_type: (payload.customer_details && payload.customer_details.employment && payload.customer_details.employment.type_applicant) || '—',
-                monthly_income_display: (payload.customer_details && payload.customer_details.employment && payload.customer_details.employment.income_applicant) || '—'
+                monthly_income_display: (payload.live && payload.live.monthly_income_display) || '—'
             });
             if (typeof bindAllDobAge === 'function') bindAllDobAge();
+        }
+
+        function applyRecommendationFromCustomerSave(payload, recoForm) {
+            if (!payload || !recoForm) return;
+            var live = payload.live || {};
+            var required = document.getElementById('cwBmRequiredAmount');
+            var amount = live.loan_amount;
+            if (required && amount !== undefined && amount !== null && String(amount).trim() !== '' && Number(amount) > 0) {
+                var baseline = required.getAttribute('data-from-amount');
+                if (baseline === null) baseline = required.value || '';
+                var current = parseMoneyInput(required.value);
+                var baseAmount = parseMoneyInput(baseline);
+                var followsCustomer = current === null || current <= 0 || (baseAmount !== null && Math.abs(current - baseAmount) < 0.009);
+                if (followsCustomer) {
+                    if (window.DecimalInput && typeof DecimalInput.setValue === 'function') {
+                        DecimalInput.setValue(required, amount, { forceDecimals: true });
+                    } else {
+                        required.value = String(amount);
+                    }
+                    required.setAttribute('data-from-amount', required.value);
+                    required.dispatchEvent(new Event('input', { bubbles: true }));
+                    required.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            }
+
+            var requirement = document.getElementById('cwBmRequirement');
+            var product = live.product && live.product !== '—' ? String(live.product) : '';
+            if (requirement && product) {
+                var productBaseline = requirement.getAttribute('data-from-product');
+                if (productBaseline === null) productBaseline = requirement.value || '';
+                if (!requirement.value || requirement.value === productBaseline) {
+                    setFormFieldValue(recoForm, 'bm_reco[requirement]', product);
+                    requirement.setAttribute('data-from-product', product);
+                }
+            }
         }
 
         function parseMoneyInput(v) {

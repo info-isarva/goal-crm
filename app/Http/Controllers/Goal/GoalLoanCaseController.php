@@ -2076,6 +2076,8 @@ class GoalLoanCaseController extends Controller
             data_set($mergedCd, 'applicant.mobile', $applicantMobile);
         }
 
+        $previousProduct = (string) ($case->product ?? '');
+        $previousAmount = $this->parseAmount($case->loan_amount);
         $case->customer_name = $data['customer_name'];
         $case->mobile = $data['mobile'] ?? $case->mobile;
         if (array_key_exists('product', $data)) {
@@ -2273,6 +2275,22 @@ class GoalLoanCaseController extends Controller
         );
         $case->customer_details = $syncedCd;
         $case->bm_reco = $syncedBm;
+        if ($cwTab === 'customer') {
+            $bm = is_array($case->bm_reco) ? $case->bm_reco : [];
+            $storedAmount = $this->parseAmount($bm['amount'] ?? $bm['required_amount'] ?? null);
+            $newAmount = $this->parseAmount($case->loan_amount);
+            $amountFollowsCustomer = $storedAmount === null
+                || $storedAmount <= 0
+                || ($previousAmount !== null && abs($storedAmount - $previousAmount) < 0.009);
+            if ($newAmount !== null && $newAmount > 0 && $amountFollowsCustomer) {
+                $bm['amount'] = $newAmount;
+            }
+            $storedRequirement = trim((string) ($bm['requirement'] ?? ''));
+            if (filled($case->product) && ($storedRequirement === '' || $storedRequirement === $previousProduct)) {
+                $bm['requirement'] = (string) $case->product;
+            }
+            $case->bm_reco = $bm;
+        }
         $incomingCollateral = $request->input('collateral');
         $case->collateral = $this->mergeWorkspaceJson(
             $case->collateral,
@@ -2538,7 +2556,8 @@ class GoalLoanCaseController extends Controller
             if ($n === null || $n === '') {
                 return '—';
             }
-            $num = (float) $n;
+            $parsed = $this->parseAmount($n);
+            $num = $parsed === null ? 0.0 : $parsed;
             $neg = $num < 0;
             $num = abs($num);
             $int = (string) (int) floor($num);
