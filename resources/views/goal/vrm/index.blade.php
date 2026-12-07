@@ -55,46 +55,135 @@
 }
 .vrm-page .assign-group-row.collapsed .ag-collapse-icon { transform: rotate(-90deg); }
 .vrm-page .assign-contact-row.is-hidden-by-group { display: none; }
+.vrm-page .vrm-analytics {
+    display: flex; flex-direction: column; gap: 14px;
+}
+.vrm-page .analytics-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    padding: 14px 16px; border-radius: 16px; border: 1px solid #dcefe4;
+    background:
+        radial-gradient(circle at 92% 10%, rgba(34, 197, 94, .16), transparent 34%),
+        linear-gradient(135deg, #ffffff 0%, #f4fbf7 58%, #eef8f3 100%);
+    box-shadow: 0 8px 22px rgba(15, 23, 42, .04);
+}
+.vrm-page .analytics-hero-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.vrm-page .analytics-hero-icon {
+    width: 42px; height: 42px; border-radius: 13px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 1.15rem;
+    background: linear-gradient(145deg, #22c55e, #0f766e);
+    box-shadow: 0 8px 16px rgba(22, 163, 74, .22);
+}
+.vrm-page .analytics-hero h5 { margin: 0; font-size: 1.02rem; font-weight: 800; color: #0f172a; line-height: 1.2; }
+.vrm-page .analytics-hero .head-sub { margin-top: 2px; font-size: .76rem; color: #64748b; font-weight: 600; }
+.vrm-page .analytics-hero-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.vrm-page .analytics-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    min-height: 34px; padding: 0 11px; border-radius: 999px;
+    background: #fff; border: 1px solid #dbe7e0; color: #334155;
+    font-size: .74rem; font-weight: 700;
+}
+.vrm-page .analytics-pill i { color: #0f766e; font-size: .9rem; }
+.vrm-page .analytics-pill strong { color: #0f172a; font-weight: 800; }
 .vrm-page .analytics-grid {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
-    padding: .7rem .85rem;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
 }
-@media (max-width: 1199.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(4, 1fr); } }
-@media (max-width: 991.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 575.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; } }
+@media (max-width: 1199.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 991.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 575.98px) { .vrm-page .analytics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } }
 .vrm-page .analytics-card {
-    border: 1px solid #e8edf5; border-radius: 10px; padding: 8px 10px; background: #f8fafc;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    min-height: 48px;
+    position: relative; overflow: hidden;
+    min-height: 92px; padding: 13px 13px 12px;
+    border: 1px solid #e4eee8; border-radius: 16px; background: #fff;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, .04);
+    display: flex; align-items: flex-start; gap: 11px;
 }
+.vrm-page .analytics-card::after {
+    content: ''; position: absolute; right: -18px; bottom: -28px;
+    width: 78px; height: 78px; border-radius: 50%; opacity: .12; pointer-events: none;
+}
+.vrm-page .analytics-ico {
+    width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.05rem; position: relative; z-index: 1;
+}
+.vrm-page .analytics-meta { min-width: 0; position: relative; z-index: 1; }
 .vrm-page .analytics-card .al {
-    font-size: .65rem; font-weight: 700; color: #64748b; text-transform: uppercase;
-    letter-spacing: .03em; line-height: 1.2; margin: 0; max-width: 62%;
+    font-size: .68rem; font-weight: 750; color: #64748b; text-transform: uppercase;
+    letter-spacing: .04em; line-height: 1.2; margin: 0 0 6px;
 }
 .vrm-page .analytics-card .av {
-    font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1;
-    letter-spacing: -.02em; white-space: nowrap;
+    font-size: 1.45rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1;
+    letter-spacing: -.03em; white-space: nowrap;
 }
-.vrm-page .analytics-card .av-wrap { text-align: right; flex-shrink: 0; }
-.vrm-page .disp-bars { padding: 0 .85rem 1rem; }
+.vrm-page .analytics-card .ah {
+    margin-top: 6px; font-size: .7rem; font-weight: 650; color: #64748b; line-height: 1.25;
+}
+.vrm-page .analytics-card.tone-teal .analytics-ico { background: #ccfbf1; color: #0f766e; }
+.vrm-page .analytics-card.tone-teal::after { background: #0d9488; }
+.vrm-page .analytics-card.tone-green .analytics-ico { background: #dcfce7; color: #15803d; }
+.vrm-page .analytics-card.tone-green::after { background: #16a34a; }
+.vrm-page .analytics-card.tone-blue .analytics-ico { background: #dbeafe; color: #1d4ed8; }
+.vrm-page .analytics-card.tone-blue::after { background: #2563eb; }
+.vrm-page .analytics-card.tone-slate .analytics-ico { background: #e2e8f0; color: #334155; }
+.vrm-page .analytics-card.tone-slate::after { background: #64748b; }
+.vrm-page .analytics-card.tone-amber .analytics-ico { background: #fef3c7; color: #b45309; }
+.vrm-page .analytics-card.tone-amber::after { background: #d97706; }
+.vrm-page .analytics-card.tone-orange .analytics-ico { background: #ffedd5; color: #c2410c; }
+.vrm-page .analytics-card.tone-orange::after { background: #ea580c; }
+.vrm-page .analytics-card.tone-indigo .analytics-ico { background: #e0e7ff; color: #4338ca; }
+.vrm-page .analytics-card.tone-indigo::after { background: #4f46e5; }
+.vrm-page .analytics-card.tone-rose .analytics-ico { background: #ffe4e6; color: #be123c; }
+.vrm-page .analytics-card.tone-rose::after { background: #e11d48; }
+.vrm-page .disp-bars { display: flex; flex-direction: column; gap: 10px; padding: 2px 0 0; }
 .vrm-page .disp-bar-row {
-    display: grid; grid-template-columns: minmax(72px, 110px) 1fr 28px; gap: 8px; align-items: center;
-    margin-bottom: 5px; font-size: .75rem;
+    display: grid; grid-template-columns: minmax(88px, 120px) 1fr auto; gap: 10px; align-items: center;
+    font-size: .76rem; color: #334155; font-weight: 650;
 }
-.vrm-page .disp-bar-row .track { height: 7px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
-.vrm-page .disp-bar-row .fill { height: 100%; background: linear-gradient(90deg, #86efac, var(--g)); border-radius: 999px; }
+.vrm-page .disp-bar-row .disp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vrm-page .disp-bar-row .track { height: 9px; background: #f1f5f9; border-radius: 999px; overflow: hidden; }
+.vrm-page .disp-bar-row .fill { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #5eead4, #0f766e); }
+.vrm-page .disp-bar-row strong { min-width: 52px; text-align: right; color: #0f172a; font-size: .78rem; }
+.vrm-page .disp-bar-row strong span { color: #64748b; font-weight: 700; }
 .vrm-page .analytics-charts {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-    padding: 0 .85rem .85rem;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
 }
 @media (max-width: 991.98px) { .vrm-page .analytics-charts { grid-template-columns: 1fr; } }
 .vrm-page .chart-panel {
-    border: 1px solid #e8edf5; border-radius: 10px; padding: 8px 10px; background: #fff;
+    border: 1px solid #e4eee8; border-radius: 16px; padding: 14px 14px 12px; background: #fff;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, .04);
+    display: flex; flex-direction: column; min-width: 0;
 }
+.vrm-page .chart-panel-head {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 10px;
+}
+.vrm-page .chart-ico {
+    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; font-size: .95rem;
+}
+.vrm-page .chart-ico.green { background: #dcfce7; color: #15803d; }
+.vrm-page .chart-ico.teal { background: #ccfbf1; color: #0f766e; }
+.vrm-page .chart-ico.amber { background: #fef3c7; color: #b45309; }
+.vrm-page .chart-ico.blue { background: #dbeafe; color: #1d4ed8; }
+.vrm-page .chart-ico.orange { background: #ffedd5; color: #c2410c; }
+.vrm-page .chart-ico.indigo { background: #e0e7ff; color: #4338ca; }
 .vrm-page .chart-panel h6 {
-    font-size: .76rem; font-weight: 800; color: #0f172a; margin: 0 0 6px;
+    font-size: .86rem; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.2;
 }
-.vrm-page .chart-panel .chart-wrap { position: relative; height: 155px; }
+.vrm-page .chart-panel .chart-sub {
+    margin: 2px 0 0; font-size: .72rem; color: #64748b; font-weight: 600; line-height: 1.3;
+}
+.vrm-page .chart-panel .chart-wrap { position: relative; height: 220px; }
+.vrm-page .chart-panel.is-wide { grid-column: 1 / -1; }
+.vrm-page .chart-empty {
+    height: 100%; min-height: 180px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: linear-gradient(180deg, #f8fafc, #f3f7f5);
+    color: #64748b; text-align: center; padding: 16px;
+}
+.vrm-page .chart-empty i { font-size: 1.35rem; color: #94a3b8; }
+.vrm-page .chart-empty strong { font-size: .8rem; color: #334155; font-weight: 750; }
+.vrm-page .chart-empty span { font-size: .72rem; font-weight: 600; }
 .vrm-page .callback-overdue { color: #b45309 !important; font-weight: 700; }
 .vrm-page .filter-grid.calls-filters {
     grid-template-columns: minmax(180px, 1.4fr) repeat(2, minmax(130px, 1fr)) minmax(220px, 1.2fr) auto;
@@ -147,9 +236,26 @@
     .vrm-page .filter-grid.calls-filters,
     .vrm-page .filter-grid.assigned-filters,
     .vrm-page .filter-grid.assigned-filters.no-branch,
-    .vrm-page .filter-grid.assigned-filters.bm-filters,
-    .vrm-page .filter-grid.analytics-filters {
+    .vrm-page .filter-grid.assigned-filters.bm-filters {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vrm-page .filter-grid.analytics-filters {
+        grid-template-columns: minmax(240px, 1fr) auto;
+    }
+}
+@media (max-width: 767.98px) {
+    .vrm-page .filter-grid.analytics-filters {
+        grid-template-columns: 1fr;
+    }
+    .vrm-page .filter-grid.analytics-filters .filter-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        width: 100%;
+    }
+    .vrm-page .filter-grid.analytics-filters .btn-apply,
+    .vrm-page .filter-grid.analytics-filters .btn-reset {
+        width: 100%;
+        justify-content: center;
     }
 }
 .vrm-page .vrm-pill {
@@ -1345,10 +1451,16 @@
     }
     .vrm-page .kpi-label { font-size: 0.7rem; margin-bottom: 3px; }
     .vrm-page .kpi-value { font-size: 1.2rem; }
-    .vrm-page .analytics-grid { padding: .6rem .7rem; gap: 6px; }
-    .vrm-page .analytics-charts { padding: 0 .7rem .7rem; gap: 8px; }
-    .vrm-page .analytics-card { min-height: 44px; padding: 7px 9px; }
-    .vrm-page .chart-panel .chart-wrap { height: 140px; }
+    .vrm-page .analytics-hero { padding: 12px; border-radius: 14px; }
+    .vrm-page .analytics-hero-icon { width: 38px; height: 38px; border-radius: 11px; }
+    .vrm-page .analytics-grid { gap: 8px; }
+    .vrm-page .analytics-charts { gap: 8px; }
+    .vrm-page .analytics-card { min-height: 86px; padding: 11px; border-radius: 14px; }
+    .vrm-page .analytics-card .av { font-size: 1.28rem; }
+    .vrm-page .analytics-ico { width: 36px; height: 36px; border-radius: 11px; }
+    .vrm-page .chart-panel { padding: 12px; border-radius: 14px; }
+    .vrm-page .chart-panel .chart-wrap { height: 200px; }
+    .vrm-page .disp-bar-row { grid-template-columns: minmax(72px, 96px) 1fr auto; gap: 8px; }
     .vrm-page .vrm-card-head {
         padding: 0.65rem 0.75rem;
     }
@@ -2092,88 +2204,175 @@
     @php
         $dispCounts = $callAnalytics['disposition_counts'] ?? [];
         $dispMax = $dispCounts !== [] ? max($dispCounts) : 0;
+        $dispSum = $dispCounts !== [] ? array_sum(array_map('intval', $dispCounts)) : 0;
         $interestCounts = $callAnalytics['interest_counts'] ?? [];
+        $analyticsTotal = (int) ($callAnalytics['total_calls'] ?? 0);
+        $analyticsConnected = (int) ($callAnalytics['connected'] ?? 0);
+        $analyticsNotConnected = (int) ($callAnalytics['not_connected'] ?? 0);
+        $connectedRate = $analyticsTotal > 0 ? round(($analyticsConnected / $analyticsTotal) * 100, 1) : 0;
+        $notConnectedRate = $analyticsTotal > 0 ? round(($analyticsNotConnected / $analyticsTotal) * 100, 1) : 0;
+        $analyticsFromLabel = !empty($callAnalytics['from']) ? \Carbon\Carbon::parse($callAnalytics['from'])->format('d M Y') : '—';
+        $analyticsToLabel = !empty($callAnalytics['to']) ? \Carbon\Carbon::parse($callAnalytics['to'])->format('d M Y') : '—';
     @endphp
-    <div class="vrm-card">
-        <div class="vrm-card-head">
-            <div class="vrm-card-head-left">
-                <span class="section-icon"><i class="bi bi-bar-chart-line"></i></span>
+    <div class="vrm-analytics">
+        <div class="analytics-hero">
+            <div class="analytics-hero-left">
+                <span class="analytics-hero-icon"><i class="bi bi-bar-chart-line"></i></span>
                 <div>
                     <h5>Call Analytics</h5>
-                    <div class="head-sub">{{ $callAnalytics['from'] ?? '—' }} → {{ $callAnalytics['to'] ?? '—' }}</div>
+                    <div class="head-sub">{{ $analyticsFromLabel }} – {{ $analyticsToLabel }}</div>
                 </div>
+            </div>
+            <div class="analytics-hero-pills">
+                <span class="analytics-pill"><i class="bi bi-telephone"></i> Calls <strong>{{ $analyticsTotal }}</strong></span>
+                <span class="analytics-pill"><i class="bi bi-graph-up-arrow"></i> Conversion <strong>{{ $callAnalytics['conversion_pct'] ?? 0 }}%</strong></span>
             </div>
         </div>
         <div class="analytics-grid">
-            <div class="analytics-card">
-                <div class="al">Assigned contacts</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['assigned_contacts'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-teal">
+                <span class="analytics-ico"><i class="bi bi-people-fill"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Assigned contacts</div>
+                    <div class="av">{{ (int) ($callAnalytics['assigned_contacts'] ?? 0) }}</div>
+                    <div class="ah">Calling list total</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Total calls</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['total_calls'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-green">
+                <span class="analytics-ico"><i class="bi bi-telephone-fill"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Total calls</div>
+                    <div class="av">{{ $analyticsTotal }}</div>
+                    <div class="ah">Logged this range</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Connected</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['connected'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-blue">
+                <span class="analytics-ico"><i class="bi bi-telephone-inbound-fill"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Connected</div>
+                    <div class="av">{{ $analyticsConnected }}</div>
+                    <div class="ah">{{ $connectedRate }}% connected</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Not connected</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['not_connected'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-slate">
+                <span class="analytics-ico"><i class="bi bi-telephone-x-fill"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Not connected</div>
+                    <div class="av">{{ $analyticsNotConnected }}</div>
+                    <div class="ah">{{ $notConnectedRate }}% missed</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Interested</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['interested'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-amber">
+                <span class="analytics-ico"><i class="bi bi-fire"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Interested</div>
+                    <div class="av">{{ (int) ($callAnalytics['interested'] ?? 0) }}</div>
+                    <div class="ah">Hot and warm interest</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Callbacks scheduled</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['callbacks'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-orange">
+                <span class="analytics-ico"><i class="bi bi-alarm-fill"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Callbacks scheduled</div>
+                    <div class="av">{{ (int) ($callAnalytics['callbacks'] ?? 0) }}</div>
+                    <div class="ah">Callback outcomes</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Leads created</div>
-                <div class="av-wrap"><div class="av">{{ (int) ($callAnalytics['leads_created'] ?? 0) }}</div></div>
+            <div class="analytics-card tone-indigo">
+                <span class="analytics-ico"><i class="bi bi-person-plus-fill"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Leads created</div>
+                    <div class="av">{{ (int) ($callAnalytics['leads_created'] ?? 0) }}</div>
+                    <div class="ah">Converted from calls</div>
+                </div>
             </div>
-            <div class="analytics-card">
-                <div class="al">Conversion</div>
-                <div class="av-wrap"><div class="av">{{ $callAnalytics['conversion_pct'] ?? 0 }}%</div></div>
+            <div class="analytics-card tone-rose">
+                <span class="analytics-ico"><i class="bi bi-percent"></i></span>
+                <div class="analytics-meta">
+                    <div class="al">Conversion</div>
+                    <div class="av">{{ $callAnalytics['conversion_pct'] ?? 0 }}%</div>
+                    <div class="ah">Leads from total calls</div>
+                </div>
             </div>
         </div>
         <div class="analytics-charts">
             <div class="chart-panel">
-                <h6>Daily Calling Trend</h6>
+                <div class="chart-panel-head">
+                    <span class="chart-ico green"><i class="bi bi-graph-up"></i></span>
+                    <div>
+                        <h6>Daily Calling Trend</h6>
+                        <p class="chart-sub">Calls logged on each day in this range</p>
+                    </div>
+                </div>
                 <div class="chart-wrap"><canvas id="vrmDailyTrendChart"></canvas></div>
             </div>
             <div class="chart-panel">
-                <h6>Call Disposition Distribution</h6>
+                <div class="chart-panel-head">
+                    <span class="chart-ico teal"><i class="bi bi-pie-chart-fill"></i></span>
+                    <div>
+                        <h6>Call Disposition Distribution</h6>
+                        <p class="chart-sub">Share of outcomes across all logged calls</p>
+                    </div>
+                </div>
                 <div class="chart-wrap"><canvas id="vrmDispositionChart"></canvas></div>
             </div>
             <div class="chart-panel">
-                <h6>Interest Level Distribution</h6>
+                <div class="chart-panel-head">
+                    <span class="chart-ico amber"><i class="bi bi-bar-chart-fill"></i></span>
+                    <div>
+                        <h6>Interest Level Distribution</h6>
+                        <p class="chart-sub">Hot, warm, and other interest levels</p>
+                    </div>
+                </div>
                 <div class="chart-wrap"><canvas id="vrmInterestChart"></canvas></div>
             </div>
             <div class="chart-panel">
-                <h6>Lead Conversion Trend</h6>
+                <div class="chart-panel-head">
+                    <span class="chart-ico blue"><i class="bi bi-activity"></i></span>
+                    <div>
+                        <h6>Lead Conversion Trend</h6>
+                        <p class="chart-sub">Leads created from calls, by day</p>
+                    </div>
+                </div>
                 <div class="chart-wrap"><canvas id="vrmLeadTrendChart"></canvas></div>
             </div>
             <div class="chart-panel">
-                <h6>Follow-up Performance</h6>
+                <div class="chart-panel-head">
+                    <span class="chart-ico orange"><i class="bi bi-calendar2-check"></i></span>
+                    <div>
+                        <h6>Follow-up Performance</h6>
+                        <p class="chart-sub">Due or overdue callbacks compared with upcoming ones</p>
+                    </div>
+                </div>
                 <div class="chart-wrap"><canvas id="vrmFollowUpChart"></canvas></div>
             </div>
             <div class="chart-panel">
-                <h6>Disposition breakdown</h6>
+                <div class="chart-panel-head">
+                    <span class="chart-ico indigo"><i class="bi bi-list-check"></i></span>
+                    <div>
+                        <h6>Disposition breakdown</h6>
+                        <p class="chart-sub">Count and share of each call outcome</p>
+                    </div>
+                </div>
                 @if($dispCounts !== [])
-                <div class="disp-bars" style="padding:0;">
+                <div class="disp-bars">
                     @foreach($dispCounts as $dispName => $dispTotal)
-                        @php $pctW = $dispMax > 0 ? round(((int) $dispTotal / $dispMax) * 100) : 0; @endphp
+                        @php
+                            $pctW = $dispMax > 0 ? round(((int) $dispTotal / $dispMax) * 100) : 0;
+                            $share = $dispSum > 0 ? round(((int) $dispTotal / $dispSum) * 100) : 0;
+                        @endphp
                         <div class="disp-bar-row">
-                            <span>{{ $dispName }}</span>
+                            <span class="disp-name" title="{{ $dispName }}">{{ $dispName }}</span>
                             <div class="track"><span class="fill" style="width: {{ $pctW }}%"></span></div>
-                            <strong>{{ (int) $dispTotal }}</strong>
+                            <strong>{{ (int) $dispTotal }} <span>{{ $share }}%</span></strong>
                         </div>
                     @endforeach
                 </div>
                 @else
-                <div class="text-muted small">No disposition data in this range.</div>
+                <div class="chart-empty">
+                    <i class="bi bi-clipboard-data"></i>
+                    <strong>No disposition data</strong>
+                    <span>Logged calls in this range will appear here.</span>
+                </div>
                 @endif
             </div>
         </div>
@@ -3756,52 +3955,167 @@ window.__vrmDispositionMeta = @json($dispositionMeta);
 <script>
 (function () {
     const data = window.__vrmAnalyticsCharts || {};
-    const green = '#16a34a';
-    const greens = ['#86efac', '#4ade80', '#22c55e', '#16a34a', '#15803d', '#166534'];
-    function emptyNote(canvasId) {
+    if (typeof Chart === 'undefined') return;
+    const theme = (getComputedStyle(document.documentElement).getPropertyValue('--theme-primary') || '').trim() || '#16a34a';
+    const palette = ['#0f766e', '#16a34a', '#2563eb', '#d97706', '#e11d48', '#4f46e5', '#0891b2', '#65a30d'];
+    const interestColors = {
+        hot: '#e11d48',
+        warm: '#d97706',
+        cold: '#2563eb',
+        normal: '#0f766e'
+    };
+    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily || 'inherit';
+    Chart.defaults.color = '#64748b';
+
+    const doughnutCenter = {
+        id: 'vrmDoughnutCenter',
+        afterDraw(chart) {
+            if (chart.config.type !== 'doughnut' || !chart.chartArea) return;
+            const total = (chart.data.datasets[0]?.data || []).reduce((sum, n) => sum + Number(n || 0), 0);
+            const { ctx, chartArea } = chart;
+            const x = (chartArea.left + chartArea.right) / 2;
+            const y = (chartArea.top + chartArea.bottom) / 2;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#0f172a';
+            ctx.font = '700 18px ' + Chart.defaults.font.family;
+            ctx.fillText(String(total), x, y - 7);
+            ctx.fillStyle = '#64748b';
+            ctx.font = '600 10px ' + Chart.defaults.font.family;
+            ctx.fillText('Calls', x, y + 10);
+            ctx.restore();
+        }
+    };
+
+    function emptyNote(canvasId, title, detail) {
         const el = document.getElementById(canvasId);
         if (!el || !el.parentElement) return;
-        el.parentElement.innerHTML = '<div class="text-muted small d-flex align-items-center justify-content-center h-100" style="min-height:120px">No data in selected range.</div>';
+        el.parentElement.innerHTML = '<div class="chart-empty"><i class="bi bi-bar-chart"></i><strong>' + title + '</strong><span>' + detail + '</span></div>';
+    }
+    function hasValues(values) {
+        return Array.isArray(values) && values.some((n) => Number(n) > 0);
+    }
+    function areaFill(ctx, color) {
+        const chart = ctx.chart;
+        const area = chart.chartArea;
+        if (!area) return color + '22';
+        const gradient = chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+        gradient.addColorStop(0, color + '55');
+        gradient.addColorStop(1, color + '05');
+        return gradient;
+    }
+    function tooltipBase() {
+        return {
+            backgroundColor: '#0f172a',
+            titleColor: '#fff',
+            bodyColor: '#e2e8f0',
+            padding: 10,
+            cornerRadius: 10,
+            displayColors: true,
+            boxPadding: 4
+        };
     }
     function makeChart(canvasId, type, labels, values, opts) {
         const canvas = document.getElementById(canvasId);
         if (!canvas || typeof Chart === 'undefined') return;
-        if (!labels || !labels.length) {
-            emptyNote(canvasId);
+        if (!labels || !labels.length || !hasValues(values)) {
+            emptyNote(canvasId, (opts && opts.emptyTitle) || 'No data in this range', (opts && opts.emptyDetail) || 'Calls logged in the selected dates will appear here.');
             return;
         }
+        const color = (opts && opts.color) || theme;
+        const barColors = (opts && opts.colors) || palette;
+        const plugins = type === 'doughnut' ? [doughnutCenter] : [];
         new Chart(canvas, {
             type: type,
+            plugins: plugins,
             data: {
                 labels: labels,
                 datasets: [{
                     label: (opts && opts.label) || 'Count',
                     data: values,
-                    backgroundColor: type === 'line' ? 'rgba(22,163,74,.15)' : greens,
-                    borderColor: green,
-                    borderWidth: type === 'line' ? 2 : 0,
+                    backgroundColor: type === 'line'
+                        ? function (ctx) { return areaFill(ctx, color); }
+                        : (type === 'doughnut' ? labels.map((_, i) => barColors[i % barColors.length]) : (opts && opts.colors ? opts.colors : color)),
+                    borderColor: type === 'doughnut' ? '#fff' : color,
+                    borderWidth: type === 'line' ? 2.5 : (type === 'doughnut' ? 2 : 0),
                     fill: type === 'line',
-                    tension: 0.3,
-                    pointRadius: 3,
-                    borderRadius: type === 'bar' ? 6 : 0,
+                    tension: 0.38,
+                    pointRadius: type === 'line' ? 3.5 : 0,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#fff',
+                    pointBorderColor: color,
+                    pointBorderWidth: 2,
+                    borderRadius: type === 'bar' ? 8 : 0,
+                    maxBarThickness: 42,
+                    hoverOffset: type === 'doughnut' ? 6 : 0
                 }]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                plugins: { legend: { display: type === 'doughnut' || type === 'pie' } },
-                scales: (type === 'doughnut' || type === 'pie') ? {} : {
-                    y: { beginAtZero: true, ticks: { precision: 0 } },
-                    x: { grid: { display: false } }
+                cutout: type === 'doughnut' ? '68%' : undefined,
+                plugins: {
+                    legend: {
+                        display: type === 'doughnut',
+                        position: 'bottom',
+                        labels: { usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 12, font: { size: 11, weight: '600' } }
+                    },
+                    tooltip: tooltipBase()
+                },
+                scales: type === 'doughnut' ? {} : {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { precision: 0, color: '#94a3b8', font: { size: 11 } },
+                        grid: { color: '#eef2f7', drawBorder: false },
+                        border: { display: false }
+                    },
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#64748b', font: { size: 11, weight: '600' } },
+                        border: { display: false }
+                    }
                 }
             }
         });
     }
-    makeChart('vrmDailyTrendChart', 'line', data.daily?.labels || [], data.daily?.values || [], { label: 'Calls' });
-    makeChart('vrmDispositionChart', 'doughnut', data.disposition?.labels || [], data.disposition?.values || []);
-    makeChart('vrmInterestChart', 'bar', data.interest?.labels || [], data.interest?.values || [], { label: 'Interest' });
-    makeChart('vrmLeadTrendChart', 'line', data.leads?.labels || [], data.leads?.values || [], { label: 'Leads' });
-    makeChart('vrmFollowUpChart', 'bar', data.follow_up?.labels || [], data.follow_up?.values || [], { label: 'Follow-ups' });
+
+    const interestLabels = data.interest?.labels || [];
+    const interestValues = data.interest?.values || [];
+    const interestBarColors = interestLabels.map((label) => interestColors[String(label || '').toLowerCase()] || '#0f766e');
+
+    const dailyLabels = data.daily?.labels || [];
+    const leadLabels = data.leads?.labels || [];
+    makeChart('vrmDailyTrendChart', dailyLabels.length >= 3 ? 'line' : 'bar', dailyLabels, data.daily?.values || [], {
+        label: 'Calls',
+        color: '#16a34a',
+        colors: '#16a34a',
+        emptyTitle: 'No calls in this range',
+        emptyDetail: 'Daily call volume will show once calls are logged.'
+    });
+    makeChart('vrmDispositionChart', 'doughnut', data.disposition?.labels || [], data.disposition?.values || [], {
+        emptyTitle: 'No dispositions yet',
+        emptyDetail: 'Outcome share appears after calls are logged.'
+    });
+    makeChart('vrmInterestChart', 'bar', interestLabels, interestValues, {
+        label: 'Calls',
+        colors: interestBarColors,
+        emptyTitle: 'No interest levels',
+        emptyDetail: 'Interest is recorded on connected calls.'
+    });
+    makeChart('vrmLeadTrendChart', leadLabels.length >= 3 ? 'line' : 'bar', leadLabels, data.leads?.values || [], {
+        label: 'Leads',
+        color: '#2563eb',
+        colors: '#2563eb',
+        emptyTitle: 'No leads created',
+        emptyDetail: 'Lead conversions in this range will appear here.'
+    });
+    makeChart('vrmFollowUpChart', 'bar', data.follow_up?.labels || [], data.follow_up?.values || [], {
+        label: 'Follow-ups',
+        colors: ['#d97706', '#0f766e'],
+        emptyTitle: 'No follow-ups',
+        emptyDetail: 'Scheduled callbacks in this range will appear here.'
+    });
 })();
 </script>
 @endif
