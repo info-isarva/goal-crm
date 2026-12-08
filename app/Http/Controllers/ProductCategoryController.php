@@ -32,77 +32,32 @@ class ProductCategoryController extends Controller
 
     public function index(Request $request)
     {
-        $this->authorizeCategory('manage_crm_product_category_guard');
-
-        $categories = ProductCategory::query()
-            ->orderBy('category_name')
-            ->limit(500)
-            ->get();
-        $types = $this->typeOptions();
-        $kpis = [
-            'total' => ProductCategory::query()->count(),
-            'active' => ProductCategory::query()->where('status', 1)->count(),
-            'inactive' => ProductCategory::query()->where('status', 0)->count(),
-        ];
-
-        return view('product_categories.index', compact('categories', 'types', 'kpis'));
+        return redirect()->route('products.index');
     }
 
     public function create()
     {
-        return redirect()->route('product_categories.index');
+        return redirect()->route('products.index');
     }
 
     public function store(Request $request)
     {
-        $this->authorizeCategory('create_crm_product_category_guard');
-
-        if ($request->input('type') === '') {
-            $request->merge(['type' => null]);
-        }
-
-        $validated = $this->validatedPayload($request);
-        $validated['status'] = $request->boolean('status') ? 1 : 0;
-        $validated['created_by'] = auth()->id();
-        $validated['created_at'] = now();
-        ProductCategory::create($validated);
-
-        return redirect()->route('product_categories.index')->with('success', 'Product category created successfully!');
+        return redirect()->route('products.index');
     }
 
     public function edit($id)
     {
-        return redirect()->route('product_categories.index');
+        return redirect()->route('products.index');
     }
 
     public function update(Request $request, $id)
     {
-        $this->authorizeCategory('edit_crm_product_category_guard');
-        $category = ProductCategory::findOrFail($id);
-
-        if ($request->input('type') === '') {
-            $request->merge(['type' => null]);
-        }
-
-        $validated = $this->validatedPayload($request, $category->type);
-        $validated['status'] = $request->boolean('status') ? 1 : 0;
-        $validated['updated_by'] = auth()->id();
-        $validated['updated_at'] = now();
-        $category->update($validated);
-
-        return redirect()->route('product_categories.index')->with('success', 'Product category updated successfully!');
+        return redirect()->route('products.index');
     }
 
     public function destroy($id)
     {
-        $this->authorizeCategory('delete_crm_product_category_guard');
-        $category = ProductCategory::findOrFail($id);
-        $category->deleted_by = auth()->id();
-        $category->deleted_at = now();
-        $category->save();
-        $category->delete();
-
-        return redirect()->route('product_categories.index')->with('success', 'Product category deleted successfully!');
+        return redirect()->route('products.index');
     }
 
     protected function validatedPayload(Request $request, ?string $includeType = null): array

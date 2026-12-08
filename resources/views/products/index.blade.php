@@ -3,17 +3,21 @@
 @push('styles')
 @include('goal.partials.masters_page_styles')
 <style>
-.ms-page .col-code{width:110px}
-.ms-page .col-price{width:120px}
-.ms-page .col-owner{width:140px}
+.ms-page .col-code{width:120px}
+.ms-page .col-actions{width:72px}
 .ms-page .code-pill{
     display:inline-flex;align-items:center;padding:.12rem .45rem;border-radius:6px;
     background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;
     font-size:.74rem;font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
 }
-.ms-page .price-cell{font-weight:700;color:#0f172a;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ms-page .muted-cell{color:#64748b;font-size:.82rem}
-.ms-page .col-actions{width:100px}
+.ms-page .name-desc{color:#64748b;font-size:.78rem;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:360px}
+.ms-page .action-btn.action-edit{
+    color:#2563eb;border-color:#bfdbfe;background:#eff6ff;
+}
+.ms-page .action-btn.action-edit:hover{
+    color:#1d4ed8;border-color:#93c5fd;background:#dbeafe;
+}
+.ms-modal .modal-body textarea.form-control{min-height:72px;resize:vertical}
 </style>
 @endpush
 
@@ -25,18 +29,10 @@
         || $u->hasCrmPermission('manage_crm_product_guard');
     $canCreateProduct = $u->hasCrmPermission('create_crm_product_guard') || $canGoalMasters;
     $canEditProduct = $u->hasCrmPermission('edit_crm_product_guard') || $canGoalMasters;
-    $canDeleteProduct = $u->hasCrmPermission('delete_crm_product_guard') || $canGoalMasters;
     $kpis = $kpis ?? ['total' => $products->count(), 'active' => 0, 'inactive' => 0];
     $initials = function ($name) {
         $parts = preg_split('/\s+/', trim((string) $name)) ?: [];
         return strtoupper(substr($parts[0] ?? 'P', 0, 1).substr($parts[1] ?? ($parts[0] ?? 'R'), 0, 1));
-    };
-    $fmtInr = function ($n) {
-        $parsed = \App\Helpers\MoneyFormatter::parseAmount($n);
-        if ($parsed === null) {
-            return '—';
-        }
-        return '₹ '.\App\Helpers\MoneyFormatter::formatIndian($parsed, 2);
     };
 @endphp
 
@@ -54,10 +50,10 @@
             <div class="page-sub">Product catalogue used across leads, quotations and loan cases.</div>
         </div>
         <div class="hero-actions">
-            <a href="{{ route('product_categories.index') }}" class="btn-ms-ghost"><i class="bi bi-tags"></i> Categories</a>
-            <a href="{{ route('tax_rates.index') }}" class="btn-ms-ghost"><i class="bi bi-percent"></i> Tax Rates</a>
             @if($canCreateProduct)
-                <a href="{{ route('products.create') }}" class="btn-ms-primary"><i class="bi bi-plus-lg"></i> Add Product</a>
+                <button type="button" class="btn-ms-primary" data-bs-toggle="modal" data-bs-target="#productFormModal" data-mode="add">
+                    <i class="bi bi-plus-lg"></i> Add Product
+                </button>
             @endif
         </div>
     </div>
@@ -97,7 +93,7 @@
         <div class="table-card-head">
             <div>
                 <h5><i class="bi bi-box-seam"></i> Product Master</h5>
-                <p class="head-sub">Name, code, pricing and tax configuration</p>
+                <p class="head-sub">Name, code and status for loan products</p>
             </div>
             <div class="head-tools">
                 <span class="head-badge" id="msCountBadge"><i class="bi bi-collection"></i> {{ $products->count() }} shown</span>
@@ -122,9 +118,6 @@
                             <th class="col-num">#</th>
                             <th>Product</th>
                             <th class="col-code">Code</th>
-                            <th>Category</th>
-                            <th class="col-owner">Owner</th>
-                            <th class="col-price">Unit Price</th>
                             <th class="col-status">Status</th>
                             <th class="col-actions">Actions</th>
                         </tr>
@@ -139,29 +132,13 @@
                                     <span class="name-mark">{{ $initials($product->product_name) }}</span>
                                     <span style="min-width:0">
                                         <div class="name-title" title="{{ $product->product_name }}">{{ $product->product_name }}</div>
-                                        @if($product->tax_status)
-                                            <div class="name-desc">
-                                                Taxable
-                                                @if($product->taxRate->isNotEmpty())
-                                                    · {{ $product->taxRate->pluck('name')->join(', ') }}
-                                                @endif
-                                            </div>
-                                        @elseif(filled($product->commission_rate))
-                                            <div class="name-desc">Commission {{ $product->commission_rate }}%</div>
+                                        @if(filled($product->product_description))
+                                            <div class="name-desc" title="{{ $product->product_description }}">{{ \Illuminate\Support\Str::limit($product->product_description, 80) }}</div>
                                         @endif
                                     </span>
                                 </div>
                             </td>
                             <td><span class="code-pill">{{ $product->product_code }}</span></td>
-                            <td>
-                                <span class="muted-cell">{{ optional($product->category)->category_name ?? '—' }}</span>
-                            </td>
-                            <td>
-                                <span class="muted-cell">{{ optional($product->owner)->name ?? '—' }}</span>
-                            </td>
-                            <td data-order="{{ (float) $product->unit_price }}">
-                                <span class="price-cell">{{ $fmtInr($product->unit_price) }}</span>
-                            </td>
                             <td data-order="{{ $isActive ? 1 : 0 }}">
                                 <span class="status-pill {{ $isActive ? 'active' : 'inactive' }}">
                                     <i class="bi {{ $isActive ? 'bi-check-circle-fill' : 'bi-dash-circle' }}"></i>
@@ -171,21 +148,26 @@
                             <td class="col-actions">
                                 <div class="actions-cell">
                                     @if($canEditProduct)
-                                        <a href="{{ route('products.edit', $product->id) }}" class="action-btn" title="Edit"><i class="bi bi-pencil"></i></a>
-                                    @endif
-                                    @if($canDeleteProduct)
-                                        <form action="{{ route('products.destroy', $product->id) }}" method="POST" class="d-inline js-product-delete">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="action-btn" title="Delete" style="color:#b91c1c"><i class="bi bi-trash"></i></button>
-                                        </form>
+                                        <button type="button"
+                                            class="action-btn action-edit"
+                                            title="Edit"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#productFormModal"
+                                            data-mode="edit"
+                                            data-update-url="{{ route('products.update', $product->id) }}"
+                                            data-name="{{ $product->product_name }}"
+                                            data-code="{{ $product->product_code }}"
+                                            data-status="{{ $isActive ? '1' : '0' }}"
+                                            data-description="{{ $product->product_description }}">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
                                     @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8">
+                            <td colspan="5">
                                 <div class="empty-state">
                                     <i class="bi bi-box-seam"></i>
                                     No products found.
@@ -199,32 +181,155 @@
         </div>
     </div>
 </div>
+
+@if($canCreateProduct || $canEditProduct)
+<div class="modal fade ms-modal" id="productFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="{{ route('products.store') }}" class="modal-content" id="productForm" novalidate>
+            @csrf
+            <input type="hidden" name="_method" id="product_form_method" value="POST">
+            <div class="modal-header">
+                <div class="modal-title-wrap">
+                    <span class="modal-icon"><i class="bi bi-box-seam"></i></span>
+                    <div>
+                        <h5 class="modal-title" id="productFormTitle">Add Product</h5>
+                        <p class="modal-sub" id="productFormSub">Create a product for leads and loan cases.</p>
+                    </div>
+                </div>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <label class="form-label" for="product_name">Product name <span class="text-danger">*</span></label>
+                        <div class="field-icon">
+                            <i class="bi bi-box-seam"></i>
+                            <input type="text" name="product_name" id="product_name" class="form-control" maxlength="150" placeholder="e.g. Home Loan" data-required="true" data-label="Product name">
+                        </div>
+                        <div class="field-error" data-error-for="product_name"></div>
+                    </div>
+                    <div class="col-sm-6">
+                        <label class="form-label" for="product_code">Product code <span class="text-danger">*</span></label>
+                        <div class="field-icon">
+                            <i class="bi bi-hash"></i>
+                            <input type="text" name="product_code" id="product_code" class="form-control" maxlength="150" placeholder="e.g. HL-001" data-required="true" data-label="Product code">
+                        </div>
+                        <div class="field-error" data-error-for="product_code"></div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="product_description">Description</label>
+                        <textarea name="product_description" id="product_description" class="form-control" rows="3" maxlength="5000" placeholder="Optional short description"></textarea>
+                        <div class="field-error" data-error-for="product_description"></div>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input type="hidden" name="product_status" value="0">
+                            <input type="checkbox" class="form-check-input" name="product_status" value="1" id="product_status" checked>
+                            <label class="form-check-label" for="product_status">Active</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-ms-cancel" data-bs-dismiss="modal"><i class="bi bi-x-lg"></i> Cancel</button>
+                <button type="submit" class="btn-ms-save" id="productFormSubmit"><i class="bi bi-check2"></i> Save Product</button>
+            </div>
+        </form>
+    </div>
+</div>
+@endif
 @endsection
 
 @push('scripts')
 <script>
 (function ($) {
-    $(function () {
-        $(document).on('submit', 'form.js-product-delete', function (event) {
-            event.preventDefault();
-            var form = this;
-            if (typeof Swal === 'undefined') {
-                if (confirm('Delete this product?')) form.submit();
-                return;
-            }
-            Swal.fire({
-                title: 'Delete product?',
-                text: "You won't be able to revert this.",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#0D9488',
-                cancelButtonColor: '#64748b',
-                confirmButtonText: 'Yes, delete it'
-            }).then(function (result) {
-                if (result.isConfirmed) form.submit();
-            });
+    var storeUrl = @json(route('products.store'));
+    var modal = document.getElementById('productFormModal');
+    var form = document.getElementById('productForm');
+
+    function clearErr(el) {
+        if (!el) return;
+        el.classList.remove('is-invalid');
+        var err = document.querySelector('#productFormModal .field-error[data-error-for="' + el.id + '"]');
+        if (err) { err.classList.remove('show'); err.textContent = ''; }
+    }
+    function showErr(el, msg) {
+        if (!el) return;
+        el.classList.add('is-invalid');
+        var err = document.querySelector('#productFormModal .field-error[data-error-for="' + el.id + '"]');
+        if (err) { err.textContent = msg; err.classList.add('show'); }
+    }
+
+    if (modal && form) {
+        var titleEl = document.getElementById('productFormTitle');
+        var subEl = document.getElementById('productFormSub');
+        var methodEl = document.getElementById('product_form_method');
+        var submitEl = document.getElementById('productFormSubmit');
+        var nameEl = document.getElementById('product_name');
+        var codeEl = document.getElementById('product_code');
+        var descEl = document.getElementById('product_description');
+        var statusEl = document.getElementById('product_status');
+
+        function resetAdd() {
+            form.setAttribute('action', storeUrl);
+            methodEl.value = 'POST';
+            titleEl.textContent = 'Add Product';
+            if (subEl) subEl.textContent = 'Create a product for leads and loan cases.';
+            submitEl.innerHTML = '<i class="bi bi-check2"></i> Save Product';
+            form.reset();
+            if (nameEl) nameEl.value = '';
+            if (codeEl) codeEl.value = '';
+            if (descEl) descEl.value = '';
+            if (statusEl) statusEl.checked = true;
+            clearErr(nameEl);
+            clearErr(codeEl);
+        }
+
+        function fillEdit(btn) {
+            form.setAttribute('action', btn.getAttribute('data-update-url') || storeUrl);
+            methodEl.value = 'PUT';
+            titleEl.textContent = 'Edit Product';
+            if (subEl) subEl.textContent = 'Update product used across leads and loan cases.';
+            submitEl.innerHTML = '<i class="bi bi-check2"></i> Update Product';
+            if (nameEl) nameEl.value = btn.getAttribute('data-name') || '';
+            if (codeEl) codeEl.value = btn.getAttribute('data-code') || '';
+            if (descEl) descEl.value = btn.getAttribute('data-description') || '';
+            if (statusEl) statusEl.checked = btn.getAttribute('data-status') === '1';
+            clearErr(nameEl);
+            clearErr(codeEl);
+        }
+
+        modal.addEventListener('show.bs.modal', function (e) {
+            var t = e.relatedTarget;
+            if (t && t.getAttribute('data-mode') === 'edit') fillEdit(t); else resetAdd();
+        });
+        modal.addEventListener('hidden.bs.modal', resetAdd);
+
+        [nameEl, codeEl, descEl].forEach(function (el) {
+            if (!el) return;
+            el.addEventListener('input', function () { clearErr(el); });
         });
 
+        form.addEventListener('submit', function (e) {
+            var ok = true;
+            clearErr(nameEl);
+            clearErr(codeEl);
+            if (!String(nameEl.value || '').trim()) {
+                showErr(nameEl, 'Product name is required.');
+                ok = false;
+            }
+            if (!String(codeEl.value || '').trim()) {
+                showErr(codeEl, 'Product code is required.');
+                ok = false;
+            }
+            if (!ok) {
+                e.preventDefault();
+                (document.querySelector('#productFormModal .is-invalid') || nameEl).focus();
+            }
+        });
+    }
+
+    $(function () {
         if (!$.fn.DataTable || !$('#msTable tbody tr').length || $('#msTable tbody td[colspan]').length) return;
 
         if ($.fn.dataTable) {
@@ -249,13 +354,11 @@
             pagingType: 'simple_numbers',
             order: [[1, 'asc']],
             columnDefs: [
-                { orderable: false, searchable: false, targets: [0, 7] },
+                { orderable: false, searchable: false, targets: [0, 4] },
                 { width: '48px', targets: 0 },
-                { width: '110px', targets: 2 },
-                { width: '140px', targets: 4 },
-                { width: '120px', targets: 5 },
-                { width: '118px', targets: 6 },
-                { width: '100px', targets: 7 }
+                { width: '120px', targets: 2 },
+                { width: '118px', targets: 3 },
+                { width: '72px', targets: 4 }
             ],
             dom: 't<"ms-dt-foot"i<"ms-dt-right"lp>>',
             language: {

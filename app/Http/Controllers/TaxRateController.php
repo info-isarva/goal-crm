@@ -10,55 +10,22 @@ class TaxRateController extends Controller
 {
     public function index()
     {
-        $this->authorizeTax('manage_crm_tax_guard');
-
-        $taxRates = TaxRate::query()
-            ->orderBy('name')
-            ->limit(500)
-            ->get();
-
-        $kpis = [
-            'total' => TaxRate::query()->count(),
-            'percentage' => TaxRate::query()->where('type', 'percentage')->count(),
-            'fixed' => TaxRate::query()->where('type', 'fixed')->count(),
-        ];
-
-        return view('tax_rates.index', compact('taxRates', 'kpis'));
+        return redirect()->route('products.index');
     }
 
     public function store(Request $request)
     {
-        $this->authorizeTax('create_crm_tax_guard');
-
-        $validated = $this->validatedPayload($request);
-        $validated['created_by'] = auth()->id();
-        $validated['created_at'] = now();
-        TaxRate::create($validated);
-
-        return redirect()->route('tax_rates.index')->with('success', 'Tax rate created successfully!');
+        return redirect()->route('products.index');
     }
 
     public function update(Request $request, $id)
     {
-        $this->authorizeTax('edit_crm_tax_guard');
-
-        $taxRate = TaxRate::findOrFail($id);
-        $validated = $this->validatedPayload($request, $taxRate->id);
-        $validated['updated_by'] = auth()->id();
-        $validated['updated_at'] = now();
-        $taxRate->update($validated);
-
-        return redirect()->route('tax_rates.index')->with('success', 'Tax rate updated successfully!');
+        return redirect()->route('products.index');
     }
 
     public function destroy($id)
     {
-        $this->authorizeTax('delete_crm_tax_guard');
-
-        $taxRate = TaxRate::findOrFail($id);
-        $taxRate->delete();
-
-        return redirect()->route('tax_rates.index')->with('success', 'Tax rate deleted successfully!');
+        return redirect()->route('products.index');
     }
 
     protected function validatedPayload(Request $request, $ignoreId = null): array
@@ -81,12 +48,12 @@ class TaxRateController extends Controller
 
     public function create()
     {
-        return redirect()->route('tax_rates.index');
+        return redirect()->route('products.index');
     }
 
     public function edit($id)
     {
-        return redirect()->route('tax_rates.index');
+        return redirect()->route('products.index');
     }
 
     protected function authorizeTax(string $permission): void

@@ -13,8 +13,6 @@
         'quotation_templates.*',
         'access.settings.*',
         'backup',
-        'tax_rates.*',
-        'product_categories.*',
         'main_categories.*',
         'lead_sources.*',
         'outreach_types.*',

@@ -153,10 +153,8 @@ Route::middleware(['auth', 'compliance.consent'])->group(function () {
     Route::get('/leads/{lead}/convert', [App\Http\Controllers\DealController::class, 'createFromLead'])->name('leads.convert');
     Route::post('/deals/from-lead/{lead}', [App\Http\Controllers\DealController::class, 'storeFromLead'])->name('deals.storeFromLead');
     Route::post('/deals/{deal}/move-to-stage', [App\Http\Controllers\DealController::class, 'updateStage'])->name('deals.moveToStage');
-    // Tax Rates Resource Routes
+    // Tax Rates / Categories masters removed from Goal CRM (routes kept for redirects).
     Route::resource('tax_rates', App\Http\Controllers\TaxRateController::class);
-
-    // Product Categories Resource Routes
     Route::resource('product_categories', App\Http\Controllers\ProductCategoryController::class);
     Route::resource('product_category_types', App\Http\Controllers\ProductCategoryTypeController::class);
 

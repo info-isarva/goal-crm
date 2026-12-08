@@ -10,7 +10,7 @@ class ProductController extends Controller
     public function index()
     {
         $this->authorizeProductAccess('manage_crm_product_guard');
-        $products = Product::with(['category', 'owner', 'taxRate'])
+        $products = Product::query()
             ->orderBy('product_name')
             ->limit(500)
             ->get();
@@ -27,9 +27,7 @@ class ProductController extends Controller
 
     public function create()
     {
-        $this->authorizeProductAccess('create_crm_product_guard');
-
-        return view('products.create');
+        return redirect()->route('products.index');
     }
 
     public function store(Request $request)
@@ -55,10 +53,7 @@ class ProductController extends Controller
 
     public function edit($id)
     {
-        $this->authorizeProductAccess('edit_crm_product_guard');
-        $product = Product::findOrFail($id);
-
-        return view('products.edit', compact('product'));
+        return redirect()->route('products.index');
     }
 
     public function update(Request $request, $id)
