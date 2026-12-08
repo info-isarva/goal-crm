@@ -3716,6 +3716,7 @@
                 ['bm_reco[amount]', fieldVal('#cwBmRequiredAmount')],
                 ['bm_reco[recommended_amount]', fieldVal('#cwBmRecommendedAmount')],
                 ['bm_reco[requirement]', requirementVal],
+                ['bm_reco[remarks]', fieldVal('textarea[name="bm_reco[remarks]"]')],
                 ['bm_reco[by]', fieldVal('#cwBmRecoBy')],
                 ['bm_reco[date]', fieldVal('#cwBmRecoDate')]
             ].forEach(function (pair) {
