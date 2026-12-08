@@ -107,22 +107,22 @@
                 </div>
             </div>
         @else
-            <div class="table-responsive">
-                <table class="table mb-0 align-middle cw-lender-table cw-stage-table">
+            <div class="table-responsive cw-stage-table-wrap">
+                <table class="table mb-0 align-middle cw-lender-table cw-stage-table cw-stage-table-modern cw-disb-table">
                     <colgroup>
-                        <col style="width:16%">
-                        <col style="width:14%">
-                        <col style="width:30%">
-                        <col style="width:18%">
                         <col style="width:22%">
+                        <col style="width:14%">
+                        <col style="width:28%">
+                        <col style="width:18%">
+                        <col style="width:18%">
                     </colgroup>
                     <thead>
                         <tr>
-                            <th>Stage</th>
-                            <th>Status</th>
-                            <th>Details</th>
-                            <th>Updated On</th>
-                            <th>Action</th>
+                            <th scope="col">Stage</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Details</th>
+                            <th scope="col">Updated On</th>
+                            <th scope="col">Action</th>
                         </tr>
                     </thead>
                     <tbody>

@@ -345,7 +345,7 @@
 .cw-page .cw-lender-amt-chip.is-recommended .cw-lender-amt-value{color:#0f766e}
 .cw-page .cw-login-bar{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;
-    margin:0 .85rem .55rem;padding:.45rem .7rem;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;
+    margin:0 0 .55rem;padding:.45rem .7rem;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;
 }
 .cw-page .cw-login-bar-left,
 .cw-page .cw-login-bar-right{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -448,20 +448,27 @@
 .cw-page .cw-stage-status-menu .dropdown-item i{font-size:.78rem;opacity:.8}
 .cw-page .cw-stage-table{table-layout:fixed;width:100%}
 .cw-page .cw-stage-table-wrap{
-    margin:0 .85rem .85rem;border:1px solid #eef2f7;border-radius:10px;overflow:hidden;background:#fff;
+    margin:0;width:100%;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;
 }
-.cw-page .cw-stage-table-modern thead th{background:#f8fafc !important;border-bottom:1px solid #eef2f7 !important}
+.cw-page .cw-table-card .table-responsive.cw-stage-table-wrap{
+    margin:0;width:100%;border:1px solid #e2e8f0;border-radius:10px;
+}
+.cw-page .cw-stage-table-modern thead th{background:#f1f5f9 !important;border-bottom:1px solid #e2e8f0 !important}
 .cw-page .cw-stage-table-modern tbody td{border-bottom:1px solid #f1f5f9 !important}
 .cw-page .cw-stage-table-modern tbody tr:last-child td{border-bottom:0 !important}
 .cw-page .cw-stage-table thead th,
 .cw-page .cw-stage-table tbody td{
-    padding:.4rem .55rem !important;vertical-align:middle !important;
+    padding:.55rem .7rem !important;vertical-align:middle !important;text-align:left !important;
 }
 .cw-page .cw-stage-table tbody td{white-space:normal !important;background:#fff !important}
 .cw-page .cw-stage-table thead th{
-    color:#64748b !important;font-size:.68rem !important;font-weight:700 !important;
-    text-transform:none !important;letter-spacing:0 !important;padding:.35rem .55rem !important;
+    color:#334155 !important;font-size:.72rem !important;font-weight:700 !important;
+    text-transform:none !important;letter-spacing:0 !important;padding:.6rem .7rem !important;
 }
+.cw-page .cw-stage-table thead th:first-child,
+.cw-page .cw-stage-table tbody td:first-child{padding-left:.85rem !important}
+.cw-page .cw-stage-table thead th:last-child,
+.cw-page .cw-stage-table tbody td:last-child{padding-right:.85rem !important}
 .cw-page .cw-stage-table .cw-stage-updated{font-size:.7rem;color:#64748b;font-weight:600;white-space:nowrap}
 .cw-page .cw-stage-table .cw-stage-actions{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .cw-page .cw-stage-row.is-locked td{opacity:.62}
@@ -613,6 +620,22 @@
 .cw-page .cw-disb-locked i{font-size:1.1rem;color:#94a3b8;margin-top:2px}
 .cw-page .cw-disb-locked strong{display:block;color:#334155;font-size:.9rem;margin-bottom:2px}
 .cw-page .cw-disb-locked div div{font-size:.8rem;line-height:1.4}
+.cw-page .cw-disb-card .cw-table-wrap{padding-bottom:.55rem}
+.cw-page .cw-disb-card .cw-stage-table-wrap{margin:0;width:100%}
+.cw-page .cw-disb-table thead th{
+    background:#f1f5f9 !important;border-bottom:1px solid #e2e8f0 !important;
+    color:#334155 !important;font-size:.72rem !important;font-weight:700 !important;
+    letter-spacing:.01em !important;text-transform:none !important;
+    padding:.6rem .7rem !important;vertical-align:middle !important;text-align:left !important;
+}
+.cw-page .cw-disb-table thead th:first-child,
+.cw-page .cw-disb-table tbody td:first-child{padding-left:.85rem !important}
+.cw-page .cw-disb-table thead th:last-child,
+.cw-page .cw-disb-table tbody td:last-child{padding-right:.85rem !important;text-align:left !important}
+.cw-page .cw-disb-table tbody td{
+    padding:.55rem .7rem !important;vertical-align:middle !important;text-align:left !important;
+}
+.cw-page .cw-disb-table .cw-stage-actions{justify-content:flex-start}
 .cw-page .cw-table-card .cw-table-note{
     padding:.55rem .15rem 0;margin-top:.35rem;font-size:.75rem;color:#94A3B8;font-style:italic;border-top:0;
 }
