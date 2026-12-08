@@ -269,35 +269,50 @@
                                         </td>
                                         <td data-label="Query Status">
                                             @if($isSanction)
-                                                @if($hasSanctionFile)
-                                                    <div class="cw-stage-upload-wrap">
-                                                        <button type="button"
-                                                                class="cw-stage-upload-chip has-file"
-                                                                data-tip="View sanction file"
-                                                                aria-label="View sanction file"
-                                                                data-bs-toggle="modal"
-                                                                data-bs-target="#cwSanctionPreviewModal"
-                                                                data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
-                                                                data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
-                                                                data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
-                                                            <i class="bi bi-file-earmark-text"></i>
-                                                            <span class="cw-stage-remark-text">{{ \Illuminate\Support\Str::limit($fileName !== '' ? $fileName : 'Sanction file', 28) }}</span>
-                                                        </button>
-                                                        @if($canEdit && $unlocked && ! $disbLocked)
-                                                            <button type="button"
-                                                                    class="btn cw-stage-icon-btn"
-                                                                    data-tip="Update sanction file"
-                                                                    aria-label="Update sanction file"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#cwSanctionUploadModal"
-                                                                    data-sanction-upload-action="{{ route('goal.bank-applications.sanction-stage-upload', $ba) }}"
-                                                                    data-lender-name="{{ $ba->lender_name }}"
-                                                                    data-note="{{ $note }}"
-                                                                    data-file-name="{{ $fileName }}"
-                                                                    data-has-file="1"
-                                                                    data-sanction-amount="{{ $hasSanctionAmount ? (string) $sanctionAmount : '' }}">
-                                                                <i class="bi bi-pencil"></i>
-                                                            </button>
+                                                @php
+                                                    $sanctionAmtDisp = $hasSanctionAmount
+                                                        ? \App\Helpers\MoneyFormatter::formatIndian($sanctionAmount, 2)
+                                                        : '';
+                                                @endphp
+                                                @if($hasSanctionFile || $hasSanctionAmount)
+                                                    <div class="cw-stage-sanction-block">
+                                                        <div class="cw-stage-upload-wrap">
+                                                            @if($hasSanctionFile)
+                                                                <button type="button"
+                                                                        class="cw-stage-upload-chip has-file"
+                                                                        data-tip="View sanction file"
+                                                                        aria-label="View sanction file"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#cwSanctionPreviewModal"
+                                                                        data-file-url="{{ route('goal.bank-applications.sanction-stage-file', $ba) }}"
+                                                                        data-download-url="{{ route('goal.bank-applications.sanction-stage-file', ['application' => $ba, 'download' => 1]) }}"
+                                                                        data-file-name="{{ $fileName !== '' ? $fileName : 'Sanction file' }}">
+                                                                    <i class="bi bi-file-earmark-text"></i>
+                                                                    <span class="cw-stage-remark-text">{{ \Illuminate\Support\Str::limit($fileName !== '' ? $fileName : 'Sanction file', 28) }}</span>
+                                                                </button>
+                                                            @endif
+                                                            @if($canEdit && $unlocked && ! $disbLocked)
+                                                                <button type="button"
+                                                                        class="btn cw-stage-icon-btn"
+                                                                        data-tip="Update sanction"
+                                                                        aria-label="Update sanction"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#cwSanctionUploadModal"
+                                                                        data-sanction-upload-action="{{ route('goal.bank-applications.sanction-stage-upload', $ba) }}"
+                                                                        data-lender-name="{{ $ba->lender_name }}"
+                                                                        data-note="{{ $note }}"
+                                                                        data-file-name="{{ $fileName }}"
+                                                                        data-has-file="{{ $hasSanctionFile ? '1' : '0' }}"
+                                                                        data-sanction-amount="{{ $hasSanctionAmount ? (string) $sanctionAmount : '' }}">
+                                                                    <i class="bi bi-pencil"></i>
+                                                                </button>
+                                                            @endif
+                                                        </div>
+                                                        @if($hasSanctionAmount)
+                                                            <div class="cw-stage-sanction-meta">
+                                                                <span class="cw-stage-sanction-label">Sanctioned Amount</span>
+                                                                <span class="cw-stage-sanction-value">{{ $sanctionAmtDisp !== '' ? '₹ '.$sanctionAmtDisp : '—' }}</span>
+                                                            </div>
                                                         @endif
                                                     </div>
                                                 @elseif($canEdit && $unlocked && ! $disbLocked)
@@ -312,7 +327,7 @@
                                                             data-note="{{ $note }}"
                                                             data-file-name=""
                                                             data-has-file="0"
-                                                            data-sanction-amount="{{ $hasSanctionAmount ? (string) $sanctionAmount : '' }}">
+                                                            data-sanction-amount="">
                                                         <i class="bi bi-upload"></i>
                                                         <span class="cw-stage-remark-ph">Upload file</span>
                                                     </button>

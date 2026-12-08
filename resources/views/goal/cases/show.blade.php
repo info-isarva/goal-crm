@@ -408,7 +408,17 @@
     color:inherit;font-size:.7rem;font-weight:600;
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
 }
-.cw-page .cw-stage-upload-wrap{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0}
+.cw-page .cw-stage-upload-wrap{display:inline-flex;align-items:center;gap:5px;max-width:100%;min-width:0;flex-wrap:wrap}
+.cw-page .cw-stage-sanction-block{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;max-width:100%}
+.cw-page .cw-stage-sanction-meta{
+    display:flex;align-items:baseline;gap:6px;padding-left:2px;min-width:0;max-width:100%;
+}
+.cw-page .cw-stage-sanction-label{
+    color:#64748b;font-size:.62rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;
+}
+.cw-page .cw-stage-sanction-value{
+    color:#15803d;font-size:.7rem;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
 .cw-page .cw-stage-upload-chip{
     -webkit-appearance:none;appearance:none;box-sizing:border-box;max-width:100%;
     height:28px;margin:0;padding:0 10px;border-radius:999px;border:1px solid #c7d2fe;
