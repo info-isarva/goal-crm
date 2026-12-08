@@ -26,7 +26,6 @@
     // Case-ops sub-modules — dedicated guards, with edit_case_workspace as legacy fallback
     $canCaseOps = $can('edit_case_workspace_guard');
     $canVisitsHub = $can('customer_visits_guard') || $canCaseOps;
-    $canDocsHub = $can('case_documents_guard') || $canCaseOps || $can('bm_allocation_guard');
     $canBankHub = $can('bank_processing_guard') || $canCaseOps;
     $canSanctionHub = $can('sanction_disbursement_guard') || $canCaseOps || $can('record_disbursement_guard');
     $canPostDisb = $can('pms_verification_guard') || $can('accounts_queue_guard') || $can('payout_processing_guard');
@@ -185,13 +184,6 @@
     <a class="nav-link {{ $cwTabActive('visits') || request()->routeIs('goal.visits.*') || request()->routeIs('tasks.*') ? 'active' : '' }}"
        href="{{ route('goal.visits.index') }}">
         <i class="bi bi-geo-alt"></i> <span class="nav-label">Customer Visits &amp; Follow-ups</span>
-    </a>
-</li>
-@endif
-@if($canDocsHub)
-<li class="nav-item">
-    <a class="nav-link {{ request()->routeIs('goal.documents.*') ? 'active' : '' }}" href="{{ route('goal.documents.index') }}">
-        <i class="bi bi-file-earmark-text"></i> <span class="nav-label">Documents</span>
     </a>
 </li>
 @endif

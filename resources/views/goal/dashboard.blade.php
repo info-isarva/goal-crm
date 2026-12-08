@@ -490,8 +490,6 @@
                 ? ['href' => route('goal.allocation.index'), 'icon' => 'bi-diagram-3', 'label' => 'Allocation'] : null,
             $canDash('view_loan_cases_guard')
                 ? ['href' => route('goal.cases.index'), 'icon' => 'bi-briefcase', 'label' => 'Cases'] : null,
-            $canDash('case_documents_guard')
-                ? ['href' => route('goal.documents.index'), 'icon' => 'bi-file-earmark', 'label' => 'Docs'] : null,
             $canDash('bank_processing_guard')
                 ? ['href' => route('goal.bank-processing.index'), 'icon' => 'bi-bank', 'label' => 'Bank'] : null,
             ($canDash('sanction_disbursement_guard') || $canDash('record_disbursement_guard'))

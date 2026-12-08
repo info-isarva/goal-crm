@@ -538,7 +538,6 @@
         </div>
         <div class="hero-actions">
             <a href="{{ route('goal.cases.index') }}" class="btn-bp-cancel" style="text-decoration:none"><i class="bi bi-briefcase"></i> Cases</a>
-            <a href="{{ route('goal.documents.index') }}" class="btn-bp-cancel" style="text-decoration:none"><i class="bi bi-file-earmark-text"></i> Documents</a>
             <a href="{{ route('goal.sanction-disbursement.index') }}" class="btn-bp-cancel" style="text-decoration:none"><i class="bi bi-award"></i> Sanction</a>
             <a href="{{ route('goal.bank-processing.export', request()->query()) }}" class="btn-bp-cancel" style="text-decoration:none"><i class="bi bi-download"></i> Export</a>
             @if($canEdit)

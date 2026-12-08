@@ -704,7 +704,6 @@
                 <div class="page-sub">{{ $moduleView['sub'] ?? 'Process loan cases from documentation to disbursement.' }}</div>
                 @unless($isModuleHub)
                     <div class="lc-hero-links">
-                        <a class="lc-hero-link" href="{{ route('goal.documents.index') }}"><i class="bi bi-file-earmark-text"></i> Documents</a>
                         <a class="lc-hero-link" href="{{ route('goal.bank-processing.index') }}"><i class="bi bi-bank"></i> Bank Processing</a>
                         <a class="lc-hero-link" href="{{ route('goal.allocation.index') }}"><i class="bi bi-people"></i> Allocation</a>
                         <a class="lc-hero-link" href="{{ route('goal.sanction-disbursement.index') }}"><i class="bi bi-award"></i> Sanction</a>

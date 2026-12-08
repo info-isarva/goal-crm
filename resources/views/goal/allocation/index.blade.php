@@ -478,7 +478,6 @@ body > .select2-container .select2-dropdown{
             <div class="ba-hero-actions">
                 <a href="{{ route('goal.leads.index') }}" class="ba-link-btn"><i class="bi bi-people"></i> Leads</a>
                 <a href="{{ route('goal.cases.index') }}" class="ba-link-btn"><i class="bi bi-briefcase"></i> Cases</a>
-                <a href="{{ route('goal.documents.index') }}" class="ba-link-btn"><i class="bi bi-file-earmark-text"></i> Documents</a>
                 <a href="{{ route('goal.allocation.export', ['tab' => $activeTab]) }}" class="ba-link-btn primary"><i class="bi bi-download"></i> Export</a>
             </div>
         </div>
