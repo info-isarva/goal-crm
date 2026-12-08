@@ -92,11 +92,15 @@
         this.el.dispatchEvent(showEv);
         if (showEv.defaultPrevented) return;
         portalModalToBody(this.el);
+        var alreadyOpen = qsa('.modal.show').filter(function (m) { return m !== this.el; }.bind(this)).length;
         ensureBackdrop().classList.add('show');
-        if (backdropEl) document.body.insertBefore(backdropEl, this.el);
+        if (backdropEl) {
+            backdropEl.style.zIndex = String(10640 + alreadyOpen * 20);
+            document.body.insertBefore(backdropEl, this.el);
+        }
         this.el.classList.add('show');
         this.el.style.display = 'block';
-        this.el.style.zIndex = '10650';
+        this.el.style.zIndex = String(10650 + alreadyOpen * 20);
         this.el.scrollTop = 0;
         this.el.removeAttribute('aria-hidden');
         this.el.setAttribute('aria-modal', 'true');
@@ -107,12 +111,29 @@
     };
     Modal.prototype.hide = function () {
         if (!this.el) return;
+        var hideEv = new CustomEvent('hide.bs.modal', { bubbles: true, cancelable: true });
+        this.el.dispatchEvent(hideEv);
+        if (hideEv.defaultPrevented) return;
         this.el.classList.remove('show');
         this.el.style.display = 'none';
         this.el.setAttribute('aria-hidden', 'true');
         this.el.removeAttribute('aria-modal');
-        if (backdropEl) backdropEl.classList.remove('show');
-        document.body.classList.remove('tw-modal-open');
+        var stillOpen = qsa('.modal.show');
+        if (stillOpen.length) {
+            var top = stillOpen[stillOpen.length - 1];
+            if (backdropEl) {
+                backdropEl.classList.add('show');
+                backdropEl.style.zIndex = String(Math.max(10640, (parseInt(top.style.zIndex, 10) || 10650) - 10));
+                document.body.insertBefore(backdropEl, top);
+            }
+            document.body.classList.add('tw-modal-open');
+        } else {
+            if (backdropEl) {
+                backdropEl.classList.remove('show');
+                backdropEl.style.zIndex = '';
+            }
+            document.body.classList.remove('tw-modal-open');
+        }
         this.el.dispatchEvent(new CustomEvent('hidden.bs.modal', { bubbles: true }));
     };
     Modal.prototype.toggle = function () {
@@ -303,9 +324,14 @@
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
         closeAllDropdowns();
-        qsa('.modal.show').forEach(function (m) {
-            Modal.getOrCreateInstance(m).hide();
-        });
+        var open = qsa('.modal.show');
+        if (!open.length) return;
+        var top = open.reduce(function (best, m) {
+            var z = parseInt(m.style.zIndex, 10) || 0;
+            var bz = best ? (parseInt(best.style.zIndex, 10) || 0) : -1;
+            return z >= bz ? m : best;
+        }, null);
+        if (top) Modal.getOrCreateInstance(top).hide();
     });
 
     if (document.readyState === 'loading') {

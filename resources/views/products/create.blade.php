@@ -32,7 +32,7 @@
             </div>
         </div>
         <div class="form-card-body">
-            @include('products.partials.form', ['product' => null, 'categories' => $categories, 'taxRates' => $taxRates, 'users' => $users, 'currentUser' => $currentUser])
+            @include('products.partials.form', ['product' => null])
         </div>
         <div class="form-card-foot">
             <a href="{{ route('products.index') }}" class="btn-ms-ghost"><i class="bi bi-x-lg"></i> Cancel</a>

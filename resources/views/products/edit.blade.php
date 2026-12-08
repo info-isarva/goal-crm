@@ -38,7 +38,7 @@
             </span>
         </div>
         <div class="form-card-body">
-            @include('products.partials.form', ['product' => $product, 'categories' => $categories, 'taxRates' => $taxRates, 'users' => $users])
+            @include('products.partials.form', ['product' => $product])
         </div>
         <div class="form-card-foot">
             <a href="{{ route('products.index') }}" class="btn-ms-ghost"><i class="bi bi-x-lg"></i> Cancel</a>

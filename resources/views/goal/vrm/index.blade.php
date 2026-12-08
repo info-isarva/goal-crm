@@ -1189,45 +1189,157 @@
     flex: 1 1 auto;
     min-width: 0;
 }
-.vrm-call-modal .btn-quick-add-product {
+.vrm-call-modal .btn-quick-add-product,
+button.btn-quick-add-product {
     flex: 0 0 38px;
-    width: 38px;
-    height: 38px;
-    border-radius: 8px;
-    border: 1px solid var(--g200);
-    background: var(--g50);
-    color: var(--g);
-    display: inline-flex;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px;
+    border-radius: 8px !important;
+    border: 1px solid #bbf7d0 !important;
+    background: #f0fdf4 !important;
+    color: #16a34a !important;
+    display: inline-flex !important;
     align-items: center;
     justify-content: center;
-    padding: 0;
+    padding: 0 !important;
+    line-height: 1;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+.vrm-call-modal .btn-quick-add-product i,
+button.btn-quick-add-product i {
+    color: #16a34a !important;
+    font-size: 1rem;
     line-height: 1;
 }
-.vrm-call-modal .btn-quick-add-product:hover {
-    background: var(--g100);
-    color: var(--gd);
+.vrm-call-modal .btn-quick-add-product:hover,
+button.btn-quick-add-product:hover {
+    background: #dcfce7 !important;
+    border-color: #86efac !important;
+    color: #15803d !important;
+}
+.vrm-call-modal .btn-quick-add-product:hover i,
+button.btn-quick-add-product:hover i {
+    color: #15803d !important;
 }
 /* Nested quick-add must sit above Log Call (stack handled in tw-ui.js) */
-#quickAddProductModal.modal.show { z-index: 10670 !important; }
 #quickAddDispositionModal.modal.show { z-index: 10670 !important; }
+#quickAddProductModal.modal {
+    --goal-header-h: 0px;
+    padding: 16px !important;
+    background: rgba(15, 23, 42, 0.28) !important;
+}
+#quickAddProductModal.modal.show { z-index: 10670 !important; display: block !important; }
+#quickAddProductModal.modal.show .modal-dialog,
+#quickAddProductModal .modal-dialog {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    right: auto !important;
+    bottom: auto !important;
+    transform: translate(-50%, -50%) !important;
+    margin: 0 !important;
+    width: min(420px, calc(100vw - 32px)) !important;
+    max-width: 420px !important;
+    height: auto !important;
+    max-height: min(90dvh, 520px) !important;
+    pointer-events: none;
+}
 #quickAddProductModal .modal-content {
-    border: none;
-    border-radius: 14px;
-    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.2);
+    pointer-events: auto;
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: min(90dvh, 520px) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    background: #fff !important;
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28) !important;
 }
 #quickAddProductModal .modal-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
     border-bottom: 1px solid #e8edf5;
     padding: 14px 16px;
+    background: linear-gradient(180deg, #f0fdfa 0%, #ffffff 100%);
+    flex-shrink: 0;
 }
 #quickAddProductModal .modal-title {
     font-size: 1rem;
     font-weight: 800;
     color: #0f172a;
+    margin: 0;
+    line-height: 1.25;
 }
-#quickAddProductModal .modal-body { padding: 14px 16px; }
+#quickAddProductModal .quick-add-sub {
+    margin: 3px 0 0;
+    font-size: 0.78rem;
+    color: #64748b;
+    line-height: 1.35;
+}
+#quickAddProductModal .modal-close {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    border-radius: 10px;
+    background: #f1f5f9;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+#quickAddProductModal .modal-close:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+#quickAddProductModal .modal-body {
+    padding: 16px;
+    overflow: auto;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+#quickAddProductModal .modal-body .form-label {
+    display: block;
+    height: auto;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #334155;
+    margin: 0 0 6px;
+    line-height: 1.2;
+    white-space: normal;
+}
+#quickAddProductModal .modal-body .form-control {
+    min-height: 40px;
+    border-radius: 10px;
+    border: 1px solid #dbe3ef;
+    font-size: 0.9rem;
+}
+#quickAddProductModal .modal-body .form-control:focus {
+    border-color: var(--g);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+}
 #quickAddProductModal .modal-footer {
     border-top: 1px solid #e8edf5;
     padding: 12px 16px;
+    background: #fff;
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: nowrap;
+    grid-template-columns: none !important;
+}
+#quickAddProductModal .modal-footer > * {
+    width: auto !important;
+    min-height: 38px !important;
 }
 #quickAddProductModal .field-error {
     display: none;
@@ -1236,18 +1348,52 @@
     color: #dc2626;
 }
 #quickAddProductModal .field-error.show { display: block; }
-#quickAddProductModal .btn-save-quick {
-    background: linear-gradient(90deg, var(--g), var(--gd));
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    font-weight: 700;
-    display: inline-flex;
+#quickAddProductModal .btn-cancel-quick {
+    background: #fff !important;
+    color: #15803d !important;
+    border: 1px solid #86efac !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    min-height: 38px !important;
+    padding: 0.45rem 0.95rem !important;
+    display: inline-flex !important;
     align-items: center;
     gap: 4px;
 }
-#quickAddProductModal .btn-save-quick:hover { filter: brightness(1.05); color: #fff; }
-#quickAddProductModal .btn-save-quick:disabled { opacity: 0.65; }
+#quickAddProductModal .btn-cancel-quick:hover {
+    background: #f0fdf4 !important;
+    color: #166534 !important;
+    border-color: #16a34a !important;
+}
+#quickAddProductModal .btn-save-quick,
+#quickAddProductModal #btnSaveQuickProduct {
+    background: linear-gradient(90deg, #16a34a, #15803d) !important;
+    color: #fff !important;
+    border: 1px solid #15803d !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    min-height: 38px !important;
+    padding: 0.45rem 1rem !important;
+    display: inline-flex !important;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25);
+}
+#quickAddProductModal .btn-save-quick i,
+#quickAddProductModal #btnSaveQuickProduct i {
+    color: #fff !important;
+}
+#quickAddProductModal .btn-save-quick:hover,
+#quickAddProductModal #btnSaveQuickProduct:hover {
+    filter: brightness(1.05);
+    color: #fff !important;
+    background: linear-gradient(90deg, #22c55e, #16a34a) !important;
+}
+#quickAddProductModal .btn-save-quick:disabled,
+#quickAddProductModal #btnSaveQuickProduct:disabled {
+    opacity: 0.65;
+    box-shadow: none;
+}
 .vrm-call-modal .form-label {
     display: block;
     height: 16px;
@@ -2892,10 +3038,13 @@
 {{-- Quick Add Product (nested over Log Call; opened via JS so Log Call stays open) --}}
 <div class="modal fade" id="quickAddProductModal" tabindex="-1" aria-labelledby="quickAddProductModalLabel" aria-hidden="true"
      data-bs-backdrop="static" data-bs-keyboard="false">
-    <div class="modal-dialog modal-sm modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="quickAddProductModalLabel">Quick Add Product</h5>
+                <div class="min-w-0">
+                    <h5 class="modal-title" id="quickAddProductModalLabel">Quick Add Product</h5>
+                    <p class="quick-add-sub">Create a product and select it on this call.</p>
+                </div>
                 <button type="button" class="modal-close" id="btnCloseQuickProduct" aria-label="Close"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="modal-body">
@@ -2905,9 +3054,9 @@
                 <div class="field-error" id="quickProductError"></div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-sm btn-light" id="btnCancelQuickProduct">Cancel</button>
+                <button type="button" class="btn btn-sm btn-cancel-quick" id="btnCancelQuickProduct">Cancel</button>
                 <button type="button" class="btn btn-sm btn-save-quick" id="btnSaveQuickProduct">
-                    <i class="bi bi-check-lg"></i> Add
+                    <i class="bi bi-plus-lg"></i> Add
                 </button>
             </div>
         </div>
