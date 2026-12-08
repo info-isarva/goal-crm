@@ -123,6 +123,21 @@
                 </div>
             </div>
             @if($lenderApps->isNotEmpty() && $activeLenderApp)
+                @php
+                    $lenderRequestedDisp = \App\Helpers\MoneyFormatter::formatIndian($case->loan_amount, 2);
+                    $lenderRecoRaw = $brBank['recommended_amount'] ?? null;
+                    $lenderHasRecommended = filled($lenderRecoRaw)
+                        && \App\Helpers\MoneyFormatter::parseAmount($lenderRecoRaw) !== null
+                        && \App\Helpers\MoneyFormatter::parseAmount($lenderRecoRaw) > 0;
+                    $lenderSecondaryRaw = $lenderHasRecommended
+                        ? $lenderRecoRaw
+                        : ($activeLenderApp->requested_amount
+                            ?? $brBank['amount']
+                            ?? $brBank['required_amount']
+                            ?? null);
+                    $lenderSecondaryDisp = \App\Helpers\MoneyFormatter::formatIndian($lenderSecondaryRaw, 2);
+                    $lenderSecondaryLabel = $lenderHasRecommended ? 'Recommended Amount' : 'Required Amount';
+                @endphp
                 <div class="cw-lender-apps-tools">
                     @if($lenderApps->count() > 1)
                         <select class="cw-lender-bank-select" id="cwLenderAppSwitch" aria-label="Select lender">
@@ -133,12 +148,13 @@
                     @else
                         <span class="cw-lender-bank-chip"><i class="bi bi-bank2"></i> {{ $activeLenderApp->lender_name }}</span>
                     @endif
-                    <span class="cw-lender-amt-chip">
-                        @if($activeLenderApp->requested_amount !== null)
-                            ₹ {{ number_format((float) $activeLenderApp->requested_amount, 0) }}
-                        @else
-                            —
-                        @endif
+                    <span class="cw-lender-amt-chip" title="Customer requested amount">
+                        <span class="cw-lender-amt-label">Requested Amount</span>
+                        <span class="cw-lender-amt-value">{{ $lenderRequestedDisp !== '' ? '₹ '.$lenderRequestedDisp : '—' }}</span>
+                    </span>
+                    <span class="cw-lender-amt-chip is-recommended" title="{{ $lenderSecondaryLabel }}">
+                        <span class="cw-lender-amt-label">{{ $lenderSecondaryLabel }}</span>
+                        <span class="cw-lender-amt-value">{{ $lenderSecondaryDisp !== '' ? '₹ '.$lenderSecondaryDisp : '—' }}</span>
                     </span>
                 </div>
             @endif

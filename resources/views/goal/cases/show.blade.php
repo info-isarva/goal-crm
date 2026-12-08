@@ -330,9 +330,19 @@
     background-repeat:no-repeat;background-position:right 10px center;
 }
 .cw-page .cw-lender-amt-chip{
-    display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:10px;
-    color:#0f172a;font-size:.92rem;font-weight:800;font-variant-numeric:tabular-nums;
+    display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:6px 12px;border-radius:10px;
+    border:1px solid #e2e8f0;background:#fff;color:#0f172a;font-variant-numeric:tabular-nums;
 }
+.cw-page .cw-lender-amt-chip .cw-lender-amt-label{
+    color:#64748b;font-size:.68rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;line-height:1.1;white-space:nowrap;
+}
+.cw-page .cw-lender-amt-chip .cw-lender-amt-value{
+    color:#0f172a;font-size:.86rem;font-weight:800;line-height:1.1;white-space:nowrap;
+}
+.cw-page .cw-lender-amt-chip.is-recommended{
+    border-color:#cce8e3;background:#f3fbf9;
+}
+.cw-page .cw-lender-amt-chip.is-recommended .cw-lender-amt-value{color:#0f766e}
 .cw-page .cw-stage-table{table-layout:fixed;width:100%}
 .cw-page .cw-stage-table tbody td{white-space:normal !important;background:#fff !important}
 .cw-page .cw-stage-table thead th{

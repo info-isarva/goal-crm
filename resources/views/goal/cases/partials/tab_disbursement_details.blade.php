@@ -85,7 +85,10 @@
                 <div class="cw-lender-apps-tools">
                     <span class="cw-lender-bank-chip"><i class="bi bi-bank2"></i> {{ $disbApp->lender_name }}</span>
                     @if(($disb['amount'] ?? null) !== null)
-                        <span class="cw-lender-amt-chip">{{ $money($disb['amount']) }}</span>
+                        <span class="cw-lender-amt-chip is-recommended" title="Disbursed amount">
+                            <span class="cw-lender-amt-label">Disbursed Amount</span>
+                            <span class="cw-lender-amt-value">{{ $money($disb['amount']) }}</span>
+                        </span>
                     @endif
                 </div>
             @endif
