@@ -422,6 +422,16 @@
                         <input class="cw-input" name="customer_details[residence][permanent_pincode_co]" value="{{ $res['permanent_pincode_co'] ?? '' }}" placeholder="Pincode" maxlength="6" {{ $ro }} {{ $reqAttr('residence.permanent_pincode_co') }}>
                     </div>
                 </div>
+
+                <div class="cw-emp-row">
+                    <label class="cw-label-inline">Note</label>
+                    <div data-party-field="applicant">
+                        <textarea class="cw-textarea" name="customer_details[residence][note_applicant]" rows="2" maxlength="2000" placeholder="Enter note" {{ $ro }}>{{ $res['note_applicant'] ?? '' }}</textarea>
+                    </div>
+                    <div data-party-field="co_applicant">
+                        <textarea class="cw-textarea" name="customer_details[residence][note_co]" rows="2" maxlength="2000" placeholder="Enter note" {{ $ro }}>{{ $res['note_co'] ?? '' }}</textarea>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -533,6 +543,32 @@
                             <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
                             <input class="cw-input js-decimal" data-decimals="2" name="customer_details[employment][income_co]" value="{{ $emp['income_co'] ?? '' }}" placeholder="Enter amount" {{ $ro }} {{ $reqAttr('employment.income_co') }}>
                         </div>
+                    </div>
+                </div>
+
+                <div class="cw-emp-row">
+                    <label class="cw-label-inline">Rental Income</label>
+                    <div data-party-field="applicant">
+                        <div class="cw-input-group">
+                            <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
+                            <input class="cw-input js-decimal" data-decimals="2" name="customer_details[employment][rental_income_applicant]" value="{{ $emp['rental_income_applicant'] ?? '' }}" placeholder="Enter amount" {{ $ro }}>
+                        </div>
+                    </div>
+                    <div data-party-field="co_applicant">
+                        <div class="cw-input-group">
+                            <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
+                            <input class="cw-input js-decimal" data-decimals="2" name="customer_details[employment][rental_income_co]" value="{{ $emp['rental_income_co'] ?? '' }}" placeholder="Enter amount" {{ $ro }}>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="cw-emp-row">
+                    <label class="cw-label-inline">Note</label>
+                    <div data-party-field="applicant">
+                        <textarea class="cw-textarea" name="customer_details[employment][note_applicant]" rows="2" maxlength="2000" placeholder="Enter note" {{ $ro }}>{{ $emp['note_applicant'] ?? '' }}</textarea>
+                    </div>
+                    <div data-party-field="co_applicant">
+                        <textarea class="cw-textarea" name="customer_details[employment][note_co]" rows="2" maxlength="2000" placeholder="Enter note" {{ $ro }}>{{ $emp['note_co'] ?? '' }}</textarea>
                     </div>
                 </div>
             </div>
