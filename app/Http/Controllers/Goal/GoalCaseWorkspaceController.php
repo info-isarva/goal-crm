@@ -245,11 +245,11 @@ class GoalCaseWorkspaceController extends Controller
         $changed = [];
         $okMessage = $application->stageLabel($stage).' updated.';
 
-        // Multi-note append (Add Note popup).
+        // Multi-query append (Add Query popup).
         $remarkText = trim((string) ($data['remark'] ?? ''));
         if ($request->exists('remark')) {
             if ($remarkText === '') {
-                return $this->ajaxFail(['remark' => 'Note is required.'], 'lenders');
+                return $this->ajaxFail(['remark' => 'Query is required.'], 'lenders');
             }
             $remarks = is_array($stages[$stage]['remarks'] ?? null) ? $stages[$stage]['remarks'] : [];
             $remarks[] = [
@@ -259,10 +259,19 @@ class GoalCaseWorkspaceController extends Controller
                 'by_name' => $actorName,
             ];
             $stages[$stage]['remarks'] = array_values($remarks);
+            $stages[$stage]['note'] = $remarkText;
             $stages[$stage]['noted_at'] = $now;
             $stages[$stage]['noted_by'] = auth()->id();
             $changed[] = 'remark';
-            $okMessage = $application->stageLabel($stage).' note added.';
+            $okMessage = $application->stageLabel($stage).' query added.';
+            $this->syncStageNoteBankQuery($case, $application, $stage, $remarkText);
+            $application->status = 'Bank Query';
+            if (in_array($case->status, ['Bank Login', 'Processing', 'Ready for Login'], true)) {
+                $case->status = 'Bank Query';
+                $case->bank_query = $remarkText;
+                $case->bank_query_due = now()->addDays(3)->toDateString();
+                $case->save();
+            }
         }
 
         // Legacy / query modal — overwrite query note (only while Pending).

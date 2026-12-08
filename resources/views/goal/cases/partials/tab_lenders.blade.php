@@ -207,19 +207,17 @@
                     <div class="table-responsive cw-stage-table-wrap">
                         <table class="table mb-0 align-middle cw-lender-table cw-stage-table cw-stage-table-modern">
                             <colgroup>
-                                <col style="width:13%">
-                                <col style="width:12%">
-                                <col style="width:15%">
-                                <col style="width:24%">
+                                <col style="width:16%">
                                 <col style="width:14%">
-                                <col style="width:22%">
+                                <col style="width:32%">
+                                <col style="width:18%">
+                                <col style="width:20%">
                             </colgroup>
                             <thead>
                                 <tr>
                                     <th>Stage</th>
                                     <th>Status</th>
                                     <th>Query Status</th>
-                                    <th>Remarks</th>
                                     <th>Updated On</th>
                                     <th>Action</th>
                                 </tr>
@@ -270,13 +268,6 @@
                                             @endif
                                         </td>
                                         <td data-label="Query Status">
-                                            @if($hasQuery)
-                                                <span class="cw-stage-status is-query"><i class="bi bi-chat-dots"></i> Has Query</span>
-                                            @else
-                                                <span class="cw-stage-status is-completed"><i class="bi bi-check2"></i> No Query</span>
-                                            @endif
-                                        </td>
-                                        <td data-label="Remarks">
                                             @if($isSanction)
                                                 @if($hasSanctionFile)
                                                     <div class="cw-stage-upload-wrap">
@@ -328,29 +319,53 @@
                                                 @else
                                                     <span class="cw-stage-dash">—</span>
                                                 @endif
-                                            @elseif($canManageStage)
-                                                <button type="button"
-                                                        class="cw-stage-remark-chip {{ $lastRemark !== '' ? 'has-text' : 'is-empty' }}"
-                                                        data-tip="{{ $lastRemark !== '' ? $lastRemark : 'Add remark' }}"
-                                                        data-bs-toggle="modal"
-                                                        data-bs-target="#cwStageAddNoteModal"
-                                                        data-stage-note-action="{{ $stageNoteAction }}"
-                                                        data-stage="{{ $stageKey }}"
-                                                        data-stage-label="{{ $ba->stageLabel($stageKey) }}"
-                                                        data-lender-name="{{ $ba->lender_name }}">
-                                                    @if($lastRemark !== '')
-                                                        <i class="bi bi-chat-left-quote"></i>
-                                                        <span class="cw-stage-remark-text">{{ \Illuminate\Support\Str::limit($lastRemark, 42) }}</span>
+                                            @elseif($unlocked)
+                                                @php
+                                                    $queryList = array_values($remarks);
+                                                    if ($queryList === [] && $note !== '') {
+                                                        $queryList[] = [
+                                                            'text' => $note,
+                                                            'at' => $stageRow['noted_at'] ?? null,
+                                                        ];
+                                                    }
+                                                    $queryCount = count($queryList);
+                                                    $notesTip = $queryCount === 1 ? 'View 1 query' : 'View '.$queryCount.' queries';
+                                                @endphp
+                                                <div class="cw-stage-query-wrap">
+                                                    @if($canManageStage)
+                                                        <button type="button"
+                                                                class="cw-stage-remark-chip is-empty"
+                                                                data-tip="Add query"
+                                                                aria-label="Add query"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#cwStageAddNoteModal"
+                                                                data-stage-note-action="{{ $stageNoteAction }}"
+                                                                data-stage="{{ $stageKey }}"
+                                                                data-stage-label="{{ $ba->stageLabel($stageKey) }}"
+                                                                data-lender-name="{{ $ba->lender_name }}">
+                                                            <i class="bi bi-plus-lg"></i>
+                                                            <span class="cw-stage-remark-ph">Add query</span>
+                                                        </button>
                                                     @else
-                                                        <i class="bi bi-plus-lg"></i>
-                                                        <span class="cw-stage-remark-ph">Add remark</span>
+                                                        <span class="cw-stage-remark-chip is-empty is-readonly">
+                                                            <i class="bi bi-check2"></i>
+                                                            <span class="cw-stage-remark-ph">{{ $queryCount > 0 ? 'Query added' : 'No query' }}</span>
+                                                        </span>
                                                     @endif
-                                                </button>
-                                            @elseif($lastRemark !== '')
-                                                <span class="cw-stage-remark-chip has-text is-readonly" data-tip="{{ $lastRemark }}">
-                                                    <i class="bi bi-chat-left-quote"></i>
-                                                    <span class="cw-stage-remark-text">{{ \Illuminate\Support\Str::limit($lastRemark, 42) }}</span>
-                                                </span>
+                                                    <button type="button"
+                                                            class="btn cw-stage-icon-btn"
+                                                            data-tip="{{ $notesTip }}"
+                                                            aria-label="{{ $notesTip }}"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#cwStageViewNotesModal"
+                                                            data-stage-label="{{ $ba->stageLabel($stageKey) }}"
+                                                            data-lender-name="{{ $ba->lender_name }}"
+                                                            data-notes-title="Queries"
+                                                            data-notes='@json($queryList)'>
+                                                        <i class="bi bi-chat-left-text"></i>
+                                                        <span>{{ $queryCount }}</span>
+                                                    </button>
+                                                </div>
                                             @else
                                                 <span class="cw-stage-dash">—</span>
                                             @endif
@@ -365,22 +380,6 @@
                                         </td>
                                         <td data-label="Action">
                                             <div class="cw-stage-actions">
-                                                @if($unlocked && ! $isSanction)
-                                                    @php $notesTip = count($remarks) === 1 ? 'View 1 note' : 'View '.count($remarks).' notes'; @endphp
-                                                    <button type="button"
-                                                            class="btn cw-stage-icon-btn"
-                                                            data-tip="{{ $notesTip }}"
-                                                            aria-label="{{ $notesTip }}"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#cwStageViewNotesModal"
-                                                            data-stage-label="{{ $ba->stageLabel($stageKey) }}"
-                                                            data-lender-name="{{ $ba->lender_name }}"
-                                                            data-notes='@json(array_values($remarks))'>
-                                                        <i class="bi bi-chat-left-text"></i>
-                                                        <span>{{ count($remarks) }}</span>
-                                                    </button>
-                                                @endif
-
                                                 @if($canManageStage)
                                                     @php
                                                         $canCompleteSanction = ! $isSanction || ($hasSanctionFile && $hasSanctionAmount);
@@ -429,31 +428,7 @@
                                                             </li>
                                                         </ul>
                                                     </div>
-                                                @endif
-
-                                                @if(! $isSanction && $unlocked && ($canAct || filled($note)))
-                                                    @php
-                                                        $queryTip = $canAct
-                                                            ? (filled($note) ? 'Edit query' : 'Add query')
-                                                            : 'View query';
-                                                    @endphp
-                                                    <button type="button"
-                                                            class="btn cw-stage-icon-btn {{ $hasQuery ? 'is-query' : '' }}"
-                                                            data-tip="{{ $queryTip }}"
-                                                            aria-label="{{ $queryTip }}"
-                                                            data-bs-toggle="modal"
-                                                            data-bs-target="#cwStageQueryModal"
-                                                            data-stage-note-action="{{ $stageNoteAction }}"
-                                                            data-stage="{{ $stageKey }}"
-                                                            data-stage-label="{{ $ba->stageLabel($stageKey) }}"
-                                                            data-lender-name="{{ $ba->lender_name }}"
-                                                            data-note="{{ $note }}"
-                                                            @if(! $canAct) data-readonly="1" @endif>
-                                                        <i class="bi bi-file-text"></i>
-                                                    </button>
-                                                @endif
-
-                                                @if(! $unlocked)
+                                                @elseif(! $unlocked)
                                                     <span class="cw-stage-dash">—</span>
                                                 @endif
                                             </div>

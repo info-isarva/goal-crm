@@ -280,7 +280,7 @@
     </div>
 </div>
 
-{{-- Add stage note (multiple) --}}
+{{-- Add stage query (multiple) --}}
 <div class="modal fade" id="cwStageAddNoteModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="" id="cwStageAddNoteForm" class="modal-content js-cw-ajax-save" data-no-loader data-ajax-reload="1">
@@ -288,18 +288,18 @@
             @method('PATCH')
             <input type="hidden" name="stage" id="cwStageAddNoteStage" value="">
             <div class="modal-header">
-                <h5 class="modal-title" id="cwStageAddNoteTitle">Add Note</h5>
+                <h5 class="modal-title" id="cwStageAddNoteTitle">Add Query</h5>
                 <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="modal-body">
                 <div class="cw-login-lender" id="cwStageAddNoteLender"><i class="bi bi-bank2"></i> <span>—</span></div>
-                <label class="form-label" for="cwStageAddNoteText">Note <span class="text-danger">*</span></label>
-                <textarea name="remark" id="cwStageAddNoteText" class="form-control" maxlength="2000" rows="4" required placeholder="Enter note"></textarea>
-                <div class="form-text">Each save adds another note. View all notes from the chat icon in Action.</div>
+                <label class="form-label" for="cwStageAddNoteText">Query <span class="text-danger">*</span></label>
+                <textarea name="remark" id="cwStageAddNoteText" class="form-control" maxlength="2000" rows="4" required placeholder="Enter query"></textarea>
+                <div class="form-text">Each save adds another query. View all from the chat icon beside Add query.</div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-login-cancel" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn-login-save"><i class="bi bi-plus-lg"></i> Add Note</button>
+                <button type="submit" class="btn-login-save"><i class="bi bi-plus-lg"></i> Add Query</button>
             </div>
         </form>
     </div>
@@ -355,7 +355,7 @@
             <div class="modal-body">
                 <div class="cw-login-lender" id="cwStageViewNotesLender"><i class="bi bi-bank2"></i> <span>—</span></div>
                 <div id="cwStageViewNotesList" class="cw-stage-notes-list"></div>
-                <div id="cwStageViewNotesEmpty" class="cw-stage-notes-empty" hidden>No notes yet.</div>
+                <div id="cwStageViewNotesEmpty" class="cw-stage-notes-empty" hidden>No queries yet.</div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-login-cancel" data-bs-dismiss="modal">Close</button>
@@ -979,7 +979,7 @@
             if (form) form.action = action;
             if (stageInput) stageInput.value = stage;
             if (text) text.value = '';
-            if (title) title.textContent = 'Add ' + stageLabel + ' Note';
+            if (title) title.textContent = 'Add ' + stageLabel + ' Query';
             if (lenderEl) {
                 var nameSpan = lenderEl.querySelector('span');
                 if (nameSpan) nameSpan.textContent = lender;
@@ -1000,11 +1000,12 @@
             var empty = document.getElementById('cwStageViewNotesEmpty');
             var stageLabel = btn.getAttribute('data-stage-label') || 'Stage';
             var lender = btn.getAttribute('data-lender-name') || 'Lender application';
+            var notesTitle = btn.getAttribute('data-notes-title') || 'Notes';
             var notesRaw = btn.getAttribute('data-notes') || '[]';
             var notes = [];
             try { notes = JSON.parse(notesRaw); } catch (err) { notes = []; }
             if (!Array.isArray(notes)) notes = [];
-            if (title) title.textContent = stageLabel + ' Notes';
+            if (title) title.textContent = stageLabel + ' ' + notesTitle;
             if (lenderEl) {
                 var nameSpan = lenderEl.querySelector('span');
                 if (nameSpan) nameSpan.textContent = lender;
