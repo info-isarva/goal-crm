@@ -65,13 +65,24 @@ class GoalBankApplication extends Model
         $out = [];
         foreach (self::PROCESS_STAGES as $stage) {
             $row = is_array($stored[$stage] ?? null) ? $stored[$stage] : [];
+            $remarks = $this->normalizeStageRemarks($row);
+            $note = (string) ($row['note'] ?? '');
+            if ($note === '' && $remarks !== []) {
+                $note = (string) ($remarks[array_key_last($remarks)]['text'] ?? '');
+            }
+            $hasQuery = array_key_exists('has_query', $row)
+                ? (bool) $row['has_query']
+                : ($note !== '' || $remarks !== []);
+
             $out[$stage] = [
                 'completed' => (bool) ($row['completed'] ?? false),
                 'completed_at' => $row['completed_at'] ?? null,
                 'completed_by' => $row['completed_by'] ?? null,
-                'note' => (string) ($row['note'] ?? ''),
+                'note' => $note,
                 'noted_at' => $row['noted_at'] ?? null,
                 'noted_by' => $row['noted_by'] ?? null,
+                'has_query' => $hasQuery,
+                'remarks' => $remarks,
                 'file_path' => (string) ($row['file_path'] ?? ''),
                 'file_name' => (string) ($row['file_name'] ?? ''),
                 'file_uploaded_at' => $row['file_uploaded_at'] ?? null,
@@ -82,12 +93,78 @@ class GoalBankApplication extends Model
             ];
         }
 
-        // Login is implicitly ready to complete once a login ID exists.
-        if (filled($this->application_ref) && empty($out['login']['note'])) {
-            $out['login']['note'] = (string) $this->application_ref;
+        // Login ID entered = Login complete (no separate Mark Complete).
+        if (filled($this->application_ref)) {
+            if (empty($out['login']['note'])) {
+                $out['login']['note'] = (string) $this->application_ref;
+            }
+            $out['login']['completed'] = true;
+            if (empty($out['login']['completed_at'])) {
+                $out['login']['completed_at'] = optional($this->login_date)?->toDateTimeString()
+                    ?? ($out['login']['noted_at'] ?? null);
+            }
         }
 
         return $out;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @return array<int, array{text:string,at:?string,by:?int,by_name:?string}>
+     */
+    protected function normalizeStageRemarks(array $row): array
+    {
+        $raw = $row['remarks'] ?? null;
+        $out = [];
+        if (is_array($raw)) {
+            foreach ($raw as $item) {
+                if (is_string($item)) {
+                    $text = trim($item);
+                    if ($text === '') {
+                        continue;
+                    }
+                    $out[] = ['text' => $text, 'at' => null, 'by' => null, 'by_name' => null];
+                    continue;
+                }
+                if (! is_array($item)) {
+                    continue;
+                }
+                $text = trim((string) ($item['text'] ?? $item['note'] ?? $item['remark'] ?? ''));
+                if ($text === '') {
+                    continue;
+                }
+                $out[] = [
+                    'text' => $text,
+                    'at' => $item['at'] ?? ($item['noted_at'] ?? null),
+                    'by' => isset($item['by']) ? (int) $item['by'] : (isset($item['noted_by']) ? (int) $item['noted_by'] : null),
+                    'by_name' => isset($item['by_name']) ? (string) $item['by_name'] : null,
+                ];
+            }
+        }
+
+        // Legacy single note → first remark.
+        if ($out === [] && filled($row['note'] ?? null)) {
+            $out[] = [
+                'text' => trim((string) $row['note']),
+                'at' => $row['noted_at'] ?? null,
+                'by' => isset($row['noted_by']) ? (int) $row['noted_by'] : null,
+                'by_name' => null,
+            ];
+        }
+
+        return array_values($out);
+    }
+
+    public function stageIcon(string $stage): string
+    {
+        return match ($stage) {
+            'login' => 'bi-fingerprint',
+            'legal' => 'bi-briefcase',
+            'technical' => 'bi-gear',
+            'credit' => 'bi-layers',
+            'sanction' => 'bi-shield-check',
+            default => 'bi-circle',
+        };
     }
 
     public function isStageCompleted(string $stage): bool
@@ -105,6 +182,11 @@ class GoalBankApplication extends Model
             return false;
         }
         if ($idx === 0) {
+            return true;
+        }
+
+        // Bank Login ID unlocks Legal → Technical → Credit → Sanction (no sequential completion required).
+        if (filled($this->application_ref)) {
             return true;
         }
 

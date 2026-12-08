@@ -346,14 +346,13 @@
                     </div>
 
                     @php
-                        // Required = customer need (case/lead loan amount). Recommended = BM proposal (separate).
+                        // Required = customer need (case/lead loan amount).
                         $requiredRaw = $br['amount'] ?? $br['required_amount'] ?? null;
-                        $recommendedRaw = $br['recommended_amount'] ?? null;
+                        $legacyRecommended = $br['recommended_amount'] ?? null;
                         // Legacy: older records stored the single amount only under recommended_amount.
-                        if (($requiredRaw === null || $requiredRaw === '') && filled($recommendedRaw)
+                        if (($requiredRaw === null || $requiredRaw === '') && filled($legacyRecommended)
                             && ! array_key_exists('amount', $br) && ! array_key_exists('required_amount', $br)) {
-                            $requiredRaw = $recommendedRaw;
-                            $recommendedRaw = null;
+                            $requiredRaw = $legacyRecommended;
                         }
                         $requiredNorm = is_string($requiredRaw)
                             ? str_replace([',', ' '], '', trim($requiredRaw))
@@ -364,7 +363,6 @@
                         $requiredAmountValue = ! $requiredEmpty
                             ? $requiredRaw
                             : ($case->loan_amount ?? ($case->lead->loan_amount ?? ''));
-                        $recommendedAmountValue = $recommendedRaw ?? '';
                         $recoRequirementValue = filled($br['requirement'] ?? null)
                             ? (string) $br['requirement']
                             : (string) ($case->product ?? '');
@@ -382,16 +380,6 @@
                                        placeholder="From lead / case loan amount" {{ $roCore }}>
                             </div>
                             <div class="cw-field-hint">Customer required amount (from lead / case).</div>
-                        </div>
-                        <div>
-                            <label class="cw-label">Recommended Amount</label>
-                            <div class="cw-input-group">
-                                <span class="cw-input-group-ico font-semibold text-blue-900">₹</span>
-                                <input type="text" inputmode="decimal" data-decimals="2" class="cw-input js-decimal" id="cwBmRecommendedAmount"
-                                       name="bm_reco[recommended_amount]" value="{{ $recommendedAmountValue }}"
-                                       placeholder="Recommended amount" {{ $roCore }}>
-                            </div>
-                            <div class="cw-field-hint">Optional. If filled, must be ≤ required amount.</div>
                         </div>
                         <div>
                             <label class="cw-label">Requirement</label>
@@ -561,6 +549,10 @@
                     @endif
                 </div>
                 <div class="cw-equifax-head-right">
+                    <a href="https://goalcorporation.com/applyforloan" target="_blank" rel="noopener noreferrer" class="cw-equifax-check" title="Open credit score check">
+                        <i class="bi bi-box-arrow-up-right"></i>
+                        Check credit score
+                    </a>
                     @if($equifaxReceived && ($equifaxWhenFmt || $equifaxBy))
                         <span class="cw-equifax-meta">
                             {{ $equifaxWhenFmt }}

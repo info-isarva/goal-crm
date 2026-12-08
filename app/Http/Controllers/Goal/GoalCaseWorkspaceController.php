@@ -183,6 +183,12 @@ class GoalCaseWorkspaceController extends Controller
         $stages['login']['note'] = $loginId;
         $stages['login']['noted_at'] = now()->toDateTimeString();
         $stages['login']['noted_by'] = auth()->id();
+        // Login ID = Login complete; unlocks all later lender stages for Sanction.
+        $stages['login']['completed'] = true;
+        if (empty($stages['login']['completed_at'])) {
+            $stages['login']['completed_at'] = now()->toDateTimeString();
+            $stages['login']['completed_by'] = auth()->id();
+        }
         $application->process_stages = $stages;
         $application->save();
 
@@ -193,6 +199,8 @@ class GoalCaseWorkspaceController extends Controller
             }
             $case->save();
         }
+
+        GoalWorkflow::syncCaseFromLenderApplication($case->fresh(), $application->fresh(), auth()->user());
 
         GoalCaseAudit::record($case, 'application', 'Bank Login ID '.($from ? 'updated' : 'added'), auth()->user(), [
             'from' => $from,
@@ -215,50 +223,120 @@ class GoalCaseWorkspaceController extends Controller
             return $redirect;
         }
 
+        if ($application->disbursementReported()) {
+            return $this->ajaxFail(['stage' => 'Disbursement reported — lender stages are locked.'], 'lenders');
+        }
+
         $data = $request->validate([
-            'stage' => 'required|in:legal,technical,credit',
+            'stage' => 'required|in:legal,technical,credit,sanction',
+            'status' => 'nullable|in:pending,completed',
+            'remark' => 'nullable|string|max:2000',
             'note' => 'nullable|string|max:2000',
         ]);
 
         $stage = $data['stage'];
         if (! $application->isStageUnlocked($stage)) {
-            return $this->ajaxFail(['stage' => 'Complete the previous stage first.'], 'lenders');
-        }
-        if ($application->isStageCompleted($stage)) {
-            return $this->ajaxFail(['stage' => 'This stage is already completed.'], 'lenders');
+            return $this->ajaxFail(['stage' => 'Add Bank Login ID first to unlock lender stages.'], 'lenders');
         }
 
-        $note = trim((string) ($data['note'] ?? ''));
         $stages = $application->normalizedProcessStages();
-        $stages[$stage]['note'] = $note;
-        $stages[$stage]['noted_at'] = $note !== '' ? now()->toDateTimeString() : null;
-        $stages[$stage]['noted_by'] = $note !== '' ? auth()->id() : null;
-        $application->process_stages = $stages;
+        $now = now()->toDateTimeString();
+        $actorName = auth()->user()?->name;
+        $changed = [];
+        $okMessage = $application->stageLabel($stage).' updated.';
 
-        if ($note !== '') {
-            $application->status = 'Bank Query';
-        } elseif ($application->status === 'Bank Login') {
-            $application->status = 'Processing';
+        // Multi-note append (Add Note popup).
+        $remarkText = trim((string) ($data['remark'] ?? ''));
+        if ($request->exists('remark')) {
+            if ($remarkText === '') {
+                return $this->ajaxFail(['remark' => 'Note is required.'], 'lenders');
+            }
+            $remarks = is_array($stages[$stage]['remarks'] ?? null) ? $stages[$stage]['remarks'] : [];
+            $remarks[] = [
+                'text' => $remarkText,
+                'at' => $now,
+                'by' => auth()->id(),
+                'by_name' => $actorName,
+            ];
+            $stages[$stage]['remarks'] = array_values($remarks);
+            $stages[$stage]['noted_at'] = $now;
+            $stages[$stage]['noted_by'] = auth()->id();
+            $changed[] = 'remark';
+            $okMessage = $application->stageLabel($stage).' note added.';
         }
+
+        // Legacy / query modal — overwrite query note (only while Pending).
+        if ($request->exists('note') && ! $request->exists('remark')) {
+            if ($application->isStageCompleted($stage) && ($data['status'] ?? null) !== 'pending') {
+                return $this->ajaxFail(['stage' => 'This stage is already completed.'], 'lenders');
+            }
+            $note = trim((string) ($data['note'] ?? ''));
+            $stages[$stage]['note'] = $note;
+            $stages[$stage]['noted_at'] = $note !== '' ? $now : null;
+            $stages[$stage]['noted_by'] = $note !== '' ? auth()->id() : null;
+            $changed[] = 'query';
+            $okMessage = $application->stageLabel($stage).' query saved.';
+            $this->syncStageNoteBankQuery($case, $application, $stage, $note);
+            if ($note !== '') {
+                $application->status = 'Bank Query';
+                if (in_array($case->status, ['Bank Login', 'Processing', 'Ready for Login'], true)) {
+                    $case->status = 'Bank Query';
+                    $case->bank_query = $note;
+                    $case->bank_query_due = now()->addDays(3)->toDateString();
+                    $case->save();
+                }
+            }
+        }
+
+        $wantStatus = $data['status'] ?? null;
+        $isCompletedNow = (bool) ($stages[$stage]['completed'] ?? false);
+        if ($wantStatus === 'completed' && ! $isCompletedNow) {
+            if ($stage === 'sanction') {
+                if (! filled($stages['sanction']['file_path'] ?? null)) {
+                    return $this->ajaxFail(['status' => 'Upload the sanction file before marking Completed.'], 'lenders');
+                }
+                if (empty($stages['sanction']['sanction_amount'])) {
+                    return $this->ajaxFail(['status' => 'Enter sanctioned amount before marking Completed.'], 'lenders');
+                }
+            }
+            $stages[$stage]['completed'] = true;
+            $stages[$stage]['completed_at'] = $now;
+            $stages[$stage]['completed_by'] = auth()->id();
+            $changed[] = 'status';
+            $okMessage = $application->stageLabel($stage).' marked Completed.';
+            if ($stage === 'sanction') {
+                $application->status = 'Sanctioned';
+            } elseif (in_array((string) $application->status, ['Bank Login', 'Bank Query', ''], true) || ! filled($application->status)) {
+                $application->status = 'Processing';
+            }
+            $this->syncStageNoteBankQuery($case, $application, $stage, '', true);
+        } elseif ($wantStatus === 'pending' && $isCompletedNow) {
+            $stages[$stage]['completed'] = false;
+            $stages[$stage]['completed_at'] = null;
+            $stages[$stage]['completed_by'] = null;
+            $changed[] = 'status';
+            $okMessage = $application->stageLabel($stage).' set to Pending.';
+        }
+
+        if ($changed === []) {
+            return $this->ajaxFail(['stage' => 'No changes to save.'], 'lenders');
+        }
+
+        $application->process_stages = $stages;
         $application->save();
 
-        $this->syncStageNoteBankQuery($case, $application, $stage, $note);
-
-        if ($note !== '' && in_array($case->status, ['Bank Login', 'Processing', 'Ready for Login'], true)) {
-            $case->status = 'Bank Query';
-            $case->bank_query = $note;
-            $case->bank_query_due = now()->addDays(3)->toDateString();
-            $case->save();
+        if (in_array('status', $changed, true)) {
+            GoalWorkflow::syncCaseFromLenderApplication($case->fresh(), $application->fresh(), auth()->user());
         }
 
-        GoalCaseAudit::record($case, 'application', $application->stageLabel($stage).' query note saved', auth()->user(), [
+        GoalCaseAudit::record($case, 'application', $okMessage, auth()->user(), [
             'related_type' => GoalBankApplication::class,
             'related_id' => $application->id,
-            'body' => $note !== '' ? Str::limit($note, 200) : null,
-            'meta' => ['stage' => $stage],
+            'body' => $remarkText !== '' ? Str::limit($remarkText, 200) : null,
+            'meta' => ['stage' => $stage, 'changed' => $changed],
         ]);
 
-        return $this->ajaxOk($application->stageLabel($stage).' query saved.', 'lenders');
+        return $this->ajaxOk($okMessage, 'lenders');
     }
 
     public function saveSanctionStageUpload(Request $request, GoalBankApplication $application)
@@ -271,7 +349,7 @@ class GoalCaseWorkspaceController extends Controller
         }
 
         if (! $application->isStageUnlocked('sanction')) {
-            return $this->ajaxFail(['stage' => 'Complete the previous stage first.'], 'lenders');
+            return $this->ajaxFail(['stage' => 'Add Bank Login ID first to unlock Sanction.'], 'lenders');
         }
         if ($application->isStageCompleted('sanction')) {
             return $this->ajaxFail(['stage' => 'Sanction is already completed.'], 'lenders');
@@ -380,19 +458,17 @@ class GoalCaseWorkspaceController extends Controller
         ]);
 
         $stage = $data['stage'];
+        if ($stage === 'login') {
+            return $this->ajaxFail(['stage' => 'Login completes automatically when Bank Login ID is saved.'], 'lenders');
+        }
         if (! $application->isStageUnlocked($stage)) {
-            return $this->ajaxFail(['stage' => 'Complete the previous stage first.'], 'lenders');
+            return $this->ajaxFail(['stage' => 'Add Bank Login ID first to unlock lender stages.'], 'lenders');
         }
         if ($application->isStageCompleted($stage)) {
             return $this->ajaxOk('Stage already completed.', 'lenders');
         }
 
         $stages = $application->normalizedProcessStages();
-        if ($stage === 'login') {
-            if (! filled($application->application_ref)) {
-                return $this->ajaxFail(['stage' => 'Add Bank Login ID before marking Login complete.'], 'lenders');
-            }
-        }
         if ($stage === 'sanction') {
             if (! filled($stages['sanction']['file_path'] ?? null)) {
                 return $this->ajaxFail(['stage' => 'Upload the sanction file before marking completed.'], 'lenders');

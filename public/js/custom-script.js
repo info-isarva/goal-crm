@@ -30,6 +30,12 @@ document.addEventListener('DOMContentLoaded', function() {
             '.actions-cell [title]',
             '.actions-cell [data-bs-title]',
             '.ba-actions [title]',
+            '.cw-stage-icon-btn[title]',
+            '.cw-stage-icon-btn[data-bs-title]',
+            '.cw-stage-actions [title]',
+            '.cw-stage-actions [data-bs-title]',
+            '.cw-login-edit[title]',
+            '.cw-stage-remark-chip[title]',
             '[data-bs-toggle="tooltip"]'
         ].join(','));
 

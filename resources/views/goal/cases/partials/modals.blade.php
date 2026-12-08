@@ -99,53 +99,84 @@
 <style>
 #cwBankLoginIdModal .modal-content,
 #cwStageQueryModal .modal-content,
+#cwStageAddNoteModal .modal-content,
+#cwStageViewNotesModal .modal-content,
 #cwSanctionUploadModal .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 20px 48px rgba(15,23,42,.18)}
 #cwBankLoginIdModal .modal-header,
 #cwStageQueryModal .modal-header,
+#cwStageAddNoteModal .modal-header,
+#cwStageViewNotesModal .modal-header,
 #cwSanctionUploadModal .modal-header{
     display:flex;align-items:center;gap:10px;padding:1rem 1.15rem;border-bottom:1px solid #eef2f7;background:#fff;
 }
 #cwBankLoginIdModal .modal-title,
 #cwStageQueryModal .modal-title,
+#cwStageAddNoteModal .modal-title,
+#cwStageViewNotesModal .modal-title,
 #cwSanctionUploadModal .modal-title{margin:0;font-size:1.05rem;font-weight:700;color:#0f172a}
 #cwBankLoginIdModal .modal-close,
 #cwStageQueryModal .modal-close,
+#cwStageAddNoteModal .modal-close,
+#cwStageViewNotesModal .modal-close,
 #cwSanctionUploadModal .modal-close{
     margin-left:auto;width:34px;height:34px;border:0;border-radius:10px;background:#f1f5f9;color:#64748b;
     display:inline-flex;align-items:center;justify-content:center;
 }
 #cwBankLoginIdModal .modal-close:hover,
 #cwStageQueryModal .modal-close:hover,
+#cwStageAddNoteModal .modal-close:hover,
+#cwStageViewNotesModal .modal-close:hover,
 #cwSanctionUploadModal .modal-close:hover{background:#e2e8f0;color:#0f172a}
 #cwBankLoginIdModal .modal-body,
 #cwStageQueryModal .modal-body,
+#cwStageAddNoteModal .modal-body,
+#cwStageViewNotesModal .modal-body,
 #cwSanctionUploadModal .modal-body{padding:1.1rem 1.15rem 1rem;background:#fff}
 #cwBankLoginIdModal .cw-login-lender,
 #cwStageQueryModal .cw-login-lender,
+#cwStageAddNoteModal .cw-login-lender,
+#cwStageViewNotesModal .cw-login-lender,
 #cwSanctionUploadModal .cw-login-lender{
-    display:inline-flex;align-items:center;gap:6px;margin-bottom:.75rem;padding:.35rem .65rem;border-radius:999px;
+    display:inline-flex;align-items:center;gap:6px;margin-bottom:.55rem;padding:.35rem .65rem;border-radius:999px;
     background:#ecfeff;border:1px solid #a5f3fc;color:#0e7490;font-size:.78rem;font-weight:700;
+}
+#cwSanctionUploadModal .cw-sanction-requested{
+    display:inline-flex;align-items:center;gap:8px;margin:0 0 .85rem;padding:.4rem .7rem;border-radius:10px;
+    border:1px solid #e2e8f0;background:#f8fafc;font-variant-numeric:tabular-nums;
+}
+#cwSanctionUploadModal .cw-sanction-requested-label{
+    color:#64748b;font-size:.68rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;white-space:nowrap;
+}
+#cwSanctionUploadModal .cw-sanction-requested-value{
+    color:#0f172a;font-size:.86rem;font-weight:800;white-space:nowrap;
 }
 #cwBankLoginIdModal .form-label,
 #cwStageQueryModal .form-label,
+#cwStageAddNoteModal .form-label,
 #cwSanctionUploadModal .form-label{font-size:.82rem;font-weight:700;color:#334155;margin-bottom:.35rem}
 #cwBankLoginIdModal .form-control,
 #cwStageQueryModal .form-control,
+#cwStageAddNoteModal .form-control,
 #cwSanctionUploadModal .form-control{
     height:44px;border-radius:10px;border:1px solid #dbe3f0;font-size:.9rem;font-weight:600;
 }
 #cwStageQueryModal textarea.form-control,
+#cwStageAddNoteModal textarea.form-control,
 #cwSanctionUploadModal textarea.form-control{height:auto;min-height:100px;font-weight:500;resize:vertical}
 #cwBankLoginIdModal .form-control:focus,
 #cwStageQueryModal .form-control:focus,
+#cwStageAddNoteModal .form-control:focus,
 #cwSanctionUploadModal .form-control:focus{
     border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,.18);
 }
 #cwBankLoginIdModal .form-text,
 #cwStageQueryModal .form-text,
+#cwStageAddNoteModal .form-text,
 #cwSanctionUploadModal .form-text{margin-top:.4rem;font-size:.75rem;color:#64748b}
 #cwBankLoginIdModal .modal-footer,
 #cwStageQueryModal .modal-footer,
+#cwStageAddNoteModal .modal-footer,
+#cwStageViewNotesModal .modal-footer,
 #cwSanctionUploadModal .modal-footer{
     display:flex;justify-content:flex-end;align-items:center;gap:10px;
     padding:.9rem 1.15rem;border-top:1px solid #eef2f7;background:#f8fafc;
@@ -154,6 +185,9 @@
 #cwBankLoginIdModal .btn-login-save,
 #cwStageQueryModal .btn-login-cancel,
 #cwStageQueryModal .btn-login-save,
+#cwStageAddNoteModal .btn-login-cancel,
+#cwStageAddNoteModal .btn-login-save,
+#cwStageViewNotesModal .btn-login-cancel,
 #cwSanctionUploadModal .btn-login-cancel,
 #cwSanctionUploadModal .btn-login-save{
     height:42px;padding:0 16px;border-radius:10px;font-size:.86rem;font-weight:700;
@@ -161,23 +195,37 @@
 }
 #cwBankLoginIdModal .btn-login-cancel,
 #cwStageQueryModal .btn-login-cancel,
+#cwStageAddNoteModal .btn-login-cancel,
+#cwStageViewNotesModal .btn-login-cancel,
 #cwSanctionUploadModal .btn-login-cancel{
     border:1px solid #cbd5e1;background:#fff;color:#475569;
 }
 #cwBankLoginIdModal .btn-login-cancel:hover,
 #cwStageQueryModal .btn-login-cancel:hover,
+#cwStageAddNoteModal .btn-login-cancel:hover,
+#cwStageViewNotesModal .btn-login-cancel:hover,
 #cwSanctionUploadModal .btn-login-cancel:hover{background:#f1f5f9;border-color:#94a3b8;color:#0f172a}
 #cwBankLoginIdModal .btn-login-save,
 #cwStageQueryModal .btn-login-save,
+#cwStageAddNoteModal .btn-login-save,
 #cwSanctionUploadModal .btn-login-save{
     border:0;background:#0d9488;color:#fff;box-shadow:0 6px 14px rgba(13,148,136,.28);
 }
 #cwBankLoginIdModal .btn-login-save:hover,
 #cwStageQueryModal .btn-login-save:hover,
+#cwStageAddNoteModal .btn-login-save:hover,
 #cwSanctionUploadModal .btn-login-save:hover{background:#0f766e;color:#fff}
 #cwBankLoginIdModal .btn-login-save i,
 #cwStageQueryModal .btn-login-save i,
+#cwStageAddNoteModal .btn-login-save i,
 #cwSanctionUploadModal .btn-login-save i{font-size:1rem}
+#cwStageViewNotesModal .cw-stage-notes-list{display:flex;flex-direction:column;gap:8px}
+#cwStageViewNotesModal .cw-stage-note-card{
+    padding:.7rem .8rem;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;
+}
+#cwStageViewNotesModal .cw-stage-note-card .t{font-size:.86rem;font-weight:600;color:#0f172a;line-height:1.4;white-space:pre-wrap}
+#cwStageViewNotesModal .cw-stage-note-card .m{margin-top:.35rem;font-size:.72rem;color:#64748b;font-weight:600}
+#cwStageViewNotesModal .cw-stage-notes-empty{font-size:.86rem;color:#94a3b8;font-weight:600;padding:.5rem 0}
 #cwSanctionUploadModal .cw-existing-file{
     display:none;margin-bottom:.75rem;padding:.45rem .65rem;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0;
     font-size:.78rem;font-weight:600;color:#475569;
@@ -232,6 +280,31 @@
     </div>
 </div>
 
+{{-- Add stage note (multiple) --}}
+<div class="modal fade" id="cwStageAddNoteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="" id="cwStageAddNoteForm" class="modal-content js-cw-ajax-save" data-no-loader data-ajax-reload="1">
+            @csrf
+            @method('PATCH')
+            <input type="hidden" name="stage" id="cwStageAddNoteStage" value="">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cwStageAddNoteTitle">Add Note</h5>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="cw-login-lender" id="cwStageAddNoteLender"><i class="bi bi-bank2"></i> <span>—</span></div>
+                <label class="form-label" for="cwStageAddNoteText">Note <span class="text-danger">*</span></label>
+                <textarea name="remark" id="cwStageAddNoteText" class="form-control" maxlength="2000" rows="4" required placeholder="Enter note"></textarea>
+                <div class="form-text">Each save adds another note. View all notes from the chat icon in Action.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-login-cancel" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn-login-save"><i class="bi bi-plus-lg"></i> Add Note</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 {{-- Sanction stage file upload (file mandatory, note optional) --}}
 <div class="modal fade" id="cwSanctionUploadModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -242,7 +315,14 @@
                 <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="modal-body">
+                @php
+                    $sanctionRequestedDisp = \App\Helpers\MoneyFormatter::formatIndian($case->loan_amount, 2);
+                @endphp
                 <div class="cw-login-lender" id="cwSanctionUploadLender"><i class="bi bi-bank2"></i> <span>—</span></div>
+                <div class="cw-sanction-requested" id="cwSanctionRequestedAmount">
+                    <span class="cw-sanction-requested-label">Requested Amount</span>
+                    <span class="cw-sanction-requested-value">{{ $sanctionRequestedDisp !== '' ? '₹ '.$sanctionRequestedDisp : '—' }}</span>
+                </div>
                 <div class="cw-existing-file" id="cwSanctionExistingFile"></div>
                 <label class="form-label" for="cwSanctionUploadAmount">Sanctioned amount <span class="text-danger">*</span></label>
                 <input type="text" name="sanction_amount" id="cwSanctionUploadAmount"
@@ -263,6 +343,41 @@
     </div>
 </div>
 @endif
+
+{{-- View stage notes (available for all viewers) --}}
+<div class="modal fade" id="cwStageViewNotesModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="cwStageViewNotesTitle">Notes</h5>
+                <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="cw-login-lender" id="cwStageViewNotesLender"><i class="bi bi-bank2"></i> <span>—</span></div>
+                <div id="cwStageViewNotesList" class="cw-stage-notes-list"></div>
+                <div id="cwStageViewNotesEmpty" class="cw-stage-notes-empty" hidden>No notes yet.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-login-cancel" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+<style>
+#cwStageViewNotesModal .modal-content{border:0;border-radius:16px;overflow:hidden;box-shadow:0 20px 48px rgba(15,23,42,.18)}
+#cwStageViewNotesModal .modal-header{display:flex;align-items:center;gap:10px;padding:1rem 1.15rem;border-bottom:1px solid #eef2f7;background:#fff}
+#cwStageViewNotesModal .modal-title{margin:0;font-size:1.05rem;font-weight:700;color:#0f172a}
+#cwStageViewNotesModal .modal-close{margin-left:auto;width:34px;height:34px;border:0;border-radius:10px;background:#f1f5f9;color:#64748b;display:inline-flex;align-items:center;justify-content:center}
+#cwStageViewNotesModal .modal-body{padding:1.1rem 1.15rem 1rem;background:#fff}
+#cwStageViewNotesModal .cw-login-lender{display:inline-flex;align-items:center;gap:6px;margin-bottom:.75rem;padding:.35rem .65rem;border-radius:999px;background:#ecfeff;border:1px solid #a5f3fc;color:#0e7490;font-size:.78rem;font-weight:700}
+#cwStageViewNotesModal .modal-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:.9rem 1.15rem;border-top:1px solid #eef2f7;background:#f8fafc}
+#cwStageViewNotesModal .btn-login-cancel{height:42px;padding:0 16px;border-radius:10px;font-size:.86rem;font-weight:700;border:1px solid #cbd5e1;background:#fff;color:#475569}
+#cwStageViewNotesModal .cw-stage-notes-list{display:flex;flex-direction:column;gap:8px}
+#cwStageViewNotesModal .cw-stage-note-card{padding:.7rem .8rem;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc}
+#cwStageViewNotesModal .cw-stage-note-card .t{font-size:.86rem;font-weight:600;color:#0f172a;line-height:1.4;white-space:pre-wrap}
+#cwStageViewNotesModal .cw-stage-note-card .m{margin-top:.35rem;font-size:.72rem;color:#64748b;font-weight:600}
+#cwStageViewNotesModal .cw-stage-notes-empty{font-size:.86rem;color:#94a3b8;font-weight:600;padding:.5rem 0}
+</style>
 
 {{-- Sanction file preview (large viewer popup) --}}
 <style>
@@ -844,6 +959,76 @@
                 else lenderEl.textContent = lender;
             }
             setTimeout(function () { if (note && !readonly) note.focus(); }, 180);
+        });
+    }
+
+    var stageAddNoteModal = document.getElementById('cwStageAddNoteModal');
+    if (stageAddNoteModal) {
+        stageAddNoteModal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            var form = document.getElementById('cwStageAddNoteForm');
+            var text = document.getElementById('cwStageAddNoteText');
+            var stageInput = document.getElementById('cwStageAddNoteStage');
+            var title = document.getElementById('cwStageAddNoteTitle');
+            var lenderEl = document.getElementById('cwStageAddNoteLender');
+            var action = btn.getAttribute('data-stage-note-action') || '';
+            var stage = btn.getAttribute('data-stage') || '';
+            var stageLabel = btn.getAttribute('data-stage-label') || 'Stage';
+            var lender = btn.getAttribute('data-lender-name') || 'Lender application';
+            if (form) form.action = action;
+            if (stageInput) stageInput.value = stage;
+            if (text) text.value = '';
+            if (title) title.textContent = 'Add ' + stageLabel + ' Note';
+            if (lenderEl) {
+                var nameSpan = lenderEl.querySelector('span');
+                if (nameSpan) nameSpan.textContent = lender;
+                else lenderEl.textContent = lender;
+            }
+            setTimeout(function () { if (text) text.focus(); }, 180);
+        });
+    }
+
+    var stageViewNotesModal = document.getElementById('cwStageViewNotesModal');
+    if (stageViewNotesModal) {
+        stageViewNotesModal.addEventListener('show.bs.modal', function (e) {
+            var btn = e.relatedTarget;
+            if (!btn) return;
+            var title = document.getElementById('cwStageViewNotesTitle');
+            var lenderEl = document.getElementById('cwStageViewNotesLender');
+            var list = document.getElementById('cwStageViewNotesList');
+            var empty = document.getElementById('cwStageViewNotesEmpty');
+            var stageLabel = btn.getAttribute('data-stage-label') || 'Stage';
+            var lender = btn.getAttribute('data-lender-name') || 'Lender application';
+            var notesRaw = btn.getAttribute('data-notes') || '[]';
+            var notes = [];
+            try { notes = JSON.parse(notesRaw); } catch (err) { notes = []; }
+            if (!Array.isArray(notes)) notes = [];
+            if (title) title.textContent = stageLabel + ' Notes';
+            if (lenderEl) {
+                var nameSpan = lenderEl.querySelector('span');
+                if (nameSpan) nameSpan.textContent = lender;
+                else lenderEl.textContent = lender;
+            }
+            if (list) {
+                list.innerHTML = '';
+                notes.forEach(function (item) {
+                    var text = (item && (item.text || item.note || item.remark)) ? String(item.text || item.note || item.remark) : '';
+                    if (!text) return;
+                    var meta = [];
+                    if (item && item.by_name) meta.push(String(item.by_name));
+                    if (item && item.at) meta.push(String(item.at));
+                    var card = document.createElement('div');
+                    card.className = 'cw-stage-note-card';
+                    card.innerHTML = '<div class="t"></div>' + (meta.length ? '<div class="m"></div>' : '');
+                    card.querySelector('.t').textContent = text;
+                    if (meta.length) card.querySelector('.m').textContent = meta.join(' · ');
+                    list.appendChild(card);
+                });
+            }
+            var hasNotes = list && list.children.length > 0;
+            if (empty) empty.hidden = !!hasNotes;
+            if (list) list.hidden = !hasNotes;
         });
     }
 
