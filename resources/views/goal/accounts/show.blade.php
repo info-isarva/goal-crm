@@ -790,7 +790,7 @@
                                 <div class="input-group">
                                     <input type="text" inputmode="decimal" autocomplete="off" name="amount" id="payinAmount" class="form-control" required placeholder="0.00">
                                     @if((float) ($payinSummary['outstanding'] ?? 0) > 0)
-                                        <button type="button" class="btn btn-outline-acc px-2" id="btnPayinFull"
+                                        <button type="button" class="btn btn-outline-acc px-3" id="btnPayinFull" style="margin-left:8px !important;border-radius:8px !important;"
                                                 data-full="{{ number_format((float) $payinSummary['outstanding'], 2, '.', '') }}"
                                                 title="Fill full outstanding amount">Full</button>
                                     @endif
