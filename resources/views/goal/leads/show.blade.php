@@ -847,23 +847,7 @@
             </div>
         </aside>
 
-        {{-- Progress + tabs: full width across center + right (not beside Next Follow-up) --}}
-        <div class="ld-progress-wrap">
-            <div class="ld-card">
-                <div class="ld-progress">
-                    @foreach($progress as $step)
-                        <div class="ld-step {{ $step['state'] }}">
-                            <span class="ld-step-ico"><i class="bi {{ $step['state'] === 'done' ? 'bi-check-lg' : $step['icon'] }}"></i></span>
-                            <span class="ld-step-label">{{ $step['label'] }}</span>
-                            @if(!empty($step['at']))
-                                <span class="ld-step-at">{{ $step['at'] }}</span>
-                            @endif
-                        </div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-
+        {{-- Tabs: full width across center + right --}}
         <div class="ld-tabs-wrap">
             <div class="ld-tabs" role="tablist">
                 @foreach(['overview'=>'Overview','activities'=>'Activities'] as $key => $label)
