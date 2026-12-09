@@ -59,6 +59,7 @@
 
     <!-- Font Awesome for time/date icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <style>.swal2-container { z-index: 99999 !important; }</style>
 </head>
 
 <body class="font-sans antialiased">

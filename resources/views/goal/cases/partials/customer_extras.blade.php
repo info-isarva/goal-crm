@@ -45,7 +45,7 @@
                     @else
                         <i class="bi bi-lightbulb"></i>
                     @endif
-                    BM Recommendation — Goal Corporation
+                    Recommendation — Goal Corporation
                     <span class="cw-reco-status {{ $recoStatusClass }}">{{ $recoStatusUi }}</span>
                 </div>
                 <div class="cw-reco-banner-sub">
