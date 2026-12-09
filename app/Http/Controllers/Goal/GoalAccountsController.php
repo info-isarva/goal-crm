@@ -290,8 +290,8 @@ class GoalAccountsController extends Controller
         $this->assertItemInScope($item);
 
         $data = $request->validate([
-            'company_invoice_number' => 'required|string|max:100',
-            'company_invoice_date' => 'required|date',
+            'company_invoice_number' => 'nullable|string|max:100',
+            'company_invoice_date' => 'nullable|date',
             'remarks' => 'nullable|string|max:2000',
             'attachment' => 'nullable|file|max:10240|mimes:pdf,xls,xlsx,csv,jpg,jpeg,png,webp',
             'mode' => 'required|in:draft,prepare',

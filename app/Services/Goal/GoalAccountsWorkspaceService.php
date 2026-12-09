@@ -291,8 +291,9 @@ class GoalAccountsWorkspaceService
         $mode = ($data['mode'] ?? 'draft') === 'prepare' ? 'prepare' : 'draft';
         $number = trim((string) ($data['company_invoice_number'] ?? $item->company_invoice_number ?? ''));
 
-        $date = $data['company_invoice_date']
-            ?? ($item->company_invoice_date?->toDateString() ?: now()->toDateString());
+        $date = ! empty($data['company_invoice_date'])
+            ? $data['company_invoice_date']
+            : null;
 
         $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
         if ($attachment) {

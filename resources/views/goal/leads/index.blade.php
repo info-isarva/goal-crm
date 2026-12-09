@@ -938,6 +938,7 @@ body.ll-status-open{overflow:hidden}
                                                 data-ref="{{ $lead->ref_no }}"
                                                 data-customer="{{ $lead->customer_name }}"
                                                 data-mobile="{{ $lead->mobile }}"
+                                                data-email="{{ $lead->email }}"
                                                 data-lead-type="{{ $lead->lead_type }}"
                                                 data-product="{{ $lead->product }}"
                                                 data-loan-amount="{{ $lead->loan_amount }}"
@@ -973,14 +974,6 @@ body.ll-status-open{overflow:hidden}
                                             <i class="bi bi-signpost-2"></i>
                                         </button>
                                         @endif
-                                        <button type="button"
-                                                class="action-btn note btn-ll-note"
-                                                data-tip="Add note"
-                                                aria-label="Add note"
-                                                data-note-url="{{ route('goal.leads.notes', $lead) }}"
-                                                data-ref="{{ $lead->ref_no }}">
-                                            <i class="bi bi-journal-plus"></i>
-                                        </button>
                                     @endif
                                     @if($needsAllocation)
                                         <a href="{{ route('goal.allocation.index', ['q' => $lead->ref_no]) }}"
@@ -1285,6 +1278,15 @@ body.ll-status-open{overflow:hidden}
                                 <input type="text" name="mobile" id="ll_edit_mobile"
                                        class="form-control" placeholder="10-digit mobile" maxlength="10"
                                        inputmode="numeric" pattern="[0-9]{10}" required>
+                            </div>
+                        </div>
+                        <div class="field">
+                            <label class="form-label" for="ll_edit_email">Email</label>
+                            <div class="input-icon">
+                                <i class="bi bi-envelope"></i>
+                                <input type="email" name="email" id="ll_edit_email"
+                                       class="form-control" placeholder="customer@email.com"
+                                       maxlength="150" autocomplete="off">
                             </div>
                         </div>
                     </div>
@@ -1893,6 +1895,7 @@ body.ll-status-open{overflow:hidden}
 
             setVal('ll_edit_customer_name', editBtn.getAttribute('data-customer'));
             setVal('ll_edit_mobile', editBtn.getAttribute('data-mobile'));
+            setVal('ll_edit_email', editBtn.getAttribute('data-email'));
             setVal('ll_edit_lead_type', editBtn.getAttribute('data-lead-type') || 'immediate');
             setVal('ll_edit_product', editBtn.getAttribute('data-product'));
             setVal('ll_edit_loan_amount', editBtn.getAttribute('data-loan-amount'));

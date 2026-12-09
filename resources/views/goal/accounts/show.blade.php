@@ -706,14 +706,14 @@
                             <div class="sub-label">Company Invoice Details</div>
                             <div class="row g-2 mb-2">
                                 <div class="col-md-6">
-                                    <label class="form-label" for="company_invoice_number">Company Invoice No. <span class="req">*</span></label>
-                                    <input type="text" name="company_invoice_number" id="company_invoice_number" class="form-control" required maxlength="100"
-                                           value="{{ old('company_invoice_number', $item->company_invoice_number) }}" placeholder="Enter company invoice number">
+                                    <label class="form-label" for="company_invoice_number">Company Invoice No. (Optional)</label>
+                                    <input type="text" name="company_invoice_number" id="company_invoice_number" class="form-control" maxlength="100"
+                                           value="{{ old('company_invoice_number', $item->company_invoice_number) }}" placeholder="Enter company invoice number (optional)">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label" for="company_invoice_date">Invoice Date <span class="req">*</span></label>
-                                    <input type="text" name="company_invoice_date" id="company_invoice_date" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off"
-                                           value="{{ old('company_invoice_date', optional($item->company_invoice_date)->format('Y-m-d') ?: now()->toDateString()) }}">
+                                    <label class="form-label" for="company_invoice_date">Invoice Date (Optional)</label>
+                                    <input type="text" name="company_invoice_date" id="company_invoice_date" class="form-control js-datepicker" placeholder="dd-mm-yyyy" autocomplete="off"
+                                           value="{{ old('company_invoice_date', optional($item->company_invoice_date)->format('Y-m-d')) }}">
                                 </div>
                             </div>
                             <div class="row g-2">

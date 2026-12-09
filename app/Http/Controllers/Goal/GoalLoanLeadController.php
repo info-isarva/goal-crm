@@ -421,6 +421,7 @@ class GoalLoanLeadController extends Controller
         $data = $request->validate([
             'customer_name' => ($canEdit ? 'required' : 'nullable') . '|string|max:150',
             'mobile' => PhoneNumber::mobileRules($canEdit),
+            'email' => 'nullable|email|max:150',
             'product' => 'nullable|string|max:100',
             'loan_amount' => 'nullable|numeric|min:0',
             'lead_type' => 'nullable|in:immediate,future',
@@ -460,7 +461,7 @@ class GoalLoanLeadController extends Controller
             }
 
             $tracked = [
-                'customer_name', 'mobile', 'product', 'loan_amount',
+                'customer_name', 'mobile', 'email', 'product', 'loan_amount',
                 'lead_type', 'source', 'goal_org_unit_id', 'disposition',
             ];
             $before = $lead->only($tracked);
@@ -873,6 +874,10 @@ class GoalLoanLeadController extends Controller
                 'customer_details' => array_filter([
                     'lead_ref' => $lead->ref_no,
                     'lead_source' => $lead->source,
+                    'email' => $lead->email ?: ($lead->party?->email ?: null),
+                    'applicant' => ($lead->email || $lead->party?->email) ? [
+                        'email' => $lead->email ?: $lead->party?->email,
+                    ] : null,
                     'branch_manager_id' => $bmId ? (int) $bmId : null,
                     'consent' => [
                         'recorded' => (bool) $lead->consent_recorded,
