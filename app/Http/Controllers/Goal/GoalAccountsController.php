@@ -567,8 +567,10 @@ class GoalAccountsController extends Controller
     {
         $this->requireGoalPermission('accounts_queue_guard');
         $this->assertItemInScope($item);
-        if (! $item->bank_invoice_path || ! Storage::disk('local')->exists($item->bank_invoice_path)) {
-            abort(404);
+        if (! $item->bank_invoice_path
+            || ! Storage::disk('local')->exists($item->bank_invoice_path)
+            || Storage::disk('local')->size($item->bank_invoice_path) <= 0) {
+            abort(404, 'Bank invoice file is missing or empty.');
         }
 
         return Storage::disk('local')->response($item->bank_invoice_path);
@@ -580,8 +582,10 @@ class GoalAccountsController extends Controller
         $this->assertItemInScope($item);
         $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
         $path = $meta['company_attachment_path'] ?? null;
-        if (! $path || ! Storage::disk('local')->exists($path)) {
-            abort(404);
+        if (! $path
+            || ! Storage::disk('local')->exists($path)
+            || Storage::disk('local')->size($path) <= 0) {
+            abort(404, 'Company invoice file is missing or empty.');
         }
 
         return Storage::disk('local')->response($path, $meta['company_attachment_name'] ?? null);

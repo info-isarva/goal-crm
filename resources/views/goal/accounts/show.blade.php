@@ -372,22 +372,31 @@
         </div>
         <div class="pd-hero-actions">
             <a href="{{ route('goal.accounts.index') }}" class="pd-link-btn"><i class="bi bi-arrow-left"></i> Back to Queue</a>
-            <div class="dd" id="accDownloadDd">
-                <button type="button" class="pd-link-btn" id="accDownloadBtn">
-                    <i class="bi bi-download"></i> Download Case <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
-                </button>
-                <div class="dd-menu">
-                    @if($item->bank_invoice_path)
-                        <a href="{{ route('goal.accounts.documents.bank-invoice', $item) }}" target="_blank"><i class="bi bi-file-earmark"></i> Bank Invoice</a>
-                    @endif
-                    @if($item->company_invoice_path || $item->bankInvoiceReceived())
-                        <a href="{{ route('goal.accounts.company-invoice.pdf', $item) }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Company Invoice PDF</a>
-                    @endif
-                    @if(!$item->bank_invoice_path && !$item->company_invoice_path)
-                        <div class="off">No documents yet</div>
-                    @endif
+            @php
+                $disk = \Illuminate\Support\Facades\Storage::disk('local');
+                $hasBankUpload = !empty($item->bank_invoice_path)
+                    && $disk->exists($item->bank_invoice_path)
+                    && $disk->size($item->bank_invoice_path) > 0;
+                $companyAttachPath = $wsMeta['company_attachment_path'] ?? null;
+                $hasCompanyUpload = !empty($companyAttachPath)
+                    && $disk->exists($companyAttachPath)
+                    && $disk->size($companyAttachPath) > 0;
+            @endphp
+            @if($hasBankUpload || $hasCompanyUpload)
+                <div class="dd" id="accDownloadDd">
+                    <button type="button" class="pd-link-btn" id="accDownloadBtn">
+                        <i class="bi bi-download"></i> Download Case <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
+                    </button>
+                    <div class="dd-menu">
+                        @if($hasBankUpload)
+                            <a href="{{ route('goal.accounts.documents.bank-invoice', $item) }}" target="_blank"><i class="bi bi-file-earmark"></i> Bank Invoice</a>
+                        @endif
+                        @if($hasCompanyUpload)
+                            <a href="{{ route('goal.accounts.documents.company-attachment', $item) }}" target="_blank"><i class="bi bi-file-earmark-text"></i> Company Invoice</a>
+                        @endif
+                    </div>
                 </div>
-            </div>
+            @endif
             <button type="button" class="pd-link-btn primary" data-bs-toggle="modal" data-bs-target="#modalAddNote"><i class="bi bi-plus-lg"></i> Add Note</button>
         </div>
     </div>
@@ -465,7 +474,10 @@
     @endif
 
     {{-- Horizontal stepper --}}
-    @php $currentStepKey = $activeKey === 'done' ? 'payout' : $activeKey; @endphp
+    @php
+        $currentStepKey = $activeKey === 'done' ? 'payout' : $activeKey;
+        $invoiceLocked = $item->payinCompleted() || $item->displayPayoutStatus() === 'Completed';
+    @endphp
     <div class="stepper" id="accStepper" aria-label="Invoice processing steps">
         @foreach($steps as $i => $step)
             @php
@@ -493,11 +505,17 @@
         <div class="acc-main">
             {{-- STEP 1 Bank Invoice --}}
             <section class="sec-card mb-3" id="step-bank" data-step-panel="bank" @if($currentStepKey !== 'bank') style="display:none" @endif>
-                <div class="sec-head"><h5>1. Enter Bank Invoice Details</h5></div>
+                <div class="sec-head d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0">1. Enter Bank Invoice Details</h5>
+                    @if($invoiceLocked)
+                        <span class="badge rounded-pill" style="background:#f1f5f9;color:#475569;font-size:.72rem"><i class="bi bi-lock-fill me-1"></i> Locked (Pay-in Completed)</span>
+                    @endif
+                </div>
                 <div class="sec-body">
                     <form method="POST" action="{{ route('goal.accounts.bank-invoice', $item) }}" enctype="multipart/form-data" id="formBankInvoice">
                         @csrf
                         <input type="hidden" name="mode" id="bankMode" value="continue">
+                        <fieldset @disabled($invoiceLocked)>
                         <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="form-label" for="bank_invoice_number">Bank Invoice No. <span class="req">*</span></label>
@@ -568,11 +586,14 @@
                                     <input type="file" name="bank_invoice" id="bank_invoice" class="d-none" accept=".pdf,.xls,.xlsx,.csv,.jpg,.jpeg,.png,.webp">
                                 </div>
                             </div>
+                            @unless($invoiceLocked)
                             <div class="col-12 form-actions">
                                 <button type="button" class="btn btn-outline-acc" id="btnBankDraft">Save as Draft</button>
                                 <button type="button" class="btn btn-acc" id="btnBankContinue">Save &amp; Continue →</button>
                             </div>
+                            @endunless
                         </div>
+                        </fieldset>
                     </form>
                 </div>
             </section>
@@ -619,6 +640,7 @@
                         <form method="POST" action="{{ route('goal.accounts.company-invoice.prepare', $item) }}" enctype="multipart/form-data" id="formCompanyInvoice">
                             @csrf
                             <input type="hidden" name="mode" id="companyMode" value="draft">
+                            <fieldset @disabled($invoiceLocked)>
 
                             <div class="cust-card-head">
                                 <span class="cc-ico"><i class="bi bi-person"></i></span>
@@ -708,6 +730,7 @@
                                 </div>
                             </div>
 
+                            @unless($invoiceLocked)
                             <div class="co-actions mt-3">
                                 <button type="button" class="btn btn-outline-acc" id="btnBackToBank"><i class="bi bi-arrow-left me-1"></i> Back to Bank Invoice</button>
                                 <div class="right">
@@ -715,6 +738,10 @@
                                     <button type="button" class="btn btn-acc" id="btnCompanyContinue">Save &amp; Continue →</button>
                                 </div>
                             </div>
+                            @else
+                            <div class="mt-2 small text-muted"><i class="bi bi-lock-fill me-1"></i> Company invoice details are locked after Pay-in is completed.</div>
+                            @endunless
+                            </fieldset>
                         </form>
                     @endif
                 </div>
@@ -805,11 +832,37 @@
             <section class="sec-card mb-3" id="step-payout" data-step-panel="payout" @if($currentStepKey !== 'payout') style="display:none" @endif>
                 <div class="sec-head"><h5>4. Process Payout</h5></div>
                 <div class="sec-body">
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-3"><div class="calc-mini"><div class="small text-muted">Payout %</div><div class="fw-bold">{{ $commercial['payout_pct'] !== null ? $commercial['payout_pct'].'%' : '—' }}</div></div></div>
-                        <div class="col-md-3"><div class="calc-mini"><div class="small text-muted">Expected</div><div class="fw-bold">{{ $inr($reconciliation['expected'] ?? 0) }}</div></div></div>
-                        <div class="col-md-3"><div class="calc-mini"><div class="small text-muted">Paid</div><div class="fw-bold text-success">{{ $inr($reconciliation['received'] ?? 0) }}</div></div></div>
-                        <div class="col-md-3"><div class="calc-mini"><div class="small text-muted">Outstanding</div><div class="fw-bold">{{ $inr($reconciliation['outstanding'] ?? 0) }}</div></div></div>
+                    <div class="amt-summary-card mb-3">
+                        <div class="amt-summary-grid">
+                            <div class="amt-tile">
+                                <span class="amt-ico is-indigo"><i class="bi bi-percent"></i></span>
+                                <div>
+                                    <div class="amt-k">Payout %</div>
+                                    <div class="amt-v">{{ $commercial['payout_pct'] !== null ? $commercial['payout_pct'].'%' : '—' }}</div>
+                                </div>
+                            </div>
+                            <div class="amt-tile">
+                                <span class="amt-ico is-blue"><i class="bi bi-wallet2"></i></span>
+                                <div>
+                                    <div class="amt-k">Expected</div>
+                                    <div class="amt-v">{{ $inr($reconciliation['expected'] ?? 0) }}</div>
+                                </div>
+                            </div>
+                            <div class="amt-tile">
+                                <span class="amt-ico is-teal"><i class="bi bi-check-circle-fill"></i></span>
+                                <div>
+                                    <div class="amt-k">Paid</div>
+                                    <div class="amt-v" style="color:#059669">{{ $inr($reconciliation['received'] ?? 0) }}</div>
+                                </div>
+                            </div>
+                            <div class="amt-tile">
+                                <span class="amt-ico is-amber"><i class="bi bi-hourglass-split"></i></span>
+                                <div>
+                                    <div class="amt-k">Outstanding</div>
+                                    <div class="amt-v" style="color:#d97706">{{ $inr($reconciliation['outstanding'] ?? 0) }}</div>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
                     <div class="border rounded-3 p-3 mb-3" style="background:#f8fafc">
@@ -936,11 +989,6 @@
                 </div>
             </section>
 
-            @if($activeKey !== 'bank' && $item->bankInvoiceReceived())
-                <div class="mb-3">
-                    <button type="button" class="btn btn-outline-acc btn-sm" id="btnShowBankStep"><i class="bi bi-pencil me-1"></i> Edit Bank Invoice Details</button>
-                </div>
-            @endif
         </div>
 
         <aside class="acc-side">
@@ -1040,10 +1088,23 @@
                     <div class="sec-head"><h5>Documents</h5></div>
                     <div class="sec-body">
                         @foreach($documents as $doc)
-                            <div class="snap-row">
-                                <span class="k">{{ $doc['label'] }}</span>
+                            <div class="d-flex align-items-center justify-content-between gap-2 py-2" style="{{ !$loop->first ? 'border-top:1px solid #f1f5f9;' : '' }}">
+                                <div class="d-flex align-items-center gap-2 min-w-0">
+                                    <span class="d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width:30px;height:30px;border-radius:8px;background:#ecfdf5;color:#059669;font-size:.85rem">
+                                        <i class="bi bi-file-earmark-text"></i>
+                                    </span>
+                                    <div class="min-w-0">
+                                        <div class="fw-semibold text-truncate" style="font-size:.8rem;color:var(--navy);line-height:1.25">{{ $doc['label'] }}</div>
+                                        @if(!empty($doc['meta']))
+                                            <div class="text-muted text-truncate" style="font-size:.7rem;line-height:1.2">{{ $doc['meta'] }}</div>
+                                        @endif
+                                    </div>
+                                </div>
                                 @if($doc['url'])
-                                    <a href="{{ $doc['url'] }}" target="_blank" class="v text-decoration-none" style="color:var(--acc)">Open</a>
+                                    <a href="{{ $doc['url'] }}" target="_blank" class="btn btn-sm flex-shrink-0 text-decoration-none fw-semibold"
+                                       style="padding:3px 10px;border-radius:999px;font-size:.74rem;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0">
+                                        Open <i class="bi bi-box-arrow-up-right ms-1" style="font-size:.65rem"></i>
+                                    </a>
                                 @endif
                             </div>
                         @endforeach

@@ -151,6 +151,12 @@ class GoalAccountsWorkspaceService
      */
     public function saveBankInvoice(GoalAccountsItem $item, array $data, User $actor, ?UploadedFile $file = null): GoalAccountsItem
     {
+        if ($item->payinCompleted() || $item->displayPayoutStatus() === 'Completed') {
+            throw ValidationException::withMessages([
+                'bank_invoice' => 'Bank invoice details are locked after Pay-in is completed.',
+            ]);
+        }
+
         $item->loadMissing(['loanCase', 'disbursement']);
         $mode = ($data['mode'] ?? 'continue') === 'draft' ? 'draft' : 'continue';
 
@@ -270,6 +276,12 @@ class GoalAccountsWorkspaceService
      */
     public function saveCompanyInvoice(GoalAccountsItem $item, array $data, User $actor, ?UploadedFile $attachment = null): GoalAccountsItem
     {
+        if ($item->payinCompleted() || $item->displayPayoutStatus() === 'Completed') {
+            throw ValidationException::withMessages([
+                'company_invoice' => 'Company invoice details are locked after Pay-in is completed.',
+            ]);
+        }
+
         if (! $item->bankInvoiceReceived()) {
             throw ValidationException::withMessages([
                 'company_invoice' => 'Receive the bank invoice before preparing the company invoice.',
@@ -780,31 +792,26 @@ class GoalAccountsWorkspaceService
     {
         $item->loadMissing(['payinReceipts', 'payout.receipts']);
         $docs = [];
+        $disk = Storage::disk('local');
+        $hasFile = static fn (?string $path): bool => ! empty($path) && $disk->exists($path) && $disk->size($path) > 0;
 
-        if ($item->bank_invoice_path) {
+        if ($hasFile($item->bank_invoice_path)) {
             $docs[] = [
                 'label' => 'Bank Invoice',
                 'url' => route('goal.accounts.documents.bank-invoice', $item),
                 'meta' => $item->bank_invoice_number,
             ];
         }
-        if ($item->company_invoice_path) {
-            $docs[] = [
-                'label' => 'Company Invoice PDF',
-                'url' => route('goal.accounts.company-invoice.pdf', $item),
-                'meta' => $item->company_invoice_number,
-            ];
-        }
         $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
-        if (! empty($meta['company_attachment_path'])) {
+        if ($hasFile($meta['company_attachment_path'] ?? null)) {
             $docs[] = [
-                'label' => 'Company Invoice Attachment',
+                'label' => 'Company Invoice',
                 'url' => route('goal.accounts.documents.company-attachment', $item),
-                'meta' => $meta['company_attachment_name'] ?? null,
+                'meta' => $meta['company_attachment_name'] ?? $item->company_invoice_number,
             ];
         }
         foreach ($item->payinReceipts as $i => $r) {
-            if ($r->document_path) {
+            if ($hasFile($r->document_path)) {
                 $docs[] = [
                     'label' => 'Pay-in Proof #'.($i + 1),
                     'url' => route('goal.accounts.documents.payin', [$item, $r]),
@@ -813,7 +820,7 @@ class GoalAccountsWorkspaceService
             }
         }
         foreach (($item->payout?->receipts ?? collect()) as $i => $r) {
-            if ($r->document_path) {
+            if ($hasFile($r->document_path)) {
                 $docs[] = [
                     'label' => 'Payout Proof #'.($i + 1),
                     'url' => route('goal.accounts.documents.payout-receipt', [$item, $r]),
