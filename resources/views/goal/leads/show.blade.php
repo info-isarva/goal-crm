@@ -14,7 +14,7 @@
         'Pending BM Allocation' => 'Pending BM Allocation',
         default => $lead->status,
     };
-    $allowedTabs = ['overview', 'activities', 'case'];
+    $allowedTabs = ['overview', 'activities'];
     $activeTab = session('ld_tab', request('tab', 'overview'));
     if (! in_array($activeTab, $allowedTabs, true)) {
         $activeTab = 'overview';
@@ -34,7 +34,6 @@
     $tabIcons = [
         'overview' => 'bi-layers',
         'activities' => 'bi-activity',
-        'case' => 'bi-briefcase',
     ];
 @endphp
 
@@ -867,7 +866,7 @@
 
         <div class="ld-tabs-wrap">
             <div class="ld-tabs" role="tablist">
-                @foreach(['overview'=>'Overview','activities'=>'Activities','case'=>'Case'] as $key => $label)
+                @foreach(['overview'=>'Overview','activities'=>'Activities'] as $key => $label)
                     <button type="button" class="ld-tab {{ $activeTab === $key ? 'active' : '' }}" data-ld-tab="{{ $key }}">
                         <i class="bi {{ $tabIcons[$key] }}"></i> {{ $label }}
                     </button>
@@ -908,10 +907,6 @@
                             <div class="ld-sum-cell">
                                 <div class="ld-field-label">Interest / Amount</div>
                                 <div class="ld-field-val">{{ $fmtInr($lead->loan_amount) }}</div>
-                            </div>
-                            <div class="ld-sum-cell">
-                                <div class="ld-field-label">Alternate Number</div>
-                                <div class="ld-field-val"><i class="bi bi-telephone"></i> —</div>
                             </div>
                             <div class="ld-sum-cell">
                                 <div class="ld-field-label">Preferred Branch</div>
@@ -1077,40 +1072,6 @@
                 </div></div>
             </div>
 
-            <div class="ld-pane {{ $activeTab === 'case' ? 'active' : '' }}" data-ld-pane="case">
-                <div class="ld-card"><div class="ld-card-pad">
-                    <div class="ld-card-head"><h6>Linked records</h6></div>
-                    <div class="ld-card-body" style="padding:12px 14px">
-                        @if(($linkedLeads ?? collect())->isEmpty() && ($linkedCases ?? collect())->isEmpty())
-                            <div class="ld-muted" style="font-size:.82rem">No other leads/cases on this mobile yet.</div>
-                        @else
-                            @foreach(($linkedLeads ?? []) as $ll)
-                                <div style="margin-bottom:6px">
-                                    <a href="{{ route('goal.leads.show', $ll) }}">{{ $ll->ref_no }}</a>
-                                    <span class="ld-muted"> · {{ $ll->status }}</span>
-                                </div>
-                            @endforeach
-                            @foreach(($linkedCases ?? []) as $lc)
-                                <div style="margin-bottom:6px">
-                                    <a href="{{ route('goal.cases.show', $lc) }}">{{ $lc->case_no }}</a>
-                                    <span class="ld-muted"> · {{ $lc->status }}</span>
-                                </div>
-                            @endforeach
-                        @endif
-                    </div>
-                    <div class="ld-card-head" style="border-top:1px solid #eef2f7"><h6>Linked Case</h6></div>
-                    @if($lead->loanCase)
-                        <div class="ld-summary-grid">
-                            <div><div class="ld-field-label">Case No</div><div class="ld-field-val"><a href="{{ route('goal.cases.show', $lead->loanCase) }}">{{ $lead->loanCase->case_no }}</a></div></div>
-                            <div><div class="ld-field-label">Status</div><div class="ld-field-val">{{ $lead->loanCase->status }}</div></div>
-                            <div><div class="ld-field-label">Product</div><div class="ld-field-val">{{ $lead->loanCase->product ?: '—' }}</div></div>
-                            <div><div class="ld-field-label">Amount</div><div class="ld-field-val">{{ $fmtInr($lead->loanCase->loan_amount) }}</div></div>
-                        </div>
-                    @else
-                        <div class="ld-empty">No case linked yet. Use Update Status → <strong>Create Case</strong> when ready.</div>
-                    @endif
-                </div></div>
-            </div>
         </section>
 
         {{-- RIGHT --}}

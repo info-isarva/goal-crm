@@ -3,34 +3,43 @@
     $fmtPill = function (?string $status) {
         $s = (string) $status;
         return match (true) {
-            in_array($s, ['Paid', 'Matched', 'Approved', 'Verified'], true) => 'ok',
-            $s === 'Eligible' => 'eligible',
-            $s === 'Processing' => 'processing',
-            $s === 'Report Pending' => 'report',
-            in_array($s, ['On Hold', 'Pending', 'Awaiting Report', 'Report Entered', 'Partial', 'Awaiting BM', 'BM Requested'], true) => 'warn',
+            in_array($s, ['Paid', 'Payout Completed', 'Matched', 'Approved', 'Verified'], true) => 'ok',
+            in_array($s, ['Eligible', 'Payout Eligible'], true) => 'eligible',
+            in_array($s, ['Processing', 'Payout Processing', 'BM Payout Requested'], true) => 'processing',
+            in_array($s, ['Report Pending', 'Bank Invoice Pending', 'Company Invoice Pending'], true) => 'report',
+            in_array($s, ['On Hold', 'Pending', 'Pay-in Pending', 'Pay-in Partial', 'Awaiting Report', 'Report Entered', 'Partial', 'Awaiting BM', 'Awaiting BM Request', 'BM Requested'], true) => 'warn',
             in_array($s, ['Exception', 'Rejected'], true) => 'bad',
             default => 'info',
         };
     };
     $displayPayoutStatus = function ($item, $payout) {
         $st = (string) ($payout?->status ?: '');
-        if (in_array($st, ['Paid', 'Processing', 'Eligible', 'Exception'], true)) {
-            return $st;
+        if ($st === 'Exception') {
+            return 'Exception';
         }
-        if (! filled($item->report_number)) {
-            return 'Report Pending';
+        if ($st === 'Paid') {
+            return 'Payout Completed';
         }
-        // After pay-in, surface BM gate clearly in the queue.
-        if ($item->payin_status === 'Completed') {
-            if ($item->payout_request_status === 'Requested') {
-                return 'BM Requested';
-            }
-            if ($item->payout_request_status !== 'Released') {
-                return 'Awaiting BM';
-            }
+        if (! $item->bankInvoiceReceived()) {
+            return 'Bank Invoice Pending';
+        }
+        if (! $item->companyInvoiceSent()) {
+            return 'Company Invoice Pending';
+        }
+        if ($item->payin_status !== 'Completed') {
+            return $item->payin_status === 'Partial' ? 'Pay-in Partial' : 'Pay-in Pending';
+        }
+        if ($st === 'Processing') {
+            return 'Payout Processing';
+        }
+        if ($item->payout_request_status === 'Released' || $st === 'Eligible') {
+            return 'Payout Eligible';
+        }
+        if ($item->payout_request_status === 'Requested') {
+            return 'BM Payout Requested';
         }
 
-        return $st !== '' ? $st : 'On Hold';
+        return 'Awaiting BM Request';
     };
     $qs = fn (array $extra = []) => array_filter(array_merge(request()->except(['page', 'partial']), $extra), fn ($v) => $v !== null && $v !== '');
     $total = max(1, (int) ($kpis['total'] ?? 0));
@@ -233,7 +242,7 @@
                             'expected' => 'Expected Payout',
                             'received' => 'Received',
                             'outstanding' => 'Outstanding',
-                            'status' => 'Payout Status',
+                            'status' => 'Accounts Status',
                         ] as $colKey => $colLabel)
                             <li>
                                 <label class="acc-col-item" for="acc-col-{{ $colKey }}">
@@ -259,7 +268,7 @@
                             <th data-col="expected" class="text-end">Expected Payout (₹)</th>
                             <th data-col="received" class="text-end">Received (₹)</th>
                             <th data-col="outstanding" class="text-end">Outstanding (₹)</th>
-                            <th data-col="status">Payout Status</th>
+                            <th data-col="status">Accounts Status</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -289,7 +298,7 @@
                             <td data-col="expected" data-label="Expected Payout" class="text-end"><span class="acc-amt">{{ number_format($expected, 0) }}</span></td>
                             <td data-col="received" data-label="Received" class="text-end"><span class="acc-amt">{{ number_format($received, 0) }}</span></td>
                             <td data-col="outstanding" data-label="Outstanding" class="text-end"><span class="acc-amt">{{ number_format($outstanding, 0) }}</span></td>
-                            <td data-col="status" data-label="Payout Status"><span class="acc-status {{ $fmtPill($rowStatus) }}">{{ $rowStatus }}</span></td>
+                            <td data-col="status" data-label="Accounts Status"><span class="acc-status {{ $fmtPill($rowStatus) }}">{{ $rowStatus }}</span></td>
                             <td class="pd-col-actions" data-label="Actions">
                                 <div class="acc-qacts">
                                     <a href="{{ route('goal.accounts.show', $item) }}" class="acc-abtn process"><i class="bi bi-box-arrow-in-right"></i> Process</a>

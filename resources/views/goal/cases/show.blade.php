@@ -267,13 +267,16 @@
 .cw-page .cw-table-card .table > :not(caption) > * > *{padding:.6rem .7rem;border:0}
 .cw-page .cw-table-card .table thead th{
     font-size:.74rem;text-transform:none;letter-spacing:0;color:#475569;font-weight:600;
-    background:#fff;border-bottom:1px solid #E2E8F0;white-space:nowrap;
+    background:#fff;border-bottom:1px solid #E2E8F0;white-space:nowrap;text-align:left;
+    padding:.6rem .75rem;
 }
+.cw-page .cw-table-card .table thead th.text-end,
+.cw-page .cw-table-card .table tbody td.text-end{text-align:right}
 .cw-page .cw-table-card .table thead th:first-child{padding-left:1rem}
 .cw-page .cw-table-card .table thead th:last-child{padding-right:1rem}
 .cw-page .cw-table-card .table tbody td{
     font-size:.84rem;color:#0f172a;vertical-align:middle;background:#fff;
-    border-bottom:1px solid #E8EEF5;
+    border-bottom:1px solid #E8EEF5;padding:.6rem .75rem;text-align:left;
 }
 .cw-page .cw-table-card .table tbody td:first-child{padding-left:1rem}
 .cw-page .cw-table-card .table tbody td:last-child{padding-right:1rem}
@@ -1919,7 +1922,12 @@
 
     {{-- ===================== OVERVIEW ===================== --}}
     @php
-        $em = $app['email'] ?? ($cd['email'] ?? null);
+        $em = trim((string) (
+            ($app['email'] ?? '') !== '' ? $app['email']
+            : (($cd['email'] ?? '') !== '' ? $cd['email']
+            : (($case->email ?? '') !== '' ? $case->email
+            : ($case->lead?->email ?? '')))
+        )) ?: null;
         $mobileDigits = preg_replace('/\D+/', '', (string) ($case->mobile ?? ''));
         $mobileDisplay = strlen($mobileDigits) === 10
             ? ('+91 '.substr($mobileDigits, 0, 5).' '.substr($mobileDigits, 5))
@@ -2084,12 +2092,17 @@
                                     <tbody>
                                         @foreach($case->bankApplications->take(5) as $ba)
                                             @php
-                                                $baStatusClass = match($ba->status){
+                                                $hasLoginId = filled($ba->application_ref);
+                                                $baDisplayStatus = (! $hasLoginId && $ba->status === 'Bank Login')
+                                                    ? 'Ready for Login'
+                                                    : (string) ($ba->status ?: 'Ready for Login');
+                                                $baStatusClass = match($baDisplayStatus){
                                                     'Processing' => 'process',
                                                     'Bank Query' => 'query',
                                                     'Sanctioned' => 'ok',
                                                     'Disbursed' => 'done',
                                                     'Rejected' => 'bad',
+                                                    'Ready for Login' => 'pending',
                                                     default => 'login',
                                                 };
                                                 $lenderName = (string) ($ba->lender_name ?? '');
@@ -2115,8 +2128,8 @@
                                                     </div>
                                                 </td>
                                                 <td data-label="Bank Login ID">{{ $ba->application_ref ?: 'Not added' }}</td>
-                                                <td data-label="Login">{{ optional($ba->login_date)->format('d M Y') ?: '—' }}</td>
-                                                <td data-label="Status"><span class="status-pill {{ $baStatusClass }}">{{ $ba->status }}</span></td>
+                                                <td data-label="Login">{{ $hasLoginId && $ba->login_date ? $ba->login_date->format('d M Y') : '—' }}</td>
+                                                <td data-label="Status"><span class="status-pill {{ $baStatusClass }}">{{ $baDisplayStatus }}</span></td>
                                                 <td data-label="Follow-up">{{ optional($ba->follow_up_at)->format('d M Y') ?: '—' }}</td>
                                                 <td class="text-end cw-col-actions" data-label="Actions">
                                                     <button type="button" class="btn-action" data-cw-tab-jump="lenders" aria-label="Open lenders"><i class="bi bi-three-dots-vertical"></i></button>

@@ -1259,7 +1259,7 @@
                             <td data-label="Case Status">
                                 <span class="status-pill {{ $statusClass($listStatus) }}">{{ $statusLabel($listStatus) }}</span>
                             </td>
-                            <td data-label="Updated On">
+                            <td data-label="Updated On" data-order="{{ optional($case->updated_at)->timestamp ?? 0 }}">
                                 <span class="updated-cell">
                                     <i class="bi bi-calendar3"></i>
                                     {{ optional($case->updated_at)->format('d M Y') ?? '—' }}

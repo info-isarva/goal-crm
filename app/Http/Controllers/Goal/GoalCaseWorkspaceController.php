@@ -2188,8 +2188,8 @@ class GoalCaseWorkspaceController extends Controller
         GoalBankApplication::create([
             'goal_loan_case_id' => $case->id,
             'lender_name' => $lender,
-            'login_date' => now()->toDateString(),
-            'status' => 'Bank Login',
+            'login_date' => null,
+            'status' => 'Ready for Login',
             'requested_amount' => $amount,
             'banker_name' => $br['banker_name'] ?? null,
             'banker_contact' => $br['banker_contact'] ?? null,

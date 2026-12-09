@@ -350,6 +350,14 @@
     if ($bmPayinAmt === null && $bmPayinPct !== null && $disb?->amount !== null) {
         $bmPayinAmt = round((float) $disb->amount * ((float) $bmPayinPct / 100), 2);
     }
+    $bmPayoutPct = $commercial['payout_pct'] ?? null;
+    $bmPayoutAmt = $commercial['payout_amt']
+        ?? ($commercial['payout_amount'] ?? ($item->payout?->expected_amount ?? null));
+    if ($bmPayoutAmt === null && $bmPayoutPct !== null && $disb?->amount !== null) {
+        $bmPayoutAmt = round((float) $disb->amount * ((float) $bmPayoutPct / 100), 2);
+    }
+    $hasBmPayout = ($bmPayoutPct !== null && (float) $bmPayoutPct > 0)
+        || ($bmPayoutAmt !== null && (float) $bmPayoutAmt > 0);
     $fmtPct = function ($n) {
         if ($n === null || $n === '') return '—';
         return rtrim(rtrim(number_format((float) $n, 2), '0'), '.').'%';
@@ -533,8 +541,8 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="bankLoanAmount">Loan Amount <span class="req">*</span></label>
-                                <input type="number" step="0.01" min="0.01" name="loan_amount" id="bankLoanAmount" class="form-control" required
-                                       value="{{ old('loan_amount', $loanAmount > 0 ? number_format($loanAmount, 2, '.', '') : '') }}"
+                                <input type="text" inputmode="decimal" autocomplete="off" name="loan_amount" id="bankLoanAmount" class="form-control" required
+                                       value="{{ old('loan_amount', $item->invoice_loan_amount !== null && (float) $item->invoice_loan_amount > 0 ? number_format((float) $item->invoice_loan_amount, 2, '.', ',') : '') }}"
                                        placeholder="Loan amount from bank invoice">
                             </div>
                             <div class="col-md-3">
@@ -992,6 +1000,49 @@
         </div>
 
         <aside class="acc-side">
+            <div class="sec-card">
+                <div class="sec-head">
+                    <h5 class="d-flex align-items-center gap-2 mb-0">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-2" style="width:26px;height:26px;background:rgba(15,118,110,.1);color:#0f766e;font-size:.82rem;">
+                            <i class="bi bi-clipboard2-data"></i>
+                        </span>
+                        <span>BM Entered Details</span>
+                    </h5>
+                </div>
+                <div class="sec-body">
+                    <div class="snap-row">
+                        <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-building text-primary"></i> Branch</span>
+                        <span class="v">{{ $case?->orgUnit?->name ?: '—' }}</span>
+                    </div>
+                    <div class="snap-row">
+                        <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-cash-stack text-secondary"></i> Requested Amount</span>
+                        <span class="v">{{ $case?->loan_amount ? $inr($case->loan_amount) : ($loanAmount > 0 ? $inr($loanAmount) : '—') }}</span>
+                    </div>
+                    <div class="snap-row">
+                        <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-bank text-info"></i> Disbursement Amount</span>
+                        <span class="v">{{ $disb?->amount !== null ? $inr($disb->amount) : '—' }}</span>
+                    </div>
+                    <div class="snap-row">
+                        <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-percent text-success"></i> Pay-in %</span>
+                        <span class="v">{{ $fmtPct($bmPayinPct) }}</span>
+                    </div>
+                    <div class="snap-row">
+                        <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-currency-rupee text-success"></i> Pay-in Amount</span>
+                        <span class="v" style="color:#0f766e;">{{ $bmPayinAmt !== null ? $inr($bmPayinAmt) : '—' }}</span>
+                    </div>
+                    @if($hasBmPayout)
+                        <div class="snap-row">
+                            <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-percent text-warning"></i> Payout %</span>
+                            <span class="v">{{ $fmtPct($bmPayoutPct) }}</span>
+                        </div>
+                        <div class="snap-row">
+                            <span class="k d-inline-flex align-items-center gap-2"><i class="bi bi-wallet2 text-warning"></i> Payout Amount</span>
+                            <span class="v" style="color:#b45309;">{{ $bmPayoutAmt !== null ? $inr($bmPayoutAmt) : '—' }}</span>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
             @if($item->bankInvoiceReceived() && $activeKey !== 'bank')
                 <div class="sec-card">
                     <div class="sec-head"><h5>Invoice Preview</h5></div>
@@ -1029,17 +1080,6 @@
                                 <i class="bi bi-paperclip me-1"></i> View Uploaded Invoice
                             </a>
                         @endif
-                    </div>
-                </div>
-            @else
-                <div class="sec-card">
-                    <div class="sec-head"><h5>BM entered details</h5></div>
-                    <div class="sec-body">
-                        <div class="snap-row"><span class="k">Branch</span><span class="v">{{ $case?->orgUnit?->name ?: '—' }}</span></div>
-                        <div class="snap-row"><span class="k">Requested Amount</span><span class="v">{{ $case?->loan_amount ? $inr($case->loan_amount) : ($loanAmount > 0 ? $inr($loanAmount) : '—') }}</span></div>
-                        <div class="snap-row"><span class="k">Disbursement Amount</span><span class="v">{{ $disb?->amount !== null ? $inr($disb->amount) : '—' }}</span></div>
-                        <div class="snap-row"><span class="k">Pay-in %</span><span class="v">{{ $fmtPct($bmPayinPct) }}</span></div>
-                        <div class="snap-row"><span class="k">Pay-in Amount</span><span class="v">{{ $bmPayinAmt !== null ? $inr($bmPayinAmt) : '—' }}</span></div>
                     </div>
                 </div>
             @endif
@@ -1292,8 +1332,35 @@
         if (!isFinite(n)) return '—';
         return (Math.round(n * 100) / 100) + '%';
     }
+    function formatIndianCommaInput(raw) {
+        let cleaned = String(raw || '').replace(/[^0-9.]/g, '');
+        const firstDot = cleaned.indexOf('.');
+        if (firstDot !== -1) {
+            cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
+        }
+        const parts = cleaned.split('.');
+        const intPart = parts[0] || '';
+        const decPart = parts.length > 1 ? '.' + parts[1].slice(0, 2) : '';
+        if (intPart === '') return decPart ? '0' + decPart : '';
+        const formattedInt = Number(intPart).toLocaleString('en-IN');
+        return formattedInt + decPart;
+    }
+    const loanAmountEl = document.getElementById('bankLoanAmount');
+    if (loanAmountEl) {
+        if (loanAmountEl.value) {
+            loanAmountEl.value = formatIndianCommaInput(loanAmountEl.value);
+        }
+        loanAmountEl.addEventListener('input', () => {
+            loanAmountEl.value = formatIndianCommaInput(loanAmountEl.value);
+            recalc();
+        });
+        loanAmountEl.closest('form')?.addEventListener('submit', () => {
+            loanAmountEl.value = String(loanAmountEl.value || '').replace(/,/g, '').trim();
+        });
+    }
     function currentLoanAmount() {
-        const entered = parseFloat(document.getElementById('bankLoanAmount')?.value || '');
+        const raw = String(document.getElementById('bankLoanAmount')?.value || '').replace(/,/g, '');
+        const entered = parseFloat(raw);
         if (isFinite(entered)) return entered;
         return parseFloat(fallbackLoanAmount);
     }

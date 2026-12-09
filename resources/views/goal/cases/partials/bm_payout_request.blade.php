@@ -37,17 +37,41 @@
             'Requested' => 'Sent to Accounts',
             default => 'Action needed',
         };
+
+        $leadSourceRaw = strtolower(trim((string) ($case->lead?->source ?? data_get($case->customer_details, 'lead_source') ?? '')));
+        $leadType = match (true) {
+            str_contains($leadSourceRaw, 'vrm') => 'vrm',
+            str_contains($leadSourceRaw, 'direct') => 'direct',
+            str_contains($leadSourceRaw, 'connector') => 'connector',
+            default => 'other',
+        };
+        $leadTypeLabel = match ($leadType) {
+            'vrm' => 'VRM',
+            'direct' => 'Direct Source',
+            'connector' => 'Connector Source',
+            default => $leadSourceRaw !== '' ? ucwords(str_replace('_', ' ', $leadSourceRaw)) : '—',
+        };
+        $vrmName = null;
+        if ($leadType === 'vrm') {
+            $vrmName = $case->lead?->vrmCalls()->with('user:id,name')->latest()->first()?->user?->name
+                ?? $case->lead?->creator?->name
+                ?? '—';
+        }
+        $salesStaffName = $case->owner?->name ?: '—';
+        $connectorDetails = is_array(data_get($case->customer_details, 'connector'))
+            ? data_get($case->customer_details, 'connector')
+            : [];
     @endphp
     <div class="bm-pr" id="bm-payout-request">
         <div class="bm-pr-top">
             <div class="bm-pr-title">
                 <span class="bm-pr-ico" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
                 <div>
-                    <div class="bm-pr-h">Pay-in completed · Raise payout request</div>
-                    <div class="bm-pr-sub">Accounts pays the branch only after you submit this request</div>
+                    <div class="bm-pr-h">Pay-in completed · {{ $leadType === 'direct' ? 'No payout (Direct Source)' : 'Raise payout request' }}</div>
+                    <div class="bm-pr-sub">{{ $leadType === 'direct' ? 'Direct Source cases do not carry a payout.' : 'Accounts pays the branch only after you submit this request' }}</div>
                 </div>
             </div>
-            <span class="{{ $badgeClass }}">{{ $badgeText }}</span>
+            <span class="{{ $leadType === 'direct' ? 'bm-pr-badge is-ok' : $badgeClass }}">{{ $leadType === 'direct' ? 'No payout' : $badgeText }}</span>
         </div>
 
         <div class="bm-pr-stats">
@@ -66,6 +90,13 @@
                 </div>
             </div>
             <div class="bm-pr-stat">
+                <i class="bi bi-diagram-3"></i>
+                <div>
+                    <span>Lead Type</span>
+                    <strong>{{ $leadTypeLabel }}</strong>
+                </div>
+            </div>
+            <div class="bm-pr-stat">
                 <i class="bi bi-receipt"></i>
                 <div>
                     <span>Pay-in total</span>
@@ -76,12 +107,43 @@
                 <i class="bi bi-wallet2"></i>
                 <div>
                     <span>Expected payout</span>
-                    <strong>{{ $payoutExpected !== null ? $inr($payoutExpected) : '—' }}</strong>
+                    <strong>{{ $leadType === 'direct' ? 'No payout' : ($payoutExpected !== null ? $inr($payoutExpected) : '—') }}</strong>
                 </div>
             </div>
         </div>
 
-        @if($acc->payoutRequestReleased())
+        @if($leadType === 'vrm')
+            <div class="bm-pr-note is-wait" style="margin-bottom:10px;">
+                <i class="bi bi-headset"></i>
+                <div>
+                    <strong>VRM Name:</strong> {{ $vrmName ?: '—' }}
+                    &nbsp;·&nbsp;
+                    <strong>Sales Staff Name:</strong> {{ $salesStaffName }}
+                </div>
+            </div>
+        @elseif($leadType === 'connector')
+            <div class="bm-pr-note is-wait" style="margin-bottom:10px;">
+                <i class="bi bi-person-vcard"></i>
+                <div>
+                    <strong>Connector Details:</strong>
+                    {{ trim((string) ($connectorDetails['name'] ?? '')) ?: '—' }}
+                    @if(!empty($connectorDetails['phone'])) · {{ $connectorDetails['phone'] }} @endif
+                    @if(!empty($connectorDetails['email'])) · {{ $connectorDetails['email'] }} @endif
+                    @if(!empty($connectorDetails['bank_name'])) · Bank: {{ $connectorDetails['bank_name'] }} @endif
+                    @if(!empty($connectorDetails['account_number'])) · A/C: {{ $connectorDetails['account_number'] }} @endif
+                    @if(!empty($connectorDetails['ifsc'])) · IFSC: {{ $connectorDetails['ifsc'] }} @endif
+                </div>
+            </div>
+        @endif
+
+        @if($leadType === 'direct')
+            <div class="bm-pr-note is-ok">
+                <i class="bi bi-info-circle"></i>
+                <div>
+                    <strong>Direct Source</strong> — No payout applicable for this case.
+                </div>
+            </div>
+        @elseif($acc->payoutRequestReleased())
             <div class="bm-pr-note is-ok">
                 <i class="bi bi-shield-check"></i>
                 <div>

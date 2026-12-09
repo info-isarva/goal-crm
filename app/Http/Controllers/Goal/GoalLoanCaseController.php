@@ -1418,7 +1418,7 @@ class GoalLoanCaseController extends Controller
         $case->load([
             'owner:id,name,job_role,crm_role_type,reports_to_user_id,mobile,goal_org_unit_id',
             'orgUnit:id,name',
-            'lead:id,ref_no,status,source,assigned_to,consent_recorded,loan_amount,product',
+            'lead:id,ref_no,status,source,assigned_to,consent_recorded,loan_amount,product,email',
         ]);
 
         // Backfill Requested Amount from lead when case amount was never set / wiped.

@@ -150,7 +150,7 @@
                         <label class="cw-label-inline">Personal Mail ID{!! $reqMark('applicant.email') !!}</label>
                         <div class="cw-input-group">
                             <span class="cw-input-group-ico"><i class="bi bi-envelope"></i></span>
-                            <input type="email" class="cw-input" name="customer_details[applicant][email]" value="{{ $app['email'] ?? ($cd['email'] ?? '') }}" placeholder="name@email.com" {{ $ro }} {{ $reqAttr('applicant.email') }}>
+                            <input type="email" class="cw-input" name="customer_details[applicant][email]" value="{{ ($app['email'] ?? '') !== '' ? $app['email'] : (($cd['email'] ?? '') !== '' ? $cd['email'] : ($case->lead?->email ?? '')) }}" placeholder="name@email.com" {{ $ro }} {{ $reqAttr('applicant.email') }}>
                         </div>
                     </div>
                     <div class="cw-field-row">

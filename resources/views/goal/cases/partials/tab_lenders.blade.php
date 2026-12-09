@@ -53,15 +53,15 @@
         </div>
         <div class="cw-reco-bank-kv">
             <span class="cw-reco-bank-kv-ico ico-phone"><i class="bi bi-telephone"></i></span>
-            <div><span class="k">Contact</span><span class="v">{{ $brBank['banker_contact'] ?? '—' }}</span></div>
+            <div><span class="k">Banker Contact</span><span class="v">{{ $brBank['banker_contact'] ?? '—' }}</span></div>
         </div>
         <div class="cw-reco-bank-kv">
             <span class="cw-reco-bank-kv-ico ico-mail"><i class="bi bi-envelope"></i></span>
-            <div><span class="k">Mail</span><span class="v">{{ $brBank['banker_mail'] ?? '—' }}</span></div>
+            <div><span class="k">Banker Mail</span><span class="v">{{ $brBank['banker_mail'] ?? '—' }}</span></div>
         </div>
         <div class="cw-reco-bank-kv">
             <span class="cw-reco-bank-kv-ico ico-reco"><i class="bi bi-lightbulb"></i></span>
-            <div><span class="k">Recommended By</span><span class="v">{{ $brBank['by'] ?? $brBank['recommended_by'] ?? '—' }}</span></div>
+            <div><span class="k">Bank Recommended By</span><span class="v">{{ $brBank['by'] ?? $brBank['recommended_by'] ?? '—' }}</span></div>
         </div>
         <div class="cw-reco-bank-kv">
             <span class="cw-reco-bank-kv-ico ico-approved"><i class="bi bi-person-check"></i></span>

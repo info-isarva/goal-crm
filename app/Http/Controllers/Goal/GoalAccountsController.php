@@ -248,6 +248,12 @@ class GoalAccountsController extends Controller
         $this->requireGoalPermission('accounts_queue_guard');
         $this->assertItemInScope($item);
 
+        if ($request->has('loan_amount') && is_string($request->input('loan_amount'))) {
+            $request->merge([
+                'loan_amount' => str_replace(',', '', trim($request->input('loan_amount'))),
+            ]);
+        }
+
         $data = $request->validate([
             'bank_invoice_number' => 'required|string|max:100',
             'bank_invoice_date' => 'required|date',
