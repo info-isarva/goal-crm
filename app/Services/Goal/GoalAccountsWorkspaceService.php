@@ -130,12 +130,12 @@ class GoalAccountsWorkspaceService
             return round($fromBank, 2);
         }
 
-        $fromCase = (float) ($item->loanCase?->loan_amount ?? 0);
-        if ($fromCase > 0) {
-            return round($fromCase, 2);
+        $fromDisb = (float) ($item->disbursement?->amount ?? 0);
+        if ($fromDisb > 0) {
+            return round($fromDisb, 2);
         }
 
-        return round((float) ($item->disbursement?->amount ?? 0), 2);
+        return round((float) ($item->loanCase?->loan_amount ?? 0), 2);
     }
 
     /**
