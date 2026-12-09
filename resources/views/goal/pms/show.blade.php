@@ -1229,13 +1229,6 @@ body.pms-drawer-open{overflow:hidden}
                                         <dd class="kv-value {{ $bankLoginId ? '' : 'muted' }}">{{ $bankLoginId ?: '—' }}</dd>
                                     </div>
                                 </div>
-                                <div class="kv-item">
-                                    <i class="kv-ico bi bi-person-badge ico-rose" aria-hidden="true"></i>
-                                    <div class="kv-text">
-                                        <dt class="kv-label">Assigned To</dt>
-                                        <dd class="kv-value">{{ $item->assignee?->name ?: 'Unassigned' }}</dd>
-                                    </div>
-                                </div>
                             </div>
                         </dl>
                     </div>
