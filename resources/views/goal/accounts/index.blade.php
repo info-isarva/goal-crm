@@ -476,9 +476,7 @@
             </div>
         </div>
     @endif
-    @if(session('success'))
-        <div class="alert alert-success py-2">{{ session('success') }}</div>
-    @endif
+    {{-- Flash success is handled by the global toastr in layouts/app.blade.php --}}
     @if($errors->any())
         <div class="alert alert-danger py-2">{{ $errors->first() }}</div>
     @endif

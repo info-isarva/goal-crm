@@ -204,81 +204,33 @@ class GoalLoanCaseController extends Controller
             'total_trend_pct' => $trendPct,
         ];
 
-        // Tabs (status tabs skipped when explicit Case Status filter is set)
+        // Tabs still scope the loaded set; search/branch/status/product/date filter client-side.
         if ($tab === 'mine') {
             $baseQuery->where('owner_id', auth()->id());
-        } elseif (!$request->filled('status')) {
-            if ($tab === 'in_process') {
-                $baseQuery->where('status', 'Processing');
-            } elseif ($tab === 'pending_approval') {
-                $applyPendingApprovalFilter($baseQuery);
-            } elseif ($tab === 'bank_query') {
-                $baseQuery->where('status', 'Bank Query');
-            } elseif ($tab === 'sanctioned') {
-                $baseQuery->where('status', 'Sanctioned');
-            } elseif ($tab === 'disbursed') {
-                $baseQuery->where('status', 'Disbursed');
-            } elseif ($tab === 'pms_review') {
-                $applyPmsReviewFilter($baseQuery);
-            } elseif ($tab === 'rejected') {
-                $applyRejectedFilter($baseQuery);
-            }
+        } elseif ($tab === 'in_process') {
+            $baseQuery->where('status', 'Processing');
+        } elseif ($tab === 'pending_approval') {
+            $applyPendingApprovalFilter($baseQuery);
+        } elseif ($tab === 'bank_query') {
+            $baseQuery->where('status', 'Bank Query');
+        } elseif ($tab === 'sanctioned') {
+            $baseQuery->where('status', 'Sanctioned');
+        } elseif ($tab === 'disbursed') {
+            $baseQuery->where('status', 'Disbursed');
+        } elseif ($tab === 'pms_review') {
+            $applyPmsReviewFilter($baseQuery);
+        } elseif ($tab === 'rejected') {
+            $applyRejectedFilter($baseQuery);
         }
 
-        if ($request->filled('q')) {
-            $q = trim((string) $request->input('q'));
-            $baseQuery->where(function ($inner) use ($q) {
-                $inner->where('case_no', 'like', "%{$q}%")
-                    ->orWhere('customer_name', 'like', "%{$q}%")
-                    ->orWhere('mobile', 'like', "%{$q}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $status = (string) $request->input('status');
-            // List UI can show Draft + approved BM reco as "Ready for Login".
-            if ($status === 'Ready for Login') {
-                $baseQuery->where(function ($q) {
-                    $q->where('status', 'Ready for Login')
-                        ->orWhere(function ($inner) {
-                            $inner->where('status', 'Draft')
-                                ->where(function ($reco) {
-                                    $reco->where('bm_reco->approval_status', 'Approved')
-                                        ->orWhere('bm_reco->status', 'Approved');
-                                });
-                        });
-                });
-            } elseif (in_array($status, ['Reco Rejected', 'Rejected'], true)) {
-                $applyRejectedFilter($baseQuery);
-            } elseif ($status === 'PMS Rejected') {
-                $baseQuery->whereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
-            } elseif (in_array($status, ['PMS Review Progress', 'PMS'], true)) {
-                $applyPmsReviewFilter($baseQuery);
-            } else {
-                $baseQuery->where('status', $status);
-            }
-        }
-
-        if ($request->filled('branch')) {
-            $baseQuery->where('goal_org_unit_id', (int) $request->input('branch'));
-        }
-
-        if ($request->filled('product')) {
-            $baseQuery->where('product', $request->input('product'));
-        }
-
-        if ($request->filled('date_from')) {
-            $baseQuery->whereDate('updated_at', '>=', $request->input('date_from'));
-        }
-        if ($request->filled('date_to')) {
-            $baseQuery->whereDate('updated_at', '<=', $request->input('date_to'));
-        }
+        // List filters (search / branch / status / product / dates) run client-side
+        // on the DataTable so typing and selecting update without a page refresh.
 
         $perPage = (int) ($request->input('per_page') ?: 25);
         $cases = (clone $baseQuery)
             ->latest('updated_at')
-            ->paginate($perPage)
-            ->withQueryString();
+            ->limit(2000)
+            ->get();
 
         // Resolve BM for each case: stored id → owner's manager → default BM for branch
         $resolvedBmIds = [];
@@ -432,6 +384,11 @@ class GoalLoanCaseController extends Controller
             }
         }
 
+        $authUser = auth()->user();
+        $authJob = strtolower(trim((string) ($authUser?->job_role ?? '')));
+        $hideBranchFilter = (int) ($authUser?->crm_role_type ?? -1) === 8
+            || in_array($authJob, ['bm', 'branch_manager'], true);
+
         return view('goal.cases.index', compact(
             'cases',
             'kpis',
@@ -449,7 +406,8 @@ class GoalLoanCaseController extends Controller
             'moduleView',
             'workspaceTab',
             'moduleKpis',
-            'caseModuleStats'
+            'caseModuleStats',
+            'hideBranchFilter'
         ));
     }
 
@@ -2918,66 +2876,55 @@ class GoalLoanCaseController extends Controller
             $payoutRequested = $accountsItem && $accountsItem->payout_request_status === 'Requested';
             $awaitingBm = $accountsItem && $accountsItem->payoutRequestAwaitingBm();
 
-            if ($pmsHoldsCase) {
+            if ($payinDone || $companyDone || $bankDone) {
+                $accState = 'done';
+                $accAt = $accountsItem->company_invoice_sent_at ?? $accountsItem->bank_invoice_date ?? $accountsItem->updated_at;
+            } elseif ($accountsItem) {
+                $accState = 'active';
+                $accAt = $accountsItem->created_at ?? $accountsItem->updated_at;
+            } else {
                 $accState = 'todo';
                 $accAt = null;
+            }
+
+            if ($payinDone) {
+                $payState = 'done';
+                $payLabel = 'Pay-in';
+                $payAt = $accountsItem->updated_at;
+            } elseif ($payinPartial) {
+                $payState = 'active';
+                $payLabel = 'Pay-in Partial';
+                $payAt = $accountsItem->updated_at;
+            } elseif ($companyDone || $bankDone) {
+                $payState = 'active';
+                $payLabel = 'Pay-in';
+                $payAt = null;
+            } else {
                 $payState = 'todo';
                 $payLabel = 'Pay-in';
                 $payAt = null;
+            }
+
+            if ($payoutPaid) {
+                $outState = 'done';
+                $outLabel = 'Payout Paid';
+                $outAt = $accountsItem?->payout?->updated_at ?? $accountsItem?->payout_released_at;
+            } elseif ($payoutReleased) {
+                $outState = 'done';
+                $outLabel = 'Payout Released';
+                $outAt = $accountsItem->payout_released_at;
+            } elseif ($payoutRequested) {
+                $outState = 'active';
+                $outLabel = 'Accounts Release';
+                $outAt = $accountsItem->payout_requested_at;
+            } elseif ($awaitingBm || $payinDone) {
+                $outState = 'active';
+                $outLabel = 'BM Payout Request';
+                $outAt = $awaitingBm ? $accountsItem->updated_at : null;
+            } else {
                 $outState = 'todo';
                 $outLabel = 'Payout';
                 $outAt = null;
-            } else {
-                if ($payinDone || $companyDone || $bankDone) {
-                    $accState = 'done';
-                    $accAt = $accountsItem->company_invoice_sent_at ?? $accountsItem->bank_invoice_date ?? $accountsItem->updated_at;
-                } elseif ($accountsItem) {
-                    $accState = 'active';
-                    $accAt = $accountsItem->created_at ?? $accountsItem->updated_at;
-                } else {
-                    $accState = 'todo';
-                    $accAt = null;
-                }
-
-                if ($payinDone) {
-                    $payState = 'done';
-                    $payLabel = 'Pay-in';
-                    $payAt = $accountsItem->updated_at;
-                } elseif ($payinPartial) {
-                    $payState = 'active';
-                    $payLabel = 'Pay-in Partial';
-                    $payAt = $accountsItem->updated_at;
-                } elseif ($companyDone || $bankDone) {
-                    $payState = 'active';
-                    $payLabel = 'Pay-in';
-                    $payAt = null;
-                } else {
-                    $payState = 'todo';
-                    $payLabel = 'Pay-in';
-                    $payAt = null;
-                }
-
-                if ($payoutPaid) {
-                    $outState = 'done';
-                    $outLabel = 'Payout Paid';
-                    $outAt = $accountsItem?->payout?->updated_at ?? $accountsItem?->payout_released_at;
-                } elseif ($payoutReleased) {
-                    $outState = 'done';
-                    $outLabel = 'Payout Released';
-                    $outAt = $accountsItem->payout_released_at;
-                } elseif ($payoutRequested) {
-                    $outState = 'active';
-                    $outLabel = 'Accounts Release';
-                    $outAt = $accountsItem->payout_requested_at;
-                } elseif ($awaitingBm || $payinDone) {
-                    $outState = 'active';
-                    $outLabel = 'BM Payout Request';
-                    $outAt = $awaitingBm ? $accountsItem->updated_at : null;
-                } else {
-                    $outState = 'todo';
-                    $outLabel = 'Payout';
-                    $outAt = null;
-                }
             }
 
             $tail = [

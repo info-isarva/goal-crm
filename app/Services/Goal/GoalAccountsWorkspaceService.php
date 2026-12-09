@@ -278,9 +278,6 @@ class GoalAccountsWorkspaceService
 
         $mode = ($data['mode'] ?? 'draft') === 'prepare' ? 'prepare' : 'draft';
         $number = trim((string) ($data['company_invoice_number'] ?? $item->company_invoice_number ?? ''));
-        if ($number === '') {
-            $number = $this->suggestCompanyInvoiceNumber($item);
-        }
 
         $date = $data['company_invoice_date']
             ?? ($item->company_invoice_date?->toDateString() ?: now()->toDateString());
@@ -307,29 +304,24 @@ class GoalAccountsWorkspaceService
             'updated_by' => $actor->id,
         ];
 
-        if ($item->company_invoice_status !== 'Sent') {
-            $payload['company_invoice_status'] = $mode === 'prepare' ? 'Prepared' : 'Draft';
+        if ($mode === 'prepare') {
+            $payload['company_invoice_status'] = 'Sent';
+            $payload['company_invoice_delivery_status'] = 'Manual';
+            $payload['company_invoice_sent_at'] = $item->company_invoice_sent_at ?: now();
+            $payload['company_invoice_sent_by'] = $item->company_invoice_sent_by ?: $actor->id;
+        } elseif ($item->company_invoice_status !== 'Sent') {
+            $payload['company_invoice_status'] = 'Draft';
             $payload['company_invoice_delivery_status'] = 'Pending';
         }
 
         $item->update($payload);
         $item = $item->fresh(['loanCase.orgUnit', 'disbursement', 'loanCase']);
 
-        if ($mode === 'prepare') {
-            $safeName = preg_replace('/[^A-Za-z0-9\-_]+/', '-', $number) ?: ('invoice-'.$item->id);
-            $path = 'goal/accounts/company-invoices/'.$item->id.'/'.$safeName.'.pdf';
-            if ($item->company_invoice_path) {
-                Storage::disk('local')->delete($item->company_invoice_path);
-            }
-            Storage::disk('local')->put($path, $this->renderCompanyInvoicePdf($item));
-            $item->update(['company_invoice_path' => $path]);
-        }
-
         if ($item->loanCase) {
             GoalAuditService::recordFinancial(
                 $item->loanCase,
                 GoalAuditService::TYPE_ACCOUNTS,
-                $mode === 'prepare' ? 'Company invoice prepared' : 'Company invoice draft saved',
+                $mode === 'prepare' ? 'Company invoice saved' : 'Company invoice draft saved',
                 $item->fresh(),
                 $actor,
                 ['to' => $item->fresh()->company_invoice_status, 'body' => $number]

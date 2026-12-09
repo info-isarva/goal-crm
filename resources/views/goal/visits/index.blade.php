@@ -82,6 +82,9 @@
     gap:10px;align-items:end;margin-bottom:.85rem;padding:.85rem 1rem;
     background:#fff;border:1px solid #e8edf5;border-radius:14px;
 }
+.pd-page.visits-page .vis-filters.no-branch{
+    grid-template-columns:minmax(160px,1.4fr) repeat(3,minmax(110px,1fr)) minmax(120px,1fr) auto;
+}
 .pd-page.visits-page .vis-filters label{display:block;font-size:.72rem;font-weight:700;color:#64748b;margin:0 0 4px}
 .pd-page.visits-page .vis-filters .form-control,
 .pd-page.visits-page .vis-filters .form-select{min-height:38px;height:38px;border-radius:9px;font-size:.84rem}
@@ -397,11 +400,13 @@ SVG;
         </button>
     </div>
 
-    <form method="GET" action="{{ route('goal.visits.index') }}" class="vis-filters" id="visFilterForm">
+    @php $hideBranchFilter = !empty($hideBranchFilter); @endphp
+    <form method="GET" action="{{ route('goal.visits.index') }}" class="vis-filters{{ $hideBranchFilter ? ' no-branch' : '' }}" id="visFilterForm">
         <div>
             <label>Search</label>
             <input type="search" name="q" id="visLiveSearch" class="form-control" value="{{ $filters['q'] }}" placeholder="Case Ref / Customer" autocomplete="off">
         </div>
+        @unless($hideBranchFilter)
         <div>
             <label>Branch</label>
             <select name="branch" class="form-select">
@@ -411,6 +416,7 @@ SVG;
                 @endforeach
             </select>
         </div>
+        @endunless
         <div>
             <label>Assigned To</label>
             <select name="assigned_to" class="form-select">

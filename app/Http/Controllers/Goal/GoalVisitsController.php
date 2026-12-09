@@ -78,11 +78,13 @@ class GoalVisitsController extends Controller
             $calendarDays[$key] = ($calendarDays[$key] ?? 0) + 1;
         }
 
+        $scope = $this->scopedOrgIds();
         $branches = GoalOrgUnit::query()
             ->where('type', GoalOrgUnit::TYPE_BRANCH)
+            ->when($scope !== [], fn (Builder $q) => $q->whereIn('id', $scope))
             ->orderBy('name')
             ->get(['id', 'name']);
-        $assignees = $this->salesUsers($this->scopedOrgIds());
+        $assignees = $this->salesUsers($scope);
         $cases = GoalLoanCase::query()
             ->with('orgUnit:id,name')
             ->tap(fn (Builder $b) => $this->scopeByOrgColumn($b))
@@ -91,9 +93,16 @@ class GoalVisitsController extends Controller
             ->limit(200)
             ->get(['id', 'case_no', 'customer_name', 'goal_org_unit_id', 'owner_id', 'status']);
 
+        $authUser = auth()->user();
+        $authJob = strtolower(trim((string) ($authUser?->job_role ?? '')));
+        $hideBranchFilter = (int) ($authUser?->crm_role_type ?? -1) === 8
+            || in_array($authJob, ['bm', 'branch_manager'], true)
+            || $branches->count() <= 1;
+
         return view('goal.visits.index', compact(
             'tasks', 'kpis', 'filters', 'overdueTasks', 'activity',
-            'calendarMonth', 'calendarDays', 'branches', 'assignees', 'cases'
+            'calendarMonth', 'calendarDays', 'branches', 'assignees', 'cases',
+            'hideBranchFilter'
         ));
     }
 
@@ -509,9 +518,15 @@ class GoalVisitsController extends Controller
             'cal' => 'nullable|date_format:Y-m',
         ]);
 
+        $branch = isset($data['branch']) ? (int) $data['branch'] : null;
+        $scope = array_map('intval', $this->scopedOrgIds());
+        if ($branch && $scope !== [] && ! in_array($branch, $scope, true)) {
+            $branch = null;
+        }
+
         return [
             'q' => trim((string) ($data['q'] ?? '')),
-            'branch' => isset($data['branch']) ? (int) $data['branch'] : null,
+            'branch' => $branch,
             'assigned_to' => isset($data['assigned_to']) ? (int) $data['assigned_to'] : null,
             'task_type' => (string) ($data['task_type'] ?? ''),
             'status' => (string) ($data['status'] ?? ''),

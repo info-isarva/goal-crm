@@ -134,15 +134,24 @@ class GoalAccountsController extends Controller
         $activity = $this->accounts->recentActivity($item, 16);
         $defaultBankerEmail = $this->workspace->defaultBankerEmail($item);
         $invoiceLoanAmount = $this->workspace->invoiceLoanAmount($item);
-        $suggestedCompanyInvoiceNo = $item->company_invoice_number
-            ?: $this->workspace->suggestCompanyInvoiceNumber($item);
+        $suggestedCompanyInvoiceNo = $item->company_invoice_number ?: '';
         $canApprove = auth()->user()?->hasCrmPermission('accounts_approve_guard') ?? false;
         $canReceipt = auth()->user()?->hasCrmPermission('record_receipt_guard') ?? false;
+        // Mirror GoalLoanCaseController::show access so the "Open case" link only shows when it will open.
+        // Accounts users never open the loan case workspace from here, even if their guard/scope would allow it.
+        $canOpenCase = false;
+        if (($u = auth()->user()) && $u->hasCrmPermission('view_loan_cases_guard') && $item->loanCase) {
+            $roleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($u);
+            $scopeIds = array_map('intval', $this->scopedOrgIds());
+            $caseOrg = (int) ($item->loanCase->goal_org_unit_id ?? 0);
+            $canOpenCase = $roleKey !== 'accounts'
+                && $scopeIds !== [] && $caseOrg && in_array($caseOrg, $scopeIds, true);
+        }
 
         return view('goal.accounts.show', compact(
             'item', 'workflow', 'steps', 'nextAction', 'confirmations', 'reconciliation',
             'commercial', 'payinSummary', 'documents', 'activity', 'defaultBankerEmail',
-            'invoiceLoanAmount', 'suggestedCompanyInvoiceNo', 'canApprove', 'canReceipt'
+            'invoiceLoanAmount', 'suggestedCompanyInvoiceNo', 'canApprove', 'canReceipt', 'canOpenCase'
         ));
     }
 
@@ -297,7 +306,7 @@ class GoalAccountsController extends Controller
             'success',
             $data['mode'] === 'draft'
                 ? 'Company invoice draft saved.'
-                : 'Company invoice prepared. You can preview or send it to the bank.'
+                : 'Company invoice details saved.'
         );
     }
 

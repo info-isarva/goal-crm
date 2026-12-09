@@ -13,127 +13,149 @@
 .acc-inv .pd-hero{margin-bottom:1rem;align-items:flex-start}
 .acc-inv .pd-title{font-size:1.45rem;color:var(--navy)}
 .acc-inv .pd-sub{color:var(--muted);max-width:42rem}
-.acc-inv .pd-hero-actions{display:flex;flex-wrap:wrap;gap:8px}
-.acc-inv .pd-hero-actions .pd-link-btn{border-radius:10px;height:40px;padding:0 16px}
+.acc-inv .pd-hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.acc-inv .pd-hero-actions .pd-link-btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border-radius:9px;height:36px;padding:0 13px;font-size:.82rem;font-weight:600;
+    background:#fff;border:1px solid #d1d5db;color:#334155;text-decoration:none;
+    line-height:1;white-space:nowrap;transition:all .15s ease
+}
+.acc-inv .pd-hero-actions .pd-link-btn:hover{background:#f8fafc;border-color:#94a3b8;color:#0f172a}
 .acc-inv .pd-hero-actions .pd-link-btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
-.acc-inv .pd-hero-actions .pd-link-btn.primary:hover{background:var(--acc-dark);color:#fff}
+.acc-inv .pd-hero-actions .pd-link-btn.primary:hover{background:var(--acc-dark);border-color:var(--acc-dark);color:#fff}
 
 .acc-inv .case-ribbon{
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:2px 0;
-    background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px 6px;margin-bottom:14px;
-    box-shadow:0 1px 2px rgba(15,23,42,.04),0 10px 24px rgba(148,163,184,.1)
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 18px;
+    background:#fff;border:1px solid var(--border);border-radius:14px;padding:10px 14px;margin-bottom:12px;
+    box-shadow:0 1px 2px rgba(15,23,42,.04),0 6px 16px rgba(148,163,184,.08)
 }
 .acc-inv .case-ribbon .rb-item{
-    min-width:0;padding:8px 12px;
-    display:flex;align-items:flex-start;gap:10px
+    min-width:0;padding:2px 0;
+    display:flex;align-items:center;gap:9px
 }
 .acc-inv .case-ribbon .rb-text{min-width:0}
 .acc-inv .case-ribbon .rb-ico{
-    width:36px;height:36px;border-radius:10px;flex:0 0 auto;
-    display:inline-flex;align-items:center;justify-content:center;font-size:1rem
+    width:32px;height:32px;border-radius:9px;flex:0 0 32px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:.92rem
 }
 .acc-inv .case-ribbon .rb-ico.is-green{background:#dcfce7;color:#15803d}
 .acc-inv .case-ribbon .rb-ico.is-blue{background:#dbeafe;color:#1d4ed8}
 .acc-inv .case-ribbon .rb-label{
-    font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b;
-    line-height:1.3
+    font-size:.6rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#64748b;
+    line-height:1.2
 }
 .acc-inv .case-ribbon .rb-value{
-    font-size:.9rem;font-weight:750;color:var(--navy);margin-top:2px;line-height:1.3;
+    font-size:.86rem;font-weight:750;color:var(--navy);margin-top:2px;line-height:1.25;
     overflow-wrap:anywhere
 }
 .acc-inv .case-ribbon .rb-value.is-nowrap{white-space:nowrap;overflow-wrap:normal}
+.acc-inv .case-ribbon .rb-item:last-child .rb-value{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:3px}
 .acc-inv .status-pill{
-    display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:3px 10px;border-radius:999px;
-    font-size:.68rem;font-weight:700;margin:2px 4px 2px 0;white-space:nowrap;max-width:100%
+    display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:2px 9px;border-radius:999px;
+    font-size:.68rem;font-weight:700;margin:0;white-space:nowrap;max-width:100%
 }
 .acc-inv .status-pill.warn{background:#ffedd5;color:#c2410c}
 .acc-inv .status-pill.ok{background:#dcfce7;color:#166534}
 .acc-inv .status-pill.info{background:#e0f2fe;color:#0369a1}
 
 .acc-inv .stepper{
-    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;position:relative;
-    background:#fff;border:1px solid var(--border);border-radius:16px;padding:18px 12px 16px;margin-bottom:14px;
-    box-shadow:0 1px 2px rgba(15,23,42,.04)
+    display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:relative;
+    background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:5px;margin-bottom:12px;
+    box-shadow:0 1px 3px rgba(15,23,42,.04)
 }
-.acc-inv .stepper::before{
-    content:"";position:absolute;left:12%;right:12%;top:36px;height:2px;background:#e2e8f0;z-index:0
+.acc-inv .stepper::before{display:none}
+.acc-inv .st-item{
+    position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    flex:1 1 auto;max-width:100%;
+    text-align:center;padding:8px 14px;
+    border:1px solid transparent;border-radius:10px;background:transparent;
+    transition:all .16s ease;cursor:default
 }
-.acc-inv .st-item{position:relative;z-index:1;text-align:center;padding:0 6px}
+.acc-inv .st-item.is-clickable{cursor:pointer}
+.acc-inv .st-item.is-clickable:hover:not(.is-current){background:#f1f5f9;color:#0f172a}
 .acc-inv .st-dot{
-    width:40px;height:40px;border-radius:50%;margin:0 auto 8px;
+    width:22px;height:22px;border-radius:50%;flex:0 0 22px;margin:0;
     display:flex;align-items:center;justify-content:center;
-    border:2px solid #cbd5e1;background:#fff;color:#94a3b8;font-weight:800;font-size:.95rem
+    border:1.5px solid #cbd5e1;background:#fff;color:#94a3b8;font-weight:800;font-size:.72rem;
+    transition:all .16s ease
 }
-.acc-inv .st-item.is-done .st-dot{background:var(--acc);border-color:var(--acc);color:#fff}
-.acc-inv .st-item.is-active .st-dot{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 0 0 4px #d1fae5}
-.acc-inv .st-label{font-size:.8rem;font-weight:700;color:#94a3b8;line-height:1.25;overflow-wrap:break-word}
-.acc-inv .st-item.is-active .st-label,.acc-inv .st-item.is-done .st-label{color:var(--navy)}
+.acc-inv .st-item.is-done .st-dot{background:#10b981;border-color:#10b981;color:#fff}
+.acc-inv .st-item.is-active .st-dot{background:var(--acc);border-color:var(--acc);color:#fff}
+.acc-inv .st-label{font-size:.8rem;font-weight:700;color:#64748b;line-height:1.2;white-space:nowrap}
+.acc-inv .st-item.is-active .st-label,.acc-inv .st-item.is-done .st-label{color:#1e293b}
+.acc-inv .st-item.is-current{
+    background:var(--acc,#009b80);border-color:var(--acc,#009b80);
+    box-shadow:0 4px 12px rgba(0,155,128,.24)
+}
+.acc-inv .st-item.is-current .st-dot{
+    background:rgba(255,255,255,.22);border-color:rgba(255,255,255,.5);color:#fff;box-shadow:none
+}
+.acc-inv .st-item.is-current .st-label{color:#fff;font-weight:700}
 
-.acc-inv .acc-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,.9fr);gap:14px;align-items:start}
-.acc-inv .acc-side{position:sticky;top:76px;display:flex;flex-direction:column;gap:12px}
+.acc-inv .acc-grid{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(270px,.85fr);gap:12px;align-items:start}
+.acc-inv .acc-side{position:sticky;top:76px;display:flex;flex-direction:column;gap:10px}
 .acc-inv .sec-card{
     background:#fff;border:1px solid var(--border);border-radius:16px;overflow:hidden;
     box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 20px rgba(148,163,184,.1)
 }
-.acc-inv .sec-head{padding:1rem 1.15rem .35rem}
-.acc-inv .sec-head h5{margin:0;font-size:1.05rem;font-weight:800;color:var(--navy)}
-.acc-inv .sec-body{padding:.5rem 1.15rem 1.15rem}
-.acc-inv .form-label{font-size:.78rem;font-weight:700;color:#334155;margin-bottom:.35rem}
+.acc-inv .sec-head{padding:.75rem 1rem .25rem}
+.acc-inv .sec-head h5{margin:0;font-size:.96rem;font-weight:800;color:var(--navy)}
+.acc-inv .sec-body{padding:.45rem 1rem .9rem}
+.acc-inv .form-label{font-size:.74rem;font-weight:700;color:#334155;margin-bottom:.22rem}
 .acc-inv .req{color:#dc2626}
 .acc-inv .form-control,.acc-inv .form-select{
-    border-radius:10px;border-color:#dbe3f0;min-height:42px;font-size:.9rem
+    border-radius:8px;border-color:#dbe3f0;min-height:36px;padding:.35rem .65rem;font-size:.84rem
 }
 .acc-inv .form-control:focus,.acc-inv .form-select:focus{
-    border-color:#99f6e4;box-shadow:0 0 0 .2rem rgba(0,155,128,.15)
+    border-color:#99f6e4;box-shadow:0 0 0 .18rem rgba(0,155,128,.15)
 }
 .acc-inv .form-control[readonly]{background:#f8fafc;color:#475569}
 .acc-inv .input-suffix{position:relative}
-.acc-inv .input-suffix .form-control{padding-right:2.2rem}
+.acc-inv .input-suffix .form-control{padding-right:1.9rem}
 .acc-inv .input-suffix .sfx{
-    position:absolute;right:12px;top:50%;transform:translateY(-50%);
-    color:#64748b;font-weight:700;font-size:.85rem;pointer-events:none
+    position:absolute;right:10px;top:50%;transform:translateY(-50%);
+    color:#64748b;font-weight:700;font-size:.8rem;pointer-events:none
 }
 .acc-inv .total-bar{
-    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
-    background:#ecfdf5;border:1px solid #bbf7d0;border-radius:12px;padding:14px 16px;margin:4px 0 14px
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:#ecfdf5;border:1px solid #bbf7d0;border-radius:10px;padding:9px 14px;margin:2px 0 4px
 }
-.acc-inv .total-bar .k{font-size:.9rem;font-weight:700;color:#166534}
-.acc-inv .total-bar .v{font-size:1.25rem;font-weight:800;color:#15803d}
+.acc-inv .total-bar .k{font-size:.84rem;font-weight:700;color:#166534}
+.acc-inv .total-bar .v{font-size:1.08rem;font-weight:800;color:#15803d}
 .acc-inv .upload-box{
-    border:1.5px dashed #cbd5e1;border-radius:12px;padding:22px 16px;text-align:center;background:#fafbfc;cursor:pointer;transition:.15s
+    border:1.5px dashed #cbd5e1;border-radius:10px;padding:10px 12px;text-align:center;background:#fafbfc;cursor:pointer;transition:.15s
 }
 .acc-inv .upload-box:hover,.acc-inv .upload-box.is-drag{border-color:var(--acc);background:var(--acc-soft)}
-.acc-inv .upload-box .cloud{font-size:1.8rem;color:var(--acc)}
-.acc-inv .upload-box .u-title{font-weight:700;color:var(--navy);margin-top:6px}
-.acc-inv .upload-box .u-sub{font-size:.78rem;color:var(--muted)}
-.acc-inv .form-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding-top:6px}
-.acc-inv .btn-acc{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;border-radius:10px;padding:.55rem 1.1rem}
+.acc-inv .upload-box .cloud{font-size:1.25rem;color:var(--acc);line-height:1}
+.acc-inv .upload-box .u-title{font-weight:700;font-size:.82rem;color:var(--navy);margin-top:3px}
+.acc-inv .upload-box .u-sub{font-size:.72rem;color:var(--muted)}
+.acc-inv .form-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:4px}
+.acc-inv .btn-acc{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700;border-radius:8px;padding:.42rem .95rem;font-size:.84rem}
 .acc-inv .btn-acc:hover{background:var(--acc-dark);border-color:var(--acc-dark);color:#fff}
-.acc-inv .btn-outline-acc{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;border-radius:10px;padding:.55rem 1.1rem}
+.acc-inv .btn-outline-acc{border:1px solid #cbd5e1;background:#fff;color:#334155;font-weight:700;border-radius:8px;padding:.38rem .85rem;font-size:.8rem}
 .acc-inv .btn-outline-acc:hover{border-color:var(--acc);color:var(--acc-dark);background:var(--acc-soft)}
 
-.acc-inv .snap-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9}
+.acc-inv .snap-row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #f1f5f9}
 .acc-inv .snap-row:last-child{border-bottom:0}
-.acc-inv .snap-row .k{color:var(--muted);font-size:.84rem;font-weight:600}
-.acc-inv .snap-row .v{color:var(--navy);font-weight:750;text-align:right}
-.acc-inv .snap-row.is-total .v{color:#15803d;font-size:1.05rem}
+.acc-inv .snap-row .k{color:var(--muted);font-size:.78rem;font-weight:600}
+.acc-inv .snap-row .v{color:var(--navy);font-size:.82rem;font-weight:750;text-align:right}
+.acc-inv .snap-row.is-total .v{color:#15803d;font-size:.95rem}
 
 .acc-inv .prog-list{list-style:none;margin:0;padding:0}
-.acc-inv .prog-list li{display:flex;gap:12px;padding:0 0 16px;position:relative}
+.acc-inv .prog-list li{display:flex;gap:10px;padding:0 0 10px;position:relative;align-items:flex-start}
 .acc-inv .prog-list li:last-child{padding-bottom:0}
 .acc-inv .prog-list li:not(:last-child)::before{
-    content:"";position:absolute;left:11px;top:24px;bottom:0;width:2px;background:#e2e8f0
+    content:"";position:absolute;left:9px;top:20px;bottom:0;width:1.5px;background:#e2e8f0
 }
 .acc-inv .prog-dot{
-    width:24px;height:24px;border-radius:50%;flex:0 0 auto;margin-top:1px;
-    border:2px solid #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;
-    font-size:.7rem;color:#94a3b8;position:relative;z-index:1
+    width:20px;height:20px;border-radius:50%;flex:0 0 20px;margin-top:1px;
+    border:1.5px solid #cbd5e1;background:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:.65rem;font-weight:800;color:#94a3b8;position:relative;z-index:1
 }
 .acc-inv .prog-list li.is-done .prog-dot{background:var(--acc);border-color:var(--acc);color:#fff}
 .acc-inv .prog-list li.is-active .prog-dot{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 3px #d1fae5}
-.acc-inv .prog-title{font-size:.86rem;font-weight:750;color:var(--navy)}
-.acc-inv .prog-meta{font-size:.75rem;color:var(--muted)}
+.acc-inv .prog-title{font-size:.8rem;font-weight:750;color:var(--navy);line-height:1.25}
+.acc-inv .prog-meta{font-size:.7rem;color:var(--muted);line-height:1.25}
 .acc-inv .prog-list li.is-pending .prog-title{color:#94a3b8}
 
 .acc-inv .next-box{
@@ -156,18 +178,89 @@
 .acc-inv .readonly-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin-bottom:8px}
 .acc-inv .readonly-grid .rk{font-size:.72rem;color:var(--muted);font-weight:600}
 .acc-inv .readonly-grid .rv{font-size:.9rem;font-weight:750;color:var(--navy)}
-.acc-inv .inv-preview{padding:14px}
-.acc-inv .inv-preview .ip-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;margin-bottom:12px}
-.acc-inv .inv-preview .ip-brand{font-size:.78rem;font-weight:800;color:var(--acc);letter-spacing:.02em}
-.acc-inv .inv-preview .ip-title{font-size:1rem;font-weight:800;color:var(--navy)}
-.acc-inv .inv-preview .ip-meta{font-size:.75rem;color:var(--muted)}
-.acc-inv .inv-preview{overflow-x:auto}
-.acc-inv .inv-preview table{width:100%;border-collapse:collapse;margin:10px 0;min-width:240px}
-.acc-inv .inv-preview th,.acc-inv .inv-preview td{padding:7px 0;border-bottom:1px solid #eef2f7;font-size:.8rem}
+.acc-inv .inv-preview{padding:8px 12px 12px;overflow-x:auto}
+.acc-inv .inv-preview .ip-head{
+    display:flex;justify-content:space-between;gap:8px;align-items:flex-start;
+    margin-bottom:8px;padding:8px 10px;border-radius:9px;background:#f8fafc;border:1px solid #eef2f7
+}
+.acc-inv .inv-preview .ip-brand{font-size:.7rem;font-weight:800;color:var(--acc);letter-spacing:.03em}
+.acc-inv .inv-preview .ip-title{font-size:.88rem;font-weight:800;color:var(--navy);line-height:1.2}
+.acc-inv .inv-preview .ip-meta{font-size:.7rem;color:var(--muted);line-height:1.3}
+.acc-inv .inv-preview table{width:100%;border-collapse:collapse;margin:6px 0;min-width:220px}
+.acc-inv .inv-preview th,.acc-inv .inv-preview td{padding:5px 0;border-bottom:1px solid #eef2f7;font-size:.76rem}
 .acc-inv .inv-preview th{color:var(--muted);font-weight:700;text-align:left}
 .acc-inv .inv-preview .amt{text-align:right;font-weight:700;color:var(--navy)}
-.acc-inv .inv-preview .ip-total{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:8px;border-top:2px solid #e2e8f0}
-.acc-inv .inv-preview .ip-total .v{font-size:1.05rem;font-weight:800;color:#15803d}
+.acc-inv .inv-preview .ip-total{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-top:6px;padding:7px 10px;border-radius:8px;background:#ecfdf5;border:1px solid #bbf7d0
+}
+.acc-inv .inv-preview .ip-total .v{font-size:.96rem;font-weight:800;color:#15803d}
+.acc-inv .co-head{display:flex;align-items:center;gap:10px;padding:.85rem 1rem .65rem;border-bottom:1px solid #f1f5f9}
+.acc-inv .co-head-ico{
+    width:36px;height:36px;border-radius:10px;background:#ecfdf5;color:#059669;
+    display:inline-flex;align-items:center;justify-content:center;font-size:1.05rem;flex:0 0 36px
+}
+.acc-inv .co-head h5{margin:0;font-size:.98rem;font-weight:800;color:var(--navy);line-height:1.2}
+.acc-inv .co-head-sub{font-size:.74rem;color:var(--muted);margin-top:2px}
+.acc-inv .bank-ref-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    background:#f0f6ff;border:1px solid #dbeafe;border-radius:12px;padding:10px 14px;margin-bottom:12px
+}
+.acc-inv .bank-ref-brand{
+    display:inline-flex;align-items:center;gap:8px;font-size:.82rem;font-weight:800;color:var(--navy);
+    padding-right:14px;border-right:1px solid #dbeafe
+}
+.acc-inv .bank-ref-brand i{color:#2563eb;font-size:1rem}
+.acc-inv .bank-ref-items{display:flex;align-items:center;gap:22px;flex-wrap:wrap;flex:1}
+.acc-inv .bank-ref-item .br-k{font-size:.68rem;font-weight:600;color:#64748b;line-height:1.2}
+.acc-inv .bank-ref-item .br-v{font-size:.84rem;font-weight:800;color:var(--navy);line-height:1.25;margin-top:1px}
+.acc-inv .cust-card-head{
+    display:flex;align-items:center;gap:7px;font-size:.82rem;font-weight:800;color:var(--navy);margin:0 0 6px
+}
+.acc-inv .cust-card-head .cc-ico{
+    width:24px;height:24px;border-radius:7px;background:#eff6ff;color:#2563eb;
+    display:inline-flex;align-items:center;justify-content:center;font-size:.78rem
+}
+.acc-inv .cust-card-grid{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;
+    background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:10px 14px;margin-bottom:10px
+}
+.acc-inv .cust-card-grid .rk{font-size:.68rem;color:var(--muted);font-weight:600;line-height:1.2}
+.acc-inv .cust-card-grid .rv{font-size:.84rem;font-weight:800;color:var(--navy);line-height:1.25;margin-top:2px}
+@media (max-width: 767.98px){
+    .acc-inv .bank-ref-brand{border-right:0;padding-right:0}
+    .acc-inv .cust-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.acc-inv .amt-summary-card{
+    border:1px solid #dbe3f0;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:10px
+}
+.acc-inv .amt-summary-grid{
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0
+}
+.acc-inv .amt-tile{
+    display:flex;align-items:center;gap:10px;padding:10px 12px;border-right:1px solid #eef2f7
+}
+.acc-inv .amt-tile:last-child{border-right:0}
+.acc-inv .amt-ico{
+    width:32px;height:32px;border-radius:9px;flex:0 0 32px;
+    display:inline-flex;align-items:center;justify-content:center;font-size:.9rem
+}
+.acc-inv .amt-ico.is-teal{background:#ecfdf5;color:#059669}
+.acc-inv .amt-ico.is-blue{background:#eff6ff;color:#2563eb}
+.acc-inv .amt-ico.is-amber{background:#fffbeb;color:#d97706}
+.acc-inv .amt-ico.is-indigo{background:#eef2ff;color:#4f46e5}
+.acc-inv .amt-k{font-size:.68rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;line-height:1.2}
+.acc-inv .amt-v{font-size:.92rem;font-weight:800;color:var(--navy);line-height:1.25;margin-top:1px}
+.acc-inv .amt-summary-foot{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 14px;background:#ecfdf5;border-top:1px solid #bbf7d0
+}
+.acc-inv .amt-summary-foot .k{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:700;color:#166534}
+.acc-inv .amt-summary-foot .v{font-size:1.05rem;font-weight:800;color:#15803d}
+@media (max-width: 767.98px){
+    .acc-inv .amt-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .acc-inv .amt-tile{border-bottom:1px solid #eef2f7}
+}
 .acc-inv .input-with-btn{display:flex;gap:8px;align-items:center}
 .acc-inv .input-with-btn .form-control{flex:1}
 .acc-inv .btn-icon{
@@ -197,8 +290,7 @@
 @media (max-width:991.98px){
     .acc-inv .acc-grid{grid-template-columns:1fr}
     .acc-inv .acc-side{position:static}
-    .acc-inv .stepper{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 10px;padding:16px 12px}
-    .acc-inv .stepper::before{display:none}
+    .acc-inv .stepper{justify-content:flex-start;gap:6px 8px;padding:8px}
     .acc-inv .pd-title{font-size:1.25rem}
     .acc-inv .pd-hero-actions{width:100%}
     .acc-inv .pd-hero-actions .pd-link-btn{flex:1 1 auto;justify-content:center}
@@ -207,7 +299,6 @@
     .acc-inv.container-fluid{padding-left:.85rem!important;padding-right:.85rem!important}
     .acc-inv .case-ribbon{padding:8px}
     .acc-inv .readonly-grid{grid-template-columns:1fr}
-    .acc-inv .stepper{grid-template-columns:1fr 1fr}
     .acc-inv .form-actions,
     .acc-inv .co-actions,
     .acc-inv .co-actions .right{justify-content:stretch;width:100%}
@@ -219,10 +310,7 @@
     .acc-inv .bank-ref{align-items:flex-start}
 }
 @media (max-width:479.98px){
-    .acc-inv .case-ribbon{grid-template-columns:1fr}
-    .acc-inv .stepper{grid-template-columns:1fr}
-    .acc-inv .st-item{display:flex;align-items:center;gap:10px;text-align:left;padding:4px 6px}
-    .acc-inv .st-dot{margin:0}
+    .acc-inv .st-item{padding:4px 8px}
 }
 </style>
 @endpush
@@ -254,7 +342,7 @@
     $companyRemarks = old('remarks', $wsMeta['company_invoice_remarks'] ?? (
         'Pay-in invoice for '.($case?->product ?: 'loan').' case '.($case?->case_no ?: '').' — customer '.($case?->customer_name ?: '').'.'
     ));
-    $companyInvoiceNo = old('company_invoice_number', $suggestedCompanyInvoiceNo ?? $item->company_invoice_number);
+    $companyInvoiceNo = old('company_invoice_number', $item->company_invoice_number);
     $showCompanyStep = $item->bankInvoiceReceived() && in_array($activeKey, ['company', 'payin', 'payout', 'done'], true);
     // Case Snapshot = BM / Branch MIS commercial terms (not accountant bank-invoice form).
     $bmPayinPct = $commercial['payin_pct'] ?? null;
@@ -277,7 +365,7 @@
         <li>{{ $case?->case_no ?: 'Case' }}</li>
     </ol>
 
-    <div class="pd-hero d-flex flex-wrap justify-content-between gap-3">
+    <div class="pd-hero d-flex flex-wrap align-items-center justify-content-between gap-3">
         <div>
             <h1 class="pd-title mb-1">Accounts Queue – Invoice Processing</h1>
             <p class="pd-sub mb-0">Enter bank invoice details, prepare company invoice, track pay-in and payout.</p>
@@ -304,9 +392,6 @@
         </div>
     </div>
 
-    @if(session('success'))
-        <div class="alert alert-success">{{ session('success') }}</div>
-    @endif
     @if($errors->any())
         <div class="alert alert-danger mb-3">
             <ul class="mb-0">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
@@ -368,7 +453,7 @@
         <div class="alert alert-success border-0 mb-3" style="background:#ecfdf5;color:#065f46">
             <strong>Pay-in receipt recorded.</strong>
             Branch Manager has been notified. Payout stays on hold until BM raises a payout request and Accounts releases it.
-            @if($case)
+            @if($case && !empty($canOpenCase))
                 <a href="{{ route('goal.cases.show', $case) }}#bm-payout-request" class="ms-1">Open loan case</a>
             @endif
         </div>
@@ -380,9 +465,18 @@
     @endif
 
     {{-- Horizontal stepper --}}
-    <div class="stepper" aria-label="Invoice processing steps">
+    @php $currentStepKey = $activeKey === 'done' ? 'payout' : $activeKey; @endphp
+    <div class="stepper" id="accStepper" aria-label="Invoice processing steps">
         @foreach($steps as $i => $step)
-            <div class="st-item {{ $step['state'] === 'done' ? 'is-done' : ($step['state'] === 'active' ? 'is-active' : '') }}">
+            @php
+                $isUnlocked = $step['state'] !== 'pending';
+                $isCurrent = $step['key'] === $currentStepKey;
+            @endphp
+            <button type="button"
+                    class="st-item {{ $step['state'] === 'done' ? 'is-done' : ($step['state'] === 'active' ? 'is-active' : '') }} {{ $isUnlocked ? 'is-clickable' : '' }} {{ $isCurrent ? 'is-current' : '' }}"
+                    data-step="{{ $step['key'] }}"
+                    aria-current="{{ $isCurrent ? 'step' : 'false' }}"
+                    @disabled(!$isUnlocked)>
                 <div class="st-dot">
                     @if($step['state'] === 'done')
                         <i class="bi bi-check-lg"></i>
@@ -391,20 +485,20 @@
                     @endif
                 </div>
                 <div class="st-label">{{ $step['label'] }}</div>
-            </div>
+            </button>
         @endforeach
     </div>
 
     <div class="acc-grid">
         <div class="acc-main">
             {{-- STEP 1 Bank Invoice --}}
-            <section class="sec-card mb-3" id="step-bank" @if($activeKey !== 'bank' && $item->bankInvoiceReceived()) style="display:none" @endif>
+            <section class="sec-card mb-3" id="step-bank" data-step-panel="bank" @if($currentStepKey !== 'bank') style="display:none" @endif>
                 <div class="sec-head"><h5>1. Enter Bank Invoice Details</h5></div>
                 <div class="sec-body">
                     <form method="POST" action="{{ route('goal.accounts.bank-invoice', $item) }}" enctype="multipart/form-data" id="formBankInvoice">
                         @csrf
                         <input type="hidden" name="mode" id="bankMode" value="continue">
-                        <div class="row g-3">
+                        <div class="row g-2">
                             <div class="col-md-6">
                                 <label class="form-label" for="bank_invoice_number">Bank Invoice No. <span class="req">*</span></label>
                                 <input type="text" name="bank_invoice_number" id="bank_invoice_number" class="form-control" required maxlength="100"
@@ -412,7 +506,7 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label" for="bank_invoice_date">Invoice Date <span class="req">*</span></label>
-                                <input type="date" name="bank_invoice_date" id="bank_invoice_date" class="form-control" required
+                                <input type="text" name="bank_invoice_date" id="bank_invoice_date" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off"
                                        value="{{ old('bank_invoice_date', optional($item->bank_invoice_date)->format('Y-m-d') ?: now()->toDateString()) }}">
                             </div>
                             <div class="col-md-6">
@@ -425,7 +519,7 @@
                                        value="{{ old('loan_amount', $loanAmount > 0 ? number_format($loanAmount, 2, '.', '') : '') }}"
                                        placeholder="Loan amount from bank invoice">
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
                                 <label class="form-label" for="bankPayinPct">Pay-in % <span class="req">*</span></label>
                                 <div class="input-suffix">
                                     <input type="number" step="0.01" min="0" max="100" name="payin_pct" id="bankPayinPct" class="form-control" required
@@ -433,11 +527,11 @@
                                     <span class="sfx">%</span>
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
                                 <label class="form-label">Pay-in Amount</label>
                                 <input type="text" class="form-control" id="bankPayinAmt" readonly value="—">
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
                                 <label class="form-label" for="bankGstPct">GST % <span class="req">*</span></label>
                                 <div class="input-suffix">
                                     <input type="number" step="0.01" min="0" max="100" name="gst_pct" id="bankGstPct" class="form-control" required
@@ -445,7 +539,7 @@
                                     <span class="sfx">%</span>
                                 </div>
                             </div>
-                            <div class="col-md-6">
+                            <div class="col-md-3">
                                 <label class="form-label">GST Amount</label>
                                 <input type="text" class="form-control" id="bankGstAmt" readonly value="—">
                             </div>
@@ -455,11 +549,11 @@
                                     <span class="v" id="bankTotal">—</span>
                                 </div>
                             </div>
-                            <div class="col-12">
+                            <div class="col-md-6">
                                 <label class="form-label" for="remarks">Invoice Description / Bank Message (Optional)</label>
-                                <textarea name="remarks" id="remarks" class="form-control" rows="3" placeholder="Optional notes from the bank invoice">{{ old('remarks', $item->remarks) }}</textarea>
+                                <textarea name="remarks" id="remarks" class="form-control" rows="2" placeholder="Optional notes from the bank invoice">{{ old('remarks', $item->remarks) }}</textarea>
                             </div>
-                            <div class="col-12">
+                            <div class="col-md-6">
                                 <label class="form-label">Bank Invoice File (Optional)</label>
                                 <div class="upload-box" id="bankUploadBox">
                                     <div class="cloud"><i class="bi bi-cloud-arrow-up"></i></div>
@@ -484,29 +578,34 @@
             </section>
 
             {{-- STEP 2 Company Invoice --}}
-            <section class="sec-card mb-3" id="step-company" @if(!$item->bankInvoiceReceived() || $activeKey === 'bank') style="display:none" @endif>
-                <div class="sec-head">
-                    <div class="sec-title-row">
-                        <span class="sec-num">2</span>
-                        <h5 class="mb-0">Prepare Company Invoice</h5>
+            <section class="sec-card mb-3" id="step-company" data-step-panel="company" @if($currentStepKey !== 'company') style="display:none" @endif>
+                <div class="co-head">
+                    <span class="co-head-ico"><i class="bi bi-file-earmark-text"></i></span>
+                    <div>
+                        <h5>Prepare Company Invoice</h5>
+                        <div class="co-head-sub">Create and send company invoice to bank based on bank invoice details.</div>
                     </div>
                 </div>
-                <div class="sec-body">
+                <div class="sec-body pt-2">
                     @if(!$item->bankInvoiceReceived())
                         <div class="alert alert-light border mb-0">Save & Continue on bank invoice to unlock this step.</div>
                     @else
-                        <div class="bank-ref">
-                            <div class="d-flex flex-wrap gap-4">
-                                <div>
-                                    <div class="br-k">Bank Invoice No.</div>
+                        <div class="bank-ref-bar">
+                            <div class="bank-ref-brand">
+                                <i class="bi bi-bank"></i>
+                                <span>Bank Invoice Details</span>
+                            </div>
+                            <div class="bank-ref-items">
+                                <div class="bank-ref-item">
+                                    <div class="br-k">Invoice No.</div>
                                     <div class="br-v">{{ $item->bank_invoice_number ?: '—' }}</div>
                                 </div>
-                                <div>
-                                    <div class="br-k">Date</div>
+                                <div class="bank-ref-item">
+                                    <div class="br-k">Invoice Date</div>
                                     <div class="br-v">{{ optional($item->bank_invoice_date)->format('d M Y') ?: '—' }}</div>
                                 </div>
-                                <div>
-                                    <div class="br-k">Total</div>
+                                <div class="bank-ref-item">
+                                    <div class="br-k">Total Amount</div>
                                     <div class="br-v">{{ $item->invoice_total_amount !== null ? $inr($item->invoice_total_amount) : '—' }}</div>
                                 </div>
                             </div>
@@ -521,69 +620,79 @@
                             @csrf
                             <input type="hidden" name="mode" id="companyMode" value="draft">
 
-                            <div class="sub-label">Customer &amp; Loan Details</div>
-                            <div class="readonly-grid">
+                            <div class="cust-card-head">
+                                <span class="cc-ico"><i class="bi bi-person"></i></span>
+                                <span>Customer &amp; Loan Details</span>
+                            </div>
+                            <div class="cust-card-grid">
                                 <div><div class="rk">Customer Name</div><div class="rv">{{ $customerName }}</div></div>
                                 <div><div class="rk">Product</div><div class="rv">{{ $case?->product ?: '—' }}</div></div>
                                 <div><div class="rk">Loan Amount</div><div class="rv">{{ $loanAmount > 0 ? $inr($loanAmount) : '—' }}</div></div>
                                 <div><div class="rk">Branch</div><div class="rv">{{ $case?->orgUnit?->name ?: '—' }}</div></div>
                             </div>
 
-                            <div class="sub-label">Company Invoice Details</div>
-                            <div class="row g-3">
-                                <div class="col-md-6">
-                                    <label class="form-label" for="company_invoice_number">Company Invoice No. <span class="req">*</span></label>
-                                    <div class="input-with-btn">
-                                        <input type="text" name="company_invoice_number" id="company_invoice_number" class="form-control" required maxlength="100"
-                                               value="{{ $companyInvoiceNo }}">
-                                        <button type="button" class="btn-icon" id="btnRefreshInvoiceNo" title="Generate number">
-                                            <i class="bi bi-arrow-clockwise"></i>
-                                        </button>
+                            <div class="sub-label">Invoice Amount Details</div>
+                            @php
+                                $coPayinPct = $item->payin_pct_verified !== null ? rtrim(rtrim(number_format((float)$item->payin_pct_verified, 2), '0'), '.').'%' : '—';
+                                $coGstPct = $item->gst_pct !== null ? rtrim(rtrim(number_format((float)$item->gst_pct, 2), '0'), '.').'%' : '—';
+                            @endphp
+                            <div class="amt-summary-card">
+                                <div class="amt-summary-grid">
+                                    <div class="amt-tile">
+                                        <span class="amt-ico is-teal"><i class="bi bi-percent"></i></span>
+                                        <div>
+                                            <div class="amt-k">Pay-in %</div>
+                                            <div class="amt-v">{{ $coPayinPct }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="amt-tile">
+                                        <span class="amt-ico is-blue"><i class="bi bi-cash-coin"></i></span>
+                                        <div>
+                                            <div class="amt-k">Pay-in Amount</div>
+                                            <div class="amt-v">{{ $item->invoice_taxable_amount !== null ? $inr($item->invoice_taxable_amount) : '—' }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="amt-tile">
+                                        <span class="amt-ico is-indigo"><i class="bi bi-receipt"></i></span>
+                                        <div>
+                                            <div class="amt-k">GST %</div>
+                                            <div class="amt-v">{{ $coGstPct }}</div>
+                                        </div>
+                                    </div>
+                                    <div class="amt-tile">
+                                        <span class="amt-ico is-amber"><i class="bi bi-calculator"></i></span>
+                                        <div>
+                                            <div class="amt-k">GST Amount</div>
+                                            <div class="amt-v">{{ $item->gst_amount !== null ? $inr($item->gst_amount) : '—' }}</div>
+                                        </div>
                                     </div>
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label" for="company_invoice_date">Invoice Date <span class="req">*</span></label>
-                                    <input type="date" name="company_invoice_date" id="company_invoice_date" class="form-control" required
-                                           value="{{ old('company_invoice_date', optional($item->company_invoice_date)->format('Y-m-d') ?: now()->toDateString()) }}">
+                                <div class="amt-summary-foot">
+                                    <span class="k"><i class="bi bi-check-circle-fill"></i> Total Company Invoice Amount</span>
+                                    <span class="v">{{ $item->invoice_total_amount !== null ? $inr($item->invoice_total_amount) : '—' }}</span>
                                 </div>
                             </div>
 
-                            <div class="sub-label">Invoice Amount Details</div>
-                            <div class="row g-3">
+                            <div class="sub-label">Company Invoice Details</div>
+                            <div class="row g-2 mb-2">
                                 <div class="col-md-6">
-                                    <label class="form-label">Pay-in %</label>
-                                    <div class="input-suffix">
-                                        <input type="text" class="form-control" readonly value="{{ $item->payin_pct_verified !== null ? rtrim(rtrim(number_format((float)$item->payin_pct_verified, 2), '0'), '.') : '—' }}">
-                                        <span class="sfx">%</span>
-                                    </div>
+                                    <label class="form-label" for="company_invoice_number">Company Invoice No. <span class="req">*</span></label>
+                                    <input type="text" name="company_invoice_number" id="company_invoice_number" class="form-control" required maxlength="100"
+                                           value="{{ old('company_invoice_number', $item->company_invoice_number) }}" placeholder="Enter company invoice number">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label">Pay-in Amount</label>
-                                    <input type="text" class="form-control" readonly value="{{ $item->invoice_taxable_amount !== null ? $inr($item->invoice_taxable_amount) : '—' }}">
+                                    <label class="form-label" for="company_invoice_date">Invoice Date <span class="req">*</span></label>
+                                    <input type="text" name="company_invoice_date" id="company_invoice_date" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off"
+                                           value="{{ old('company_invoice_date', optional($item->company_invoice_date)->format('Y-m-d') ?: now()->toDateString()) }}">
                                 </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">GST %</label>
-                                    <div class="input-suffix">
-                                        <input type="text" class="form-control" readonly value="{{ $item->gst_pct !== null ? rtrim(rtrim(number_format((float)$item->gst_pct, 2), '0'), '.') : '—' }}">
-                                        <span class="sfx">%</span>
-                                    </div>
-                                </div>
-                                <div class="col-md-6">
-                                    <label class="form-label">GST Amount</label>
-                                    <input type="text" class="form-control" readonly value="{{ $item->gst_amount !== null ? $inr($item->gst_amount) : '—' }}">
+                            </div>
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <label class="form-label" for="company_remarks">Invoice Description / Remarks (Optional)</label>
+                                    <textarea name="remarks" id="company_remarks" class="form-control" rows="2" placeholder="Optional description or remarks">{{ old('remarks', $wsMeta['company_invoice_remarks'] ?? '') }}</textarea>
                                 </div>
                                 <div class="col-12">
-                                    <div class="total-bar">
-                                        <span class="k">Total Company Invoice Amount</span>
-                                        <span class="v">{{ $item->invoice_total_amount !== null ? $inr($item->invoice_total_amount) : '—' }}</span>
-                                    </div>
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label" for="company_remarks">Invoice Description / Remarks</label>
-                                    <textarea name="remarks" id="company_remarks" class="form-control" rows="3">{{ $companyRemarks }}</textarea>
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label">Attachments</label>
+                                    <label class="form-label">Company Invoice Attachment (Optional)</label>
                                     <div class="upload-box" id="companyUploadBox">
                                         <div class="cloud"><i class="bi bi-cloud-arrow-up"></i></div>
                                         <div class="u-title">Click to upload or drag &amp; drop</div>
@@ -599,22 +708,11 @@
                                 </div>
                             </div>
 
-                            @if($item->companyInvoiceSent())
-                                <div class="alert alert-success mt-3 mb-0">
-                                    Sent to {{ $item->company_invoice_to ?: 'bank' }}
-                                    on {{ optional($item->company_invoice_sent_at)->format('d M Y, h:i A') ?: '—' }}
-                                    · Status: {{ $item->company_invoice_delivery_status ?: 'Sent' }}
-                                </div>
-                            @endif
-
                             <div class="co-actions mt-3">
                                 <button type="button" class="btn btn-outline-acc" id="btnBackToBank"><i class="bi bi-arrow-left me-1"></i> Back to Bank Invoice</button>
                                 <div class="right">
                                     <button type="button" class="btn btn-outline-acc" id="btnCompanyDraft">Save as Draft</button>
-                                    <button type="button" class="btn btn-outline-acc" id="btnCompanyPreview">Preview Invoice</button>
-                                    <button type="button" class="btn btn-acc" data-bs-toggle="modal" data-bs-target="#modalSendInvoice">
-                                        {{ $item->companyInvoiceSent() ? 'Resend Invoice to Bank' : 'Send Invoice to Bank' }}
-                                    </button>
+                                    <button type="button" class="btn btn-acc" id="btnCompanyContinue">Save &amp; Continue →</button>
                                 </div>
                             </div>
                         </form>
@@ -623,7 +721,7 @@
             </section>
 
             {{-- STEP 3 Pay-in --}}
-            <section class="sec-card mb-3" id="step-payin" @if($activeKey !== 'payin') style="{{ in_array($activeKey, ['bank','company'], true) ? 'display:none' : '' }}" @endif>
+            <section class="sec-card mb-3" id="step-payin" data-step-panel="payin" @if($currentStepKey !== 'payin') style="display:none" @endif>
                 <div class="sec-head"><h5>3. Record Pay-in (Bank Payment)</h5></div>
                 <div class="sec-body">
                     <div class="row g-3 mb-3">
@@ -653,12 +751,19 @@
                         <form method="POST" action="{{ route('goal.accounts.payin-receipts.store', $item) }}" enctype="multipart/form-data" id="formPayin" class="row g-3">
                             @csrf
                             <div class="col-md-4">
-                                <label class="form-label">Received Amount <span class="req">*</span></label>
-                                <input type="number" step="0.01" min="0.01" name="amount" id="payinAmount" class="form-control" required>
+                                <label class="form-label" for="payinAmount">Received Amount <span class="req">*</span></label>
+                                <div class="input-group">
+                                    <input type="text" inputmode="decimal" autocomplete="off" name="amount" id="payinAmount" class="form-control" required placeholder="0.00">
+                                    @if((float) ($payinSummary['outstanding'] ?? 0) > 0)
+                                        <button type="button" class="btn btn-outline-acc px-2" id="btnPayinFull"
+                                                data-full="{{ number_format((float) $payinSummary['outstanding'], 2, '.', '') }}"
+                                                title="Fill full outstanding amount">Full</button>
+                                    @endif
+                                </div>
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Payment Date <span class="req">*</span></label>
-                                <input type="date" name="received_on" class="form-control" required value="{{ now()->toDateString() }}">
+                                <input type="text" name="received_on" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off" value="{{ now()->toDateString() }}">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Txn / Reference</label>
@@ -697,7 +802,7 @@
             </section>
 
             {{-- STEP 4 Payout --}}
-            <section class="sec-card mb-3" id="step-payout" @if($activeKey !== 'payout' && $activeKey !== 'done') style="display:none" @endif>
+            <section class="sec-card mb-3" id="step-payout" data-step-panel="payout" @if($currentStepKey !== 'payout') style="display:none" @endif>
                 <div class="sec-head"><h5>4. Process Payout</h5></div>
                 <div class="sec-body">
                     <div class="row g-3 mb-3">
@@ -714,7 +819,7 @@
                         @elseif($item->payoutRequestAwaitingBm())
                             <div class="alert alert-warning mb-0 py-2">
                                 Pay-in completed. Waiting for Branch Manager to raise payout request on the loan case.
-                                @if($case)
+                                @if($case && !empty($canOpenCase))
                                     <a href="{{ route('goal.cases.show', $case) }}#bm-payout-request" class="ms-1">Open case</a>
                                 @endif
                             </div>
@@ -788,7 +893,7 @@
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Payout Date <span class="req">*</span></label>
-                                <input type="date" name="received_on" class="form-control" required value="{{ now()->toDateString() }}">
+                                <input type="text" name="received_on" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off" value="{{ now()->toDateString() }}">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Reference</label>
@@ -871,9 +976,11 @@
                             <span class="fw-bold" style="color:var(--navy)">Total</span>
                             <span class="v">{{ $item->invoice_total_amount !== null ? $inr($item->invoice_total_amount) : '—' }}</span>
                         </div>
-                        <a href="{{ route('goal.accounts.company-invoice.pdf', $item) }}" target="_blank" class="btn btn-outline-acc w-100 mt-3" id="btnOpenFullPreview">
-                            <i class="bi bi-file-earmark-pdf me-1"></i> Open Full Preview (PDF)
-                        </a>
+                        @if(!empty($wsMeta['company_attachment_path']))
+                            <a href="{{ route('goal.accounts.documents.company-attachment', $item) }}" target="_blank" class="btn btn-outline-acc w-100 mt-2">
+                                <i class="bi bi-paperclip me-1"></i> View Uploaded Invoice
+                            </a>
+                        @endif
                     </div>
                 </div>
             @else
@@ -944,13 +1051,21 @@
                 </div>
             @endif
 
+            @php $actCount = count($activity); @endphp
             <div class="sec-card">
-                <div class="sec-head"><h5>Activity</h5></div>
-                <div class="sec-body">
-                    @forelse($activity as $ev)
-                        <div class="mb-2">
-                            <div class="fw-semibold small" style="color:var(--navy)">{{ $ev['title'] }}</div>
-                            <div class="text-muted" style="font-size:.75rem">{{ $ev['meta'] }}</div>
+                <div class="sec-head d-flex align-items-center justify-content-between">
+                    <h5 class="mb-0">Activity</h5>
+                    @if($actCount > 5)
+                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none fw-bold" style="color:var(--acc);font-size:.76rem" id="btnToggleActivity" data-total="{{ $actCount }}">
+                            View All ({{ $actCount }})
+                        </button>
+                    @endif
+                </div>
+                <div class="sec-body" id="accActivityList">
+                    @forelse($activity as $idx => $ev)
+                        <div class="acc-act-item{{ $idx >= 5 ? ' d-none acc-act-extra' : '' }}" style="padding:6px 0;{{ $idx > 0 ? 'border-top:1px solid #f1f5f9;' : '' }}">
+                            <div class="fw-semibold" style="color:var(--navy);font-size:.8rem;line-height:1.25">{{ $ev['title'] }}</div>
+                            <div class="text-muted" style="font-size:.71rem;line-height:1.25;margin-top:1px">{{ $ev['meta'] }}</div>
                         </div>
                     @empty
                         <div class="text-muted small">No activity yet.</div>
@@ -1167,14 +1282,38 @@
     document.getElementById('btnBankDraft')?.addEventListener('click', () => submitBank('draft'));
     document.getElementById('btnBankContinue')?.addEventListener('click', () => submitBank('continue'));
 
+    function showStep(key, shouldScroll) {
+        const panels = document.querySelectorAll('[data-step-panel]');
+        const items = document.querySelectorAll('#accStepper .st-item[data-step]');
+        let targetPanel = null;
+        panels.forEach(p => {
+            const match = p.getAttribute('data-step-panel') === key;
+            p.style.display = match ? '' : 'none';
+            if (match) targetPanel = p;
+        });
+        items.forEach(it => {
+            const match = it.getAttribute('data-step') === key;
+            it.classList.toggle('is-current', match);
+            it.setAttribute('aria-current', match ? 'step' : 'false');
+        });
+        if (shouldScroll && targetPanel) {
+            targetPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    document.querySelectorAll('#accStepper .st-item[data-step]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            const key = btn.getAttribute('data-step');
+            if (key) showStep(key, false);
+        });
+    });
+
     document.getElementById('btnShowBankStep')?.addEventListener('click', () => {
-        const el = document.getElementById('step-bank');
-        const co = document.getElementById('step-company');
-        if (co) co.style.display = 'none';
-        if (el) { el.style.display = ''; el.scrollIntoView({behavior:'smooth', block:'start'}); }
+        showStep('bank', true);
     });
     document.getElementById('btnBackToBank')?.addEventListener('click', () => {
-        document.getElementById('btnShowBankStep')?.click();
+        showStep('bank', true);
     });
 
     const suggestedNo = @json($suggestedCompanyInvoiceNo ?? '');
@@ -1183,21 +1322,16 @@
         if (el && suggestedNo) el.value = suggestedNo;
     });
 
-    function submitCompany(mode, openPreview) {
+    function submitCompany(mode) {
         const form = document.getElementById('formCompanyInvoice');
         const modeEl = document.getElementById('companyMode');
         if (!form || !modeEl) return;
         modeEl.value = mode;
         if (!form.reportValidity()) return;
-        if (openPreview) {
-            form.addEventListener('submit', () => {
-                setTimeout(() => window.open(@json(route('goal.accounts.company-invoice.pdf', $item)), '_blank'), 400);
-            }, { once: true });
-        }
         form.submit();
     }
-    document.getElementById('btnCompanyDraft')?.addEventListener('click', () => submitCompany('draft', false));
-    document.getElementById('btnCompanyPreview')?.addEventListener('click', () => submitCompany('prepare', true));
+    document.getElementById('btnCompanyDraft')?.addEventListener('click', () => submitCompany('draft'));
+    document.getElementById('btnCompanyContinue')?.addEventListener('click', () => submitCompany('prepare'));
 
     document.getElementById('modalSendInvoice')?.addEventListener('show.bs.modal', () => {
         const no = document.getElementById('company_invoice_number')?.value;
@@ -1226,6 +1360,20 @@
         if (coFile.files?.[0] && coName) coName.textContent = coFile.files[0].name;
     });
 
+    // Activity View All / Show Less toggle
+    document.getElementById('btnToggleActivity')?.addEventListener('click', function () {
+        const list = document.getElementById('accActivityList');
+        const extras = document.querySelectorAll('#accActivityList .acc-act-extra');
+        const expanded = this.getAttribute('data-expanded') === '1';
+        extras.forEach(el => el.classList.toggle('d-none', expanded));
+        if (list) {
+            list.style.maxHeight = expanded ? '' : '320px';
+            list.style.overflowY = expanded ? '' : 'auto';
+        }
+        this.setAttribute('data-expanded', expanded ? '0' : '1');
+        this.textContent = expanded ? ('View All (' + (this.getAttribute('data-total') || '') + ')') : 'Show Less';
+    });
+
     // Download dropdown
     const dd = document.getElementById('accDownloadDd');
     document.getElementById('accDownloadBtn')?.addEventListener('click', (e) => {
@@ -1234,13 +1382,46 @@
     });
     document.addEventListener('click', () => dd?.classList.remove('open'));
 
+    const payinAmountEl = document.getElementById('payinAmount');
+    payinAmountEl?.addEventListener('input', function () {
+        let v = this.value.replace(/[^0-9.]/g, '');
+        const parts = v.split('.');
+        if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+        if (parts.length === 2 && parts[1].length > 2) v = parts[0] + '.' + parts[1].slice(0, 2);
+        if (this.value !== v) this.value = v;
+    });
+    document.getElementById('btnPayinFull')?.addEventListener('click', function () {
+        if (!payinAmountEl) return;
+        payinAmountEl.value = this.getAttribute('data-full') || '';
+        payinAmountEl.focus();
+    });
+
     document.getElementById('btnPayinSubmit')?.addEventListener('click', function () {
         const form = document.getElementById('formPayin');
         if (!form?.reportValidity()) return;
         const amt = parseFloat(document.getElementById('payinAmount')?.value || '0');
         const outstandingAfter = Math.max(0, payinExpected - (payinReceived + amt));
         if (outstandingAfter <= tol) {
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPayinComplete')).show();
+            if (typeof Swal !== 'undefined' && typeof Swal.fire === 'function') {
+                Swal.fire({
+                    icon: 'question',
+                    title: 'Confirm Pay-in Completed',
+                    text: 'This payment fully settles the expected pay-in. Confirm to mark Pay-in as Completed.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Mark Completed',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#009b80',
+                    cancelButtonColor: '#64748b',
+                    reverseButtons: true,
+                }).then((res) => {
+                    if (res.isConfirmed) {
+                        document.getElementById('payinMarkCompleted').value = '1';
+                        form.submit();
+                    }
+                });
+            } else {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPayinComplete')).show();
+            }
         } else {
             document.getElementById('payinMarkCompleted').value = '0';
             form.submit();
@@ -1257,7 +1438,26 @@
         const amt = parseFloat(document.getElementById('payoutAmount')?.value || '0');
         const outstandingAfter = Math.max(0, payoutExpected - (payoutReceived + amt) - payoutAdj);
         if (outstandingAfter <= tol) {
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPayoutComplete')).show();
+            if (typeof Swal !== 'undefined' && typeof Swal.fire === 'function') {
+                Swal.fire({
+                    icon: 'question',
+                    title: 'Confirm Payout Completed',
+                    text: 'This payment settles the expected payout. Confirm to mark Payout as Completed.',
+                    showCancelButton: true,
+                    confirmButtonText: 'Yes, Mark Completed',
+                    cancelButtonText: 'Cancel',
+                    confirmButtonColor: '#009b80',
+                    cancelButtonColor: '#64748b',
+                    reverseButtons: true,
+                }).then((res) => {
+                    if (res.isConfirmed) {
+                        document.getElementById('payoutMarkCompleted').value = '1';
+                        form.submit();
+                    }
+                });
+            } else {
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPayoutComplete')).show();
+            }
         } else {
             document.getElementById('payoutMarkCompleted').value = '0';
             form.submit();

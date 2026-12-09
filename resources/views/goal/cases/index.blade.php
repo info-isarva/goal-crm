@@ -118,6 +118,9 @@
     grid-template-columns:minmax(200px,1.5fr) repeat(3,minmax(130px,1fr)) minmax(180px,1.1fr) auto;
     gap:12px;align-items:end;
 }
+.lc-page .filter-grid.no-branch{
+    grid-template-columns:minmax(200px,1.5fr) repeat(2,minmax(130px,1fr)) minmax(180px,1.1fr) auto;
+}
 .lc-page .filter-grid label{
     display:block;font-size:.78rem;font-weight:600;color:#64748b;
     margin:0 0 6px;
@@ -410,22 +413,60 @@
     border-color:#e2e8f0;background:#fff;color:#64748b;
 }
 .lc-page .action-btn.more:hover{background:#f8fafc;color:#0f172a}
-.lc-page .table-footer-bar{
+.lc-page .lc-table-shell{width:100%}
+.lc-page .lc-table-shell .dataTables_wrapper{width:100%!important}
+.lc-page table.dataTable{
+    width:100%!important;margin:0!important;border-collapse:separate!important;border-spacing:0!important;
+}
+.lc-page table.dataTable thead{display:table-header-group!important;visibility:visible!important}
+.lc-page table.dataTable thead th{
+    background:#f8fafc!important;color:#64748b!important;font-size:.72rem!important;font-weight:700!important;
+    text-transform:uppercase!important;letter-spacing:.04em!important;border-bottom:1px solid #e2e8f0!important;
+    white-space:nowrap;vertical-align:middle!important;
+}
+.lc-page table.dataTable thead > tr > th.sorting,
+.lc-page table.dataTable thead > tr > th.sorting_asc,
+.lc-page table.dataTable thead > tr > th.sorting_desc,
+.lc-page table.dataTable thead > tr > th.sorting_asc_disabled,
+.lc-page table.dataTable thead > tr > th.sorting_desc_disabled{
+    background-image:none!important;padding-right:1.1rem!important;
+}
+.lc-page .lc-dt-foot,
+.lc-page .lc-table-shell > .lc-dt-foot{
     display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
     gap:12px 16px;margin:0;padding:.75rem 1.15rem;
     border-top:1px solid #eef2f7;background:#fff;color:#64748b;font-size:.84rem;
 }
-.lc-page .foot-showing{font-weight:600}
-.lc-page .foot-right{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-left:auto}
-.lc-page .foot-pager .pagination{margin:0;gap:6px}
-.lc-page .foot-pager .page-link{
-    border:0!important;border-radius:8px!important;min-width:34px;height:34px;
-    display:inline-flex!important;align-items:center;justify-content:center;
-    color:#475569!important;background:transparent!important;font-weight:600;
+.lc-page .lc-dt-foot .dataTables_info{padding:0;float:none;color:#64748b;font-weight:600}
+.lc-page .lc-dt-foot .lc-dt-right{
+    display:inline-flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-left:auto;
 }
-.lc-page .foot-pager .page-item.active .page-link{
+.lc-page .lc-dt-foot .dataTables_length{float:none;padding:0}
+.lc-page .lc-dt-foot .dataTables_length label{
+    display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:500;color:#64748b;font-size:.84rem;
+}
+.lc-page .lc-dt-foot .dataTables_length select{
+    min-height:34px;height:34px;border-radius:8px;border:1px solid #d1d5db;
+    padding:.2rem .55rem;font-size:.84rem;background:#fff;color:#0f172a;
+}
+.lc-page .lc-dt-foot .dataTables_paginate{float:none;padding:0;margin:0}
+.lc-page .lc-dt-foot .paginate_button{
+    display:inline-flex!important;align-items:center;justify-content:center;
+    min-width:34px;height:34px;margin:0 2px!important;padding:0 .55rem!important;
+    border:0!important;border-radius:8px!important;background:transparent!important;
+    color:#475569!important;font-weight:600!important;box-shadow:none!important;
+}
+.lc-page .lc-dt-foot .paginate_button:hover{
+    background:#f1f5f9!important;color:#0f172a!important;border:0!important;
+}
+.lc-page .lc-dt-foot .paginate_button.current,
+.lc-page .lc-dt-foot .paginate_button.current:hover{
     background:var(--theme-primary)!important;color:#fff!important;
-    box-shadow:0 4px 10px var(--theme-primary-ring)!important;
+    box-shadow:0 4px 10px var(--theme-primary-ring)!important;border:0!important;
+}
+.lc-page .lc-dt-foot .paginate_button.disabled,
+.lc-page .lc-dt-foot .paginate_button.disabled:hover{
+    opacity:.4;background:transparent!important;color:#94a3b8!important;
 }
 .lc-page .empty-state{padding:2.5rem 1rem;text-align:center;color:#94a3b8}
 .lc-page .empty-state .illus{
@@ -926,7 +967,8 @@
     </div>
 
     <div class="lc-filter-card">
-        <form method="GET" action="{{ route('goal.cases.index') }}" class="filter-grid" id="lcFilterForm">
+        @php $hideBranchFilter = !empty($hideBranchFilter); @endphp
+        <form method="GET" action="{{ route('goal.cases.index') }}" class="filter-grid{{ $hideBranchFilter ? ' no-branch' : '' }}" id="lcFilterForm">
             <input type="hidden" name="tab" value="{{ $tab }}">
             @if($module !== '')
                 <input type="hidden" name="module" value="{{ $module }}">
@@ -941,6 +983,7 @@
                            placeholder="Search by Case No. / Customer..." value="{{ request('q') }}">
                 </div>
             </div>
+            @unless($hideBranchFilter)
             <div>
                 <label for="lc_branch">Branch</label>
                 <select name="branch" id="lc_branch" class="form-select js-select2" data-search="false" data-placeholder="All Branches">
@@ -950,6 +993,7 @@
                     @endforeach
                 </select>
             </div>
+            @endunless
             <div>
                 <label for="lc_status">Case Status</label>
                 <select name="status" id="lc_status" class="form-select js-select2" data-search="false" data-placeholder="All Status">
@@ -976,8 +1020,7 @@
                 </div>
             </div>
             <div class="filter-actions">
-                <button type="submit" class="btn-reset" id="lcFilterApply" title="Apply filters"><i class="bi bi-funnel"></i> Apply</button>
-                <a href="{{ route('goal.cases.index', array_filter(['tab' => $tab, 'module' => $module ?: null])) }}" class="btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+                <button type="button" class="btn-reset" id="lcFilterReset" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
                 @if($canCreate)
                     <button type="button" class="btn-create-sm" data-bs-toggle="modal" data-bs-target="#lcCreateSourceModal">
                         <i class="bi bi-plus-lg"></i> Create Case
@@ -1037,7 +1080,7 @@
                         @endif
                     </h5>
                     <p class="head-sub">
-                        {{ number_format($cases->total()) }} case{{ $cases->total() === 1 ? '' : 's' }} in this view
+                        {{ number_format($cases->count()) }} case{{ $cases->count() === 1 ? '' : 's' }} in this view
                         @if($workspaceTab)
                             — open a case to work in <strong>{{ $moduleView['title'] ?? 'workspace' }}</strong>
                         @elseif(($tab ?? '') === 'pending_approval')
@@ -1052,8 +1095,16 @@
             </div>
         </div>
         <div class="table-card-body">
+            @php
+                $lcActionCol = match (true) {
+                    $workspaceTab === 'documents' => 9,
+                    in_array($workspaceTab, ['lenders', 'queries', 'sanction', 'disbursement'], true) => 8,
+                    default => 11,
+                };
+            @endphp
+            <div class="lc-table-shell" data-action-col="{{ $lcActionCol }}">
             <div class="cases-table-wrap">
-                <table class="table mb-0 align-middle">
+                <table class="table mb-0 align-middle lc-datatable" id="lcCasesTable" style="width:100%">
                     <thead>
                         <tr>
                             <th>Case No.</th>
@@ -1095,7 +1146,21 @@
                             $mStats = $caseModuleStats[$case->id] ?? [];
                             $colspan = $isModuleHub ? 10 : 12;
                         @endphp
-                        <tr>
+                        @php
+                            $listStatus = $displayCaseStatus($case);
+                            $rowSearch = strtolower(trim(implode(' ', array_filter([
+                                $case->case_no,
+                                $case->enteredCustomerName(),
+                                $case->mobile,
+                                $case->lead?->ref_no,
+                            ]))));
+                            $rowUpdated = optional($case->updated_at)->format('Y-m-d') ?: '';
+                        @endphp
+                        <tr data-branch="{{ (int) $case->goal_org_unit_id }}"
+                            data-status="{{ $listStatus }}"
+                            data-product="{{ $case->product }}"
+                            data-updated="{{ $rowUpdated }}"
+                            data-search="{{ $rowSearch }}">
                             <td data-label="Case No.">
                                 <a class="case-link" href="{{ $caseWorkspaceUrl($case) }}">{{ $case->case_no }}</a>
                             </td>
@@ -1192,7 +1257,6 @@
                                 </td>
                             @endif
                             <td data-label="Case Status">
-                                @php $listStatus = $displayCaseStatus($case); @endphp
                                 <span class="status-pill {{ $statusClass($listStatus) }}">{{ $statusLabel($listStatus) }}</span>
                             </td>
                             <td data-label="Updated On">
@@ -1230,43 +1294,32 @@
                             </td>
                         </tr>
                     @empty
-                        <tr>
-                            <td colspan="{{ $isModuleHub ? 10 : 12 }}" class="col-empty">
-                                <div class="empty-state">
-                                    <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ((($tab ?? '') === 'rejected') ? 'bi-x-circle' : ($moduleView['icon'] ?? 'bi-briefcase')) }}"></i></div>
-                                    <div>
-                                        @if(($tab ?? '') === 'pending_approval')
-                                            No pending approval cases.
-                                        @elseif(($tab ?? '') === 'rejected')
-                                            No rejected cases.
-                                        @else
-                                            No cases found.
-                                        @endif
-                                    </div>
-                                    <div class="small mt-1">
-                                        @if(($tab ?? '') === 'pending_approval')
-                                            Cases appear here after a recommendation is submitted for BM or Cluster review.
-                                        @elseif(($tab ?? '') === 'rejected')
-                                            Case rejections and recommendation rejections appear here.
-                                        @else
-                                            Create a case from a lead, or open Create Case.
-                                        @endif
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
                     @endforelse
                     </tbody>
                 </table>
             </div>
+            </div>{{-- /.lc-table-shell --}}
 
-            @if($cases->total() > 0)
-                <div class="table-footer-bar">
-                    <div class="foot-showing">
-                        Showing {{ $cases->firstItem() }}—{{ $cases->lastItem() }} of {{ $cases->total() }}
+            @if($cases->isEmpty())
+                <div class="empty-state">
+                    <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ((($tab ?? '') === 'rejected') ? 'bi-x-circle' : ($moduleView['icon'] ?? 'bi-briefcase')) }}"></i></div>
+                    <div>
+                        @if(($tab ?? '') === 'pending_approval')
+                            No pending approval cases.
+                        @elseif(($tab ?? '') === 'rejected')
+                            No rejected cases.
+                        @else
+                            No cases found.
+                        @endif
                     </div>
-                    <div class="foot-right">
-                        <div class="foot-pager">{{ $cases->links() }}</div>
+                    <div class="small mt-1">
+                        @if(($tab ?? '') === 'pending_approval')
+                            Cases appear here after a recommendation is submitted for BM or Cluster review.
+                        @elseif(($tab ?? '') === 'rejected')
+                            Case rejections and recommendation rejections appear here.
+                        @else
+                            Create a case from a lead, or open Create Case.
+                        @endif
                     </div>
                 </div>
             @endif
@@ -1369,66 +1422,169 @@
 @push('scripts')
 <script>
 (function ($) {
+    if (!$ || !$.fn.DataTable) return;
+
     var form = document.getElementById('lcFilterForm');
-    if (!form || !$) return;
-    var $form = $(form);
-    var submitting = false;
+    var $form = form ? $(form) : null;
+    var $table = $('#lcCasesTable');
+    var hasRows = $table.length && $table.find('tbody tr[data-search]').length;
+    var dt = null;
+    var datePicker = null;
+    var searchTimer = null;
 
-    function pruneEmptyFields() {
-        $form.find('input[name="date_from"], input[name="date_to"], input[name="q"]').each(function () {
-            var empty = !String(this.value || '').trim();
-            this.disabled = empty;
+    var qEl = document.getElementById('lc_q');
+    var branchEl = document.getElementById('lc_branch');
+    var statusEl = document.getElementById('lc_status');
+    var productEl = document.getElementById('lc_product');
+    var fromEl = document.getElementById('date_from');
+    var toEl = document.getElementById('date_to');
+    var rangeEl = document.getElementById('lcDateRange');
+    var resetBtn = document.getElementById('lcFilterReset');
+
+    function filterState() {
+        return {
+            q: String((qEl && qEl.value) || '').trim().toLowerCase(),
+            branch: String((branchEl && branchEl.value) || '').trim(),
+            status: String((statusEl && statusEl.value) || '').trim(),
+            product: String((productEl && productEl.value) || '').trim(),
+            from: String((fromEl && fromEl.value) || '').trim(),
+            to: String((toEl && toEl.value) || '').trim()
+        };
+    }
+
+    function statusMatches(rowStatus, selected) {
+        if (!selected) return true;
+        if (selected === 'Rejected' || selected === 'Reco Rejected') {
+            return /reject/i.test(rowStatus) && !/^PMS Rejected$/i.test(rowStatus);
+        }
+        return rowStatus === selected;
+    }
+
+    if (!window.__lcCasesFilterHooked) {
+        window.__lcCasesFilterHooked = true;
+        $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+            if (!settings.nTable || settings.nTable.id !== 'lcCasesTable') return true;
+            var row = settings.aoData[dataIndex] && settings.aoData[dataIndex].nTr;
+            if (!row) return true;
+
+            var f = filterState();
+            var searchBlob = String(row.getAttribute('data-search') || '').toLowerCase();
+            var branch = String(row.getAttribute('data-branch') || '');
+            var status = String(row.getAttribute('data-status') || '');
+            var product = String(row.getAttribute('data-product') || '');
+            var updated = String(row.getAttribute('data-updated') || '');
+
+            if (f.q && searchBlob.indexOf(f.q) === -1) return false;
+            if (f.branch && branch !== f.branch) return false;
+            if (!statusMatches(status, f.status)) return false;
+            if (f.product && product !== f.product) return false;
+            if (f.from && (!updated || updated < f.from)) return false;
+            if (f.to && (!updated || updated > f.to)) return false;
+            return true;
         });
-        $form.find('select[name="branch"], select[name="status"], select[name="product"]').each(function () {
-            this.disabled = !String(this.value || '').trim();
+    }
+
+    function applyLiveFilters() {
+        if (dt) {
+            dt.draw();
+            return;
+        }
+        // No DataTable (empty list) — toggle rows manually
+        if (!$table.length) return;
+        var f = filterState();
+        $table.find('tbody tr[data-search]').each(function () {
+            var row = this;
+            var searchBlob = String(row.getAttribute('data-search') || '').toLowerCase();
+            var branch = String(row.getAttribute('data-branch') || '');
+            var status = String(row.getAttribute('data-status') || '');
+            var product = String(row.getAttribute('data-product') || '');
+            var updated = String(row.getAttribute('data-updated') || '');
+            var show = true;
+            if (f.q && searchBlob.indexOf(f.q) === -1) show = false;
+            if (show && f.branch && branch !== f.branch) show = false;
+            if (show && !statusMatches(status, f.status)) show = false;
+            if (show && f.product && product !== f.product) show = false;
+            if (show && f.from && (!updated || updated < f.from)) show = false;
+            if (show && f.to && (!updated || updated > f.to)) show = false;
+            row.style.display = show ? '' : 'none';
         });
     }
 
-    function restoreFields() {
-        $form.find('input, select').prop('disabled', false);
-    }
+    if (hasRows) {
+        var shell = document.querySelector('.lc-table-shell');
+        var actionCol = shell ? parseInt(shell.getAttribute('data-action-col') || '11', 10) : 11;
+        if (!isFinite(actionCol) || actionCol < 0) actionCol = 11;
 
-    function submitFilters() {
-        if (submitting) return;
-        submitting = true;
-        pruneEmptyFields();
-        // Native submit — works even if a control is named "submit"
-        HTMLFormElement.prototype.submit.call(form);
-        window.setTimeout(function () {
-            submitting = false;
-            restoreFields();
-        }, 800);
-    }
-
-    $form.on('change', 'select', function () {
-        submitFilters();
-    });
-    $form.on('select2:select select2:clear', 'select', function () {
-        submitFilters();
-    });
-
-    $form.on('submit', function () {
-        pruneEmptyFields();
-    });
-
-    var q = document.getElementById('lc_q');
-    if (q) {
-        q.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') {
-                e.preventDefault();
-                submitFilters();
+        dt = $table.DataTable({
+            paging: true,
+            pageLength: {{ (int) ($perPage ?? 25) }},
+            lengthChange: true,
+            lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
+            info: true,
+            ordering: true,
+            autoWidth: false,
+            pagingType: 'simple_numbers',
+            order: [[actionCol - 1, 'desc']],
+            columnDefs: [
+                { orderable: false, targets: [actionCol] }
+            ],
+            dom: 't<"lc-dt-foot"i<"lc-dt-right"lp>>',
+            language: {
+                emptyTable: 'No cases found.',
+                zeroRecords: 'No matching cases.',
+                info: 'Showing _START_–_END_ of _TOTAL_',
+                infoEmpty: 'Showing 0 entries',
+                infoFiltered: '(filtered from _MAX_ total)',
+                lengthMenu: 'Rows per page _MENU_',
+                paginate: {
+                    previous: '<i class="bi bi-chevron-left" aria-hidden="true"></i>',
+                    next: '<i class="bi bi-chevron-right" aria-hidden="true"></i>'
+                }
+            },
+            initComplete: function () {
+                var $wrap = $(this.api().table().container());
+                var $shell = $wrap.closest('.lc-table-shell');
+                var $foot = $wrap.find('.lc-dt-foot');
+                if ($shell.length && $foot.length) {
+                    $shell.append($foot);
+                }
             }
         });
     }
 
-    var rangeEl = document.getElementById('lcDateRange');
-    var fromEl = document.getElementById('date_from');
-    var toEl = document.getElementById('date_to');
+    if ($form) {
+        $form.on('submit', function (e) {
+            e.preventDefault();
+            applyLiveFilters();
+        });
+
+        $form.on('change', 'select', function () {
+            applyLiveFilters();
+        });
+        $form.on('select2:select select2:clear', 'select', function () {
+            applyLiveFilters();
+        });
+    }
+
+    if (qEl) {
+        qEl.addEventListener('input', function () {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(applyLiveFilters, 280);
+        });
+        qEl.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                window.clearTimeout(searchTimer);
+                applyLiveFilters();
+            }
+        });
+    }
+
     if (rangeEl && window.flatpickr) {
         var defaultDates = [];
         if (fromEl && fromEl.value) defaultDates.push(fromEl.value);
         if (toEl && toEl.value) defaultDates.push(toEl.value);
-        flatpickr(rangeEl, {
+        datePicker = flatpickr(rangeEl, {
             mode: 'range',
             dateFormat: 'Y-m-d',
             altInput: true,
@@ -1454,10 +1610,33 @@
 
                 fromEl.value = nextFrom;
                 toEl.value = nextTo;
-                submitFilters();
+                applyLiveFilters();
+            },
+            onChange: function (selectedDates) {
+                if (!fromEl || !toEl) return;
+                if (selectedDates.length === 0) {
+                    fromEl.value = '';
+                    toEl.value = '';
+                    applyLiveFilters();
+                }
             }
         });
     }
+
+    if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+            if (qEl) qEl.value = '';
+            if (fromEl) fromEl.value = '';
+            if (toEl) toEl.value = '';
+            if (branchEl) $(branchEl).val('').trigger('change');
+            if (statusEl) $(statusEl).val('').trigger('change');
+            if (productEl) $(productEl).val('').trigger('change');
+            if (datePicker) datePicker.clear();
+            applyLiveFilters();
+        });
+    }
+
+    applyLiveFilters();
 })(window.jQuery);
 </script>
 <script>
