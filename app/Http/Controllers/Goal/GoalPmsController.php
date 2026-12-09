@@ -102,16 +102,21 @@ class GoalPmsController extends Controller
             $case = $item->loanCase;
             $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
             $br = is_array($case->bm_reco) ? $case->bm_reco : [];
-            $bankerEmailDefault = trim((string) (
-                $mis['banker_mail']
-                ?? $mis['banker_email']
-                ?? $br['banker_mail']
-                ?? $br['banker_email']
-                ?? ''
-            ));
-            if ($bankerEmailDefault === '') {
-                $bankApp = $case->bankApplications?->sortByDesc('id')->first();
-                $bankerEmailDefault = trim((string) ($bankApp?->banker_email ?? ''));
+            $candidates = [
+                $mis['banker_mail'] ?? null,
+                $mis['banker_email'] ?? null,
+                $br['banker_mail'] ?? null,
+                $br['banker_email'] ?? null,
+            ];
+            foreach (($case->bankApplications ?? collect())->sortByDesc('id') as $bankApp) {
+                $candidates[] = $bankApp->banker_email ?? null;
+            }
+            foreach ($candidates as $cand) {
+                $v = trim((string) $cand);
+                if ($v !== '') {
+                    $bankerEmailDefault = $v;
+                    break;
+                }
             }
             foreach ($bankMailHeadings as $label) {
                 $bankMailPairs[] = ['label' => $label, 'value' => ''];

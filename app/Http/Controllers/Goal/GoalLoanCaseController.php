@@ -3262,8 +3262,7 @@ class GoalLoanCaseController extends Controller
         }
 
         return $this->bmUsers($scope)
-            ->first(fn (User $u) => (int) $u->goal_org_unit_id === (int) $branchId)
-            ?: $this->bmUsers($scope)->first();
+            ->first(fn (User $u) => (int) $u->goal_org_unit_id === (int) $branchId);
     }
 
     protected function serializeLeadForCreate(GoalLoanLead $lead): array

@@ -484,7 +484,6 @@ class GoalPmsQueueService
             ."Customer details:\n"
             .'- Customer name: '.$s['customer_name']."\n"
             .'- Bank Login ID: '.$s['bank_login_id']."\n"
-            .'- Loan account number: '.$s['loan_account_number']."\n"
             .'- Loan disbursement amount: '.$s['disbursement_amount']."\n"
             .'- Disbursement date: '.$s['disbursement_date']."\n"
             .'- Case reference: '.$s['case_no']."\n"
@@ -651,15 +650,40 @@ class GoalPmsQueueService
         $sheet = $spreadsheet->getActiveSheet();
         $labelsFound = [];
         $pairs = [];
-        $highest = (int) $sheet->getHighestRow();
-        for ($r = 1; $r <= max($highest, 1); $r++) {
-            $label = trim((string) $sheet->getCell('A'.$r)->getFormattedValue());
-            $value = trim((string) $sheet->getCell('B'.$r)->getFormattedValue());
-            if ($label === '') {
-                continue;
+        $highestRow = (int) $sheet->getHighestRow();
+        $highestColIdx = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
+
+        // Detect horizontal (row-wise: Row 1 = headings, Row 2 = values) vs legacy vertical (Col A = labels, Col B = values).
+        $row1Headers = [];
+        for ($c = 1; $c <= max($highestColIdx, 1); $c++) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
+            $h = trim((string) $sheet->getCell($colLetter.'1')->getFormattedValue());
+            if ($h !== '') {
+                $row1Headers[$c] = $h;
             }
-            $labelsFound[] = $label;
-            $pairs[$label] = $value;
+        }
+
+        $isHorizontal = count($row1Headers) >= 3;
+
+        if ($isHorizontal) {
+            foreach ($row1Headers as $c => $label) {
+                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
+                $value = $highestRow >= 2
+                    ? trim((string) $sheet->getCell($colLetter.'2')->getFormattedValue())
+                    : '';
+                $labelsFound[] = $label;
+                $pairs[$label] = $value;
+            }
+        } else {
+            for ($r = 1; $r <= max($highestRow, 1); $r++) {
+                $label = trim((string) $sheet->getCell('A'.$r)->getFormattedValue());
+                $value = trim((string) $sheet->getCell('B'.$r)->getFormattedValue());
+                if ($label === '') {
+                    continue;
+                }
+                $labelsFound[] = $label;
+                $pairs[$label] = $value;
+            }
         }
 
         $required = GoalBranchMisService::bankMailHeadings();

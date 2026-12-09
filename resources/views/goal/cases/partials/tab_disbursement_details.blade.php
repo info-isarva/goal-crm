@@ -2,7 +2,9 @@
     $disbApp = $linkedBankApp
         ?? $case->bankApplications->first(fn ($ba) => $ba->isStageCompleted('sanction'))
         ?? $case->bankApplications->first();
-    $sanctionDone = $disbApp ? $disbApp->isStageCompleted('sanction') : false;
+    $sanctionDone = ($disbApp ? $disbApp->isStageCompleted('sanction') : false)
+        || ($case->relationLoaded('disbursements') && $case->disbursements->isNotEmpty())
+        || in_array((string) $case->status, ['Disbursed', 'PMS', 'Closed'], true);
     $disb = $disbApp ? $disbApp->normalizedDisbursementDetails() : [];
     $disbReady = $disbApp ? $disbApp->disbursementDetailsReady() : false;
     $disbReported = $disbApp ? $disbApp->disbursementReported() : false;

@@ -292,7 +292,6 @@
                             <td data-col="status" data-label="Payout Status"><span class="acc-status {{ $fmtPill($rowStatus) }}">{{ $rowStatus }}</span></td>
                             <td class="pd-col-actions" data-label="Actions">
                                 <div class="acc-qacts">
-                                    <a href="{{ route('goal.accounts.show', $item) }}" class="acc-abtn view"><i class="bi bi-eye"></i> View</a>
                                     <a href="{{ route('goal.accounts.show', $item) }}" class="acc-abtn process"><i class="bi bi-box-arrow-in-right"></i> Process</a>
                                 </div>
                             </td>

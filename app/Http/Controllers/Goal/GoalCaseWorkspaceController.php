@@ -1740,6 +1740,9 @@ class GoalCaseWorkspaceController extends Controller
     {
         $user = auth()->user();
         $this->assertCaseInScope($case);
+        if ($locked = $this->assertCaseWorkspaceUnlocked($case, 'recommendation')) {
+            return $locked;
+        }
 
         $data = $request->validate([
             'review_action' => 'required|in:Approved,Rejected',
