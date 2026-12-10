@@ -3,7 +3,7 @@
     $fmtPill = function (?string $status) {
         $s = (string) $status;
         return match (true) {
-            in_array($s, ['Paid', 'Payout Completed', 'Matched', 'Approved', 'Verified'], true) => 'ok',
+            in_array($s, ['Paid', 'Payout Completed', 'Completed (No Payout)', 'Matched', 'Approved', 'Verified'], true) => 'ok',
             in_array($s, ['Eligible', 'Payout Eligible'], true) => 'eligible',
             in_array($s, ['Processing', 'Payout Processing', 'BM Payout Requested'], true) => 'processing',
             in_array($s, ['Report Pending', 'Bank Invoice Pending', 'Company Invoice Pending'], true) => 'report',
@@ -28,6 +28,15 @@
         }
         if ($item->payin_status !== 'Completed') {
             return $item->payin_status === 'Partial' ? 'Pay-in Partial' : 'Pay-in Pending';
+        }
+        $srcRaw = strtolower(trim((string) (
+            data_get($item->loanCase?->customer_details, 'case_source')
+            ?: data_get($item->loanCase?->customer_details, 'lead_source')
+            ?: $item->loanCase?->lead?->source
+            ?: ''
+        )));
+        if (str_contains($srcRaw, 'direct')) {
+            return 'Completed (No Payout)';
         }
         if ($st === 'Processing') {
             return 'Payout Processing';
@@ -278,9 +287,16 @@
                             $case = $item->loanCase;
                             $disb = $item->disbursement;
                             $payout = $item->payout;
-                            $expected = (float) ($payout?->expected_amount ?? 0);
-                            $received = (float) ($payout?->received_amount ?? 0);
-                            $adj = (float) ($payout?->adjustments?->sum('amount') ?? 0);
+                            $srcRawRow = strtolower(trim((string) (
+                                data_get($case?->customer_details, 'case_source')
+                                ?: data_get($case?->customer_details, 'lead_source')
+                                ?: $case?->lead?->source
+                                ?: ''
+                            )));
+                            $isDirectRow = str_contains($srcRawRow, 'direct');
+                            $expected = $isDirectRow ? 0.0 : (float) ($payout?->expected_amount ?? 0);
+                            $received = $isDirectRow ? 0.0 : (float) ($payout?->received_amount ?? 0);
+                            $adj = $isDirectRow ? 0.0 : (float) ($payout?->adjustments?->sum('amount') ?? 0);
                             $outstanding = max(0, $expected - $received - $adj);
                             $rowStatus = $displayPayoutStatus($item, $payout);
                             $rowNo = ($items->firstItem() ?? 1) + $loop->index;

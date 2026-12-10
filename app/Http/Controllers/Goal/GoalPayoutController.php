@@ -24,7 +24,7 @@ class GoalPayoutController extends Controller
         $this->requireGoalPermission('payout_processing_guard');
 
         $filters = $this->board->validatedFilters($request);
-        $base = $this->scopeByLoanCase(GoalPayout::query());
+        $base = $this->excludeNoPayoutCases($this->scopeByLoanCase(GoalPayout::query()));
         $kpis = $this->board->kpis(clone $base);
         $tabCounts = $this->board->tabCounts(clone $base);
 
@@ -122,7 +122,7 @@ class GoalPayoutController extends Controller
         $this->requireGoalPermission('payout_processing_guard');
 
         $filters = $this->board->validatedFilters($request);
-        $rows = $this->board->applyFilters($this->scopeByLoanCase(GoalPayout::query()), $filters)
+        $rows = $this->board->applyFilters($this->excludeNoPayoutCases($this->scopeByLoanCase(GoalPayout::query())), $filters)
             ->with(['loanCase.orgUnit', 'disbursement.accountsItem', 'receipts', 'adjustments'])
             ->limit(5000)
             ->get();
@@ -256,5 +256,21 @@ class GoalPayoutController extends Controller
         if ($scope === [] || ! $orgId || ! in_array($orgId, array_map('intval', $scope), true)) {
             abort(403, 'Unauthorized action.');
         }
+    }
+
+    /**
+     * Exclude Direct Source cases (no payout applicable) and zero-payout rows from Payout Management.
+     */
+    private function excludeNoPayoutCases($query)
+    {
+        return $query
+            ->where('goal_payouts.expected_amount', '>', 0)
+            ->whereDoesntHave('loanCase', function ($c) {
+                $c->whereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%direct%'")
+                    ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%direct%'")
+                    ->orWhereHas('lead', function ($l) {
+                        $l->whereRaw("LOWER(COALESCE(source, '')) LIKE '%direct%'");
+                    });
+            });
     }
 }

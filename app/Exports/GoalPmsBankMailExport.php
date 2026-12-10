@@ -37,7 +37,8 @@ class GoalPmsBankMailExport implements FromArray, WithTitle, WithStyles, WithCol
             ?? $case->disbursements->sortByDesc('disbursed_on')->first();
         $app = $case->bankApplications->sortByDesc('id')->first();
         $loginId = trim((string) (
-            $app?->bank_login_id
+            $app?->application_ref
+            ?: $app?->bank_login_id
             ?: data_get($case->branch_mis, 'application_number')
             ?: data_get($case->branch_mis, 'lan_number')
             ?: ''

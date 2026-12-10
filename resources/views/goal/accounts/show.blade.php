@@ -356,8 +356,17 @@
     if ($bmPayoutAmt === null && $bmPayoutPct !== null && $disb?->amount !== null) {
         $bmPayoutAmt = round((float) $disb->amount * ((float) $bmPayoutPct / 100), 2);
     }
-    $hasBmPayout = ($bmPayoutPct !== null && (float) $bmPayoutPct > 0)
-        || ($bmPayoutAmt !== null && (float) $bmPayoutAmt > 0);
+    $srcRawAcc = strtolower(trim((string) (
+        data_get($case?->customer_details, 'case_source')
+        ?: data_get($case?->customer_details, 'lead_source')
+        ?: $case?->lead?->source
+        ?: ''
+    )));
+    $isDirectSource = str_contains($srcRawAcc, 'direct');
+    $hasBmPayout = ! $isDirectSource && (
+        ($bmPayoutPct !== null && (float) $bmPayoutPct > 0)
+        || ($bmPayoutAmt !== null && (float) $bmPayoutAmt > 0)
+    );
     $fmtPct = function ($n) {
         if ($n === null || $n === '') return '—';
         return rtrim(rtrim(number_format((float) $n, 2), '0'), '.').'%';
@@ -457,10 +466,14 @@
                 <div class="rb-label">Accounts Status</div>
                 <div class="rb-value">
                     <span class="status-pill {{ $item->payin_status === 'Completed' ? 'ok' : 'warn' }}">{{ $payinLabel }}</span>
-                    @if($bmRequestLabel)
-                        <span class="status-pill {{ $item->payoutRequestReleased() ? 'ok' : 'warn' }}">{{ $bmRequestLabel }}</span>
+                    @if($isDirectSource)
+                        <span class="status-pill ok">No Payout (Direct Source)</span>
+                    @else
+                        @if($bmRequestLabel)
+                            <span class="status-pill {{ $item->payoutRequestReleased() ? 'ok' : 'warn' }}">{{ $bmRequestLabel }}</span>
+                        @endif
+                        <span class="status-pill {{ $item->displayPayoutStatus() === 'Completed' ? 'ok' : 'warn' }}">{{ $payoutLabel }}</span>
                     @endif
-                    <span class="status-pill {{ $item->displayPayoutStatus() === 'Completed' ? 'ok' : 'warn' }}">{{ $payoutLabel }}</span>
                 </div>
             </div>
         </div>
@@ -840,6 +853,15 @@
             <section class="sec-card mb-3" id="step-payout" data-step-panel="payout" @if($currentStepKey !== 'payout') style="display:none" @endif>
                 <div class="sec-head"><h5>4. Process Payout</h5></div>
                 <div class="sec-body">
+                    @if($isDirectSource)
+                        <div class="alert alert-success d-flex align-items-center gap-2 mb-0">
+                            <i class="bi bi-check-circle-fill"></i>
+                            <div>
+                                <strong>Direct Source — No Payout Applicable.</strong>
+                                {{ $item->payinCompleted() ? 'Pay-in is completed and no payout is required for Direct Source cases.' : 'Complete Pay-in in Step 3 to finish Accounts processing (no payout applies).' }}
+                            </div>
+                        </div>
+                    @else
                     <div class="amt-summary-card mb-3">
                         <div class="amt-summary-grid">
                             <div class="amt-tile">
@@ -993,6 +1015,7 @@
                             Payout recording unlocks when status is Eligible/Processing (current: {{ $payout?->status ?: '—' }}).
                             Requires: PMS verified · Pay-in completed · BM payout request · Accounts release.
                         </div>
+                    @endif
                     @endif
                 </div>
             </section>
