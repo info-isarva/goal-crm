@@ -19,7 +19,7 @@
 @endphp
 
 @foreach($accItems as $acc)
-    @continue(! $acc->payinCompleted())
+    @continue($case->isNoPayoutSource() || ! $acc->payinCompleted())
     @php
         $commercial = app(\App\Services\Goal\GoalAccountsQueueService::class)->commercialTerms(
             is_array($case->branch_mis) ? $case->branch_mis : []
@@ -150,7 +150,7 @@
                     Accounts released payout
                     <span>{{ optional($acc->payout_released_at)->format('d M Y, h:i A') ?: '—' }}</span>
                     @if($acc->referral_pct !== null)
-                        · Referral {{ $pctFmt($acc->referral_pct) }}
+                        · {{ $leadType === 'connector' ? 'Connector' : 'Payout' }} {{ $pctFmt($acc->referral_pct) }}
                         @if($acc->referral_name) ({{ $acc->referral_name }}) @endif
                     @endif
                 </div>
@@ -162,38 +162,32 @@
                     Request sent {{ optional($acc->payout_requested_at)->format('d M Y, h:i A') ?: '—' }}
                     by {{ $acc->payoutRequester?->name ?: 'BM' }}. Waiting for Accounts release.
                     @if($acc->referral_pct !== null)
-                        <span>Referral: {{ $acc->referral_name ?: '—' }} · {{ $pctFmt($acc->referral_pct) }}</span>
+                        <span>{{ $leadType === 'connector' ? 'Connector' : 'Payout' }}: {{ $acc->referral_name ?: '—' }} · {{ $pctFmt($acc->referral_pct) }}</span>
                     @endif
                 </div>
             </div>
         @elseif($canRaisePayout)
             <form method="POST" action="{{ route('goal.accounts.payout-request', $acc) }}" class="bm-pr-form">
                 @csrf
-                <div class="bm-pr-form-label">
-                    <i class="bi bi-people"></i>
-                    Referral <em>(optional)</em>
-                </div>
+                @if($leadType === 'connector')
+                    <input type="hidden" name="referral_name" value="{{ old('referral_name', $acc->referral_name ?: trim((string) ($connectorDetails['name'] ?? ''))) }}">
+                @endif
                 <div class="bm-pr-fields">
-                    <div class="bm-pr-field grow">
-                        <label for="bm-ref-name-{{ $acc->id }}">Name</label>
-                        <input id="bm-ref-name-{{ $acc->id }}" type="text" name="referral_name" maxlength="160"
-                               value="{{ old('referral_name', $acc->referral_name) }}" placeholder="Partner / referrer">
-                    </div>
-                    <div class="bm-pr-field pct">
-                        <label for="bm-ref-pct-{{ $acc->id }}">%</label>
+                    <div class="bm-pr-field pct" style="min-width:120px;">
+                        <label for="bm-ref-pct-{{ $acc->id }}">{{ $leadType === 'connector' ? 'Connector %' : 'Payout %' }}</label>
                         <input id="bm-ref-pct-{{ $acc->id }}" type="number" step="0.01" min="0" max="100" name="referral_pct"
                                value="{{ old('referral_pct', $acc->referral_pct) }}" placeholder="0">
                     </div>
                     <div class="bm-pr-field grow">
-                        <label for="bm-ref-note-{{ $acc->id }}">Note</label>
+                        <label for="bm-ref-note-{{ $acc->id }}">Note <em>(optional)</em></label>
                         <input id="bm-ref-note-{{ $acc->id }}" type="text" name="referral_note" maxlength="2000"
                                value="{{ old('referral_note', $acc->referral_note) }}" placeholder="Optional">
                     </div>
                     <div class="bm-pr-field grow-2">
-                        <label for="bm-req-note-{{ $acc->id }}">Message to Accounts</label>
+                        <label for="bm-req-note-{{ $acc->id }}">Message to Accounts <em>(optional)</em></label>
                         <input id="bm-req-note-{{ $acc->id }}" type="text" name="payout_request_note" maxlength="2000"
                                value="{{ old('payout_request_note', $acc->payout_request_note) }}"
-                               placeholder="Confirm payout request for this case">
+                               placeholder="Optional message to Accounts">
                     </div>
                     <div class="bm-pr-actions">
                         <button type="submit" class="bm-pr-btn">

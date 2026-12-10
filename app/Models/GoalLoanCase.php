@@ -138,6 +138,56 @@ class GoalLoanCase extends Model
     }
 
     /**
+     * Whether this loan case is a Direct Source case (no external payout applicable).
+     */
+    public function isDirectSource(): bool
+    {
+        $cd = is_array($this->customer_details) ? $this->customer_details : [];
+        $candidates = [
+            $cd['case_source'] ?? null,
+            $cd['lead_source'] ?? null,
+            $this->lead?->source ?? null,
+        ];
+        foreach ($candidates as $val) {
+            $src = strtolower(trim((string) $val));
+            if ($src !== '' && str_contains($src, 'direct')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether this loan case is a VRM Source case (no external payout applicable).
+     */
+    public function isVrmSource(): bool
+    {
+        $cd = is_array($this->customer_details) ? $this->customer_details : [];
+        $candidates = [
+            $cd['case_source'] ?? null,
+            $cd['lead_source'] ?? null,
+            $this->lead?->source ?? null,
+        ];
+        foreach ($candidates as $val) {
+            $src = strtolower(trim((string) $val));
+            if ($src !== '' && str_contains($src, 'vrm')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Direct Source and VRM Source cases do not have external connector payouts.
+     */
+    public function isNoPayoutSource(): bool
+    {
+        return $this->isDirectSource() || $this->isVrmSource();
+    }
+
+    /**
      * Loan-list / hero label when Accounts workspace is the active stage.
      */
     public function accountsProgressLabel(): ?string
@@ -167,7 +217,7 @@ class GoalLoanCase extends Model
             return 'Awaiting Accounts Release';
         }
         if ($item->payinCompleted()) {
-            return 'Awaiting BM Payout Request';
+            return $this->isNoPayoutSource() ? 'Completed (No Payout)' : 'Awaiting BM Payout Request';
         }
         if ($item->payin_status === 'Partial') {
             return 'Pay-in Partial';
@@ -188,6 +238,10 @@ class GoalLoanCase extends Model
     public function listStageLabel(): ?string
     {
         if ($this->isJourneyCompleted()) {
+            if ($this->isNoPayoutSource() && ! $this->payoutIsPaid()) {
+                return 'Completed (No Payout)';
+            }
+
             return $this->payoutIsPaid() ? 'Case Completed' : 'Payout Released';
         }
 
@@ -231,6 +285,9 @@ class GoalLoanCase extends Model
         if ($item && $item->payoutRequestReleased()) {
             return true;
         }
+        if ($item && $item->payinCompleted() && $this->isNoPayoutSource()) {
+            return true;
+        }
 
         return $this->payoutIsPaid();
     }
@@ -239,7 +296,17 @@ class GoalLoanCase extends Model
     {
         return $query->where(function ($q) {
             $q->whereHas('accountsItems', fn ($a) => $a->where('payout_request_status', 'Released'))
-                ->orWhereHas('payouts', fn ($p) => $p->where('status', 'Paid'));
+                ->orWhereHas('payouts', fn ($p) => $p->where('status', 'Paid'))
+                ->orWhere(function ($dq) {
+                    $dq->whereHas('accountsItems', fn ($a) => $a->where('payin_status', 'Completed'))
+                        ->where(function ($src) {
+                            $src->whereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%direct%'")
+                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%direct%'")
+                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%vrm%'")
+                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%vrm%'")
+                                ->orWhereHas('lead', fn ($l) => $l->whereRaw("LOWER(COALESCE(source, '')) LIKE '%direct%'")->orWhereRaw("LOWER(COALESCE(source, '')) LIKE '%vrm%'"));
+                        });
+                });
         });
     }
 
@@ -247,7 +314,17 @@ class GoalLoanCase extends Model
     {
         return $query->where(function ($q) {
             $q->whereDoesntHave('accountsItems', fn ($a) => $a->where('payout_request_status', 'Released'))
-                ->whereDoesntHave('payouts', fn ($p) => $p->where('status', 'Paid'));
+                ->whereDoesntHave('payouts', fn ($p) => $p->where('status', 'Paid'))
+                ->whereNot(function ($dq) {
+                    $dq->whereHas('accountsItems', fn ($a) => $a->where('payin_status', 'Completed'))
+                        ->where(function ($src) {
+                            $src->whereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%direct%'")
+                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%direct%'")
+                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%vrm%'")
+                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%vrm%'")
+                                ->orWhereHas('lead', fn ($l) => $l->whereRaw("LOWER(COALESCE(source, '')) LIKE '%direct%'")->orWhereRaw("LOWER(COALESCE(source, '')) LIKE '%vrm%'"));
+                        });
+                });
         });
     }
 

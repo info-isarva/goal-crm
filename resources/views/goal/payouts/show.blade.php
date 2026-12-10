@@ -132,13 +132,17 @@
 .pay-show .btn-danger-soft:hover{background:#fef2f2;border-color:#f87171;color:#991b1b}
 .pay-show .form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
-.pay-show .receipt-wrap{border:1px solid #eef2f7;border-radius:12px;overflow:hidden}
-.pay-show .receipt-table{width:100%;font-size:.8rem;margin:0}
+.pay-show .receipt-wrap{border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}
+.pay-show .receipt-table{width:100%;font-size:.82rem;margin:0;border-collapse:collapse}
 .pay-show .receipt-table th{
-    font-size:.66rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:750;
-    border-bottom:1px solid #eef2f7;padding:.55rem .5rem;background:#f8fafc
+    font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:#64748b;font-weight:750;
+    border-bottom:1px solid #e2e8f0;padding:.65rem .9rem;background:#f8fafc;text-align:left;vertical-align:middle
 }
-.pay-show .receipt-table td{padding:.55rem .5rem;border-bottom:1px solid #f1f5f9;color:var(--text);font-weight:650}
+.pay-show .receipt-table th.text-end{text-align:right}
+.pay-show .receipt-table td{padding:.7rem .9rem;border-bottom:1px solid #f1f5f9;color:var(--text);font-weight:600;text-align:left;vertical-align:middle}
+.pay-show .receipt-table td.text-end{text-align:right}
+.pay-show .receipt-table tbody tr:last-child td{border-bottom:0}
+.pay-show .receipt-table tbody tr:hover{background:#f8fafc}
 
 .pay-show .conf-list{display:flex;flex-direction:column;gap:8px}
 .pay-show .conf-item{
@@ -359,6 +363,87 @@
                             <p class="metric-value">{{ $inr($reconciliation['outstanding'] ?? 0) }}</p>
                         </div>
                     </div>
+
+                    @if(!empty($payoutSplit))
+                        @php
+                            $spConnPct = (float) ($payoutSplit['connector_pct'] ?? 0);
+                            $spConnAmt = (float) ($payoutSplit['connector_amount'] ?? 0);
+                            $spTeamPool = (float) ($payoutSplit['team_pool'] ?? 0);
+                            $spMembers = $payoutSplit['members'] ?? [];
+                            $spCustom = !empty($payoutSplit['custom_split']);
+                            $spLead = $case?->lead;
+                            $spSrcRaw = strtolower(trim((string) (data_get($case?->customer_details, 'case_source') ?: data_get($case?->customer_details, 'lead_source') ?: $spLead?->source ?: '')));
+                            $spIsConnector = str_contains($spSrcRaw, 'connector') || $spConnPct > 0;
+                            $spIsVrm = !$spIsConnector && (str_contains($spSrcRaw, 'vrm') || !empty($spLead?->vrm_owner_id));
+                            $spConnector = is_array(data_get($case?->customer_details, 'connector'))
+                                ? data_get($case?->customer_details, 'connector')
+                                : [];
+                            $spConnName = trim((string) ($spConnector['name'] ?? $accountsItem?->referral_name ?? $spLead?->channel_partner ?? ''));
+                            $spConnPhone = trim((string) ($spConnector['phone'] ?? $spConnector['mobile'] ?? ''));
+                            $spConnEmail = trim((string) ($spConnector['email'] ?? ''));
+                            $spConnBank = trim((string) ($spConnector['bank_name'] ?? $spConnector['bank'] ?? ''));
+                            $spConnAcc = trim((string) ($spConnector['account_number'] ?? $spConnector['account_no'] ?? ''));
+                            $spConnIfsc = trim((string) ($spConnector['ifsc'] ?? ''));
+                            $spConnBranch = trim((string) ($spConnector['bank_branch'] ?? ''));
+                        @endphp
+                        <div class="border rounded-3 p-3 mb-3" style="background:#f8fafc;border-color:#e2e8f0 !important;">
+                            <div class="row g-3 mb-3">
+                                <div class="col-6 col-md-4">
+                                    <div class="small text-muted" style="font-size:.72rem;">{{ $spIsConnector ? 'Connector Share' : 'Payout Share' }}</div>
+                                    <div class="fw-bold small" style="color:#0f172a;">
+                                        @if($spConnPct > 0)
+                                            {{ rtrim(rtrim(number_format($spConnPct, 2), '0'), '.') }}% ({{ $inr($spConnAmt) }})
+                                        @else
+                                            —
+                                        @endif
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-4">
+                                    <div class="small text-muted" style="font-size:.72rem;">Team Revenue Pool</div>
+                                    <div class="fw-bold small" style="color:#059669;">{{ $inr($spTeamPool) }}</div>
+                                </div>
+                                <div class="col-12 col-md-4">
+                                    <div class="small text-muted" style="font-size:.72rem;">Tally Reference No.</div>
+                                    <div class="fw-bold small" style="color:#0f172a;">{{ data_get($accountsItem?->workspace_meta, 'tally_reference_no') ?: '—' }}</div>
+                                </div>
+                            </div>
+
+                            @if(!empty($spMembers))
+                                <div class="border rounded-3 overflow-hidden mb-3" style="border-color:#d1fae5 !important;">
+                                    <div class="px-3 py-2 small fw-semibold" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
+                                        <i class="bi bi-people me-1"></i> Team Revenue Split
+                                        <span class="fw-normal text-muted ms-1">({{ $spCustom ? 'Custom Split' : 'Equal Split' }})</span>
+                                    </div>
+                                    <div class="p-2 px-3 bg-white d-flex flex-wrap gap-2">
+                                        @foreach($spMembers as $sm)
+                                            <span class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded-pill border small" style="background:#f8fafc;border-color:#e2e8f0 !important;">
+                                                <span class="badge rounded-pill" style="background:#e2e8f0;color:#334155;font-weight:700;">{{ $sm['role'] }}</span>
+                                                <strong style="color:#0f172a;">{{ $sm['name'] }}</strong>
+                                                <span class="text-muted">· {{ rtrim(rtrim(number_format((float) $sm['share_pct'], 2), '0'), '.') }}%</span>
+                                                <strong style="color:#059669;">{{ $inr($sm['amount']) }}</strong>
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if($spIsConnector && ($spConnName || $spConnPhone || $spConnBank || $spConnAcc))
+                                <div class="p-2 px-3 rounded-3 bg-white border" style="border-color:#e2e8f0 !important;">
+                                    <div class="small fw-semibold text-muted mb-2" style="font-size:.74rem;">
+                                        <i class="bi bi-person-vcard me-1"></i> Payee — Connector Details
+                                    </div>
+                                    <div class="row g-2 small">
+                                        <div class="col-md-4"><span class="text-muted">Name:</span> <strong>{{ $spConnName ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Phone:</span> <strong>{{ $spConnPhone ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Email:</span> <strong>{{ $spConnEmail ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Bank:</span> <strong>{{ $spConnBank ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Account No:</span> <strong>{{ $spConnAcc ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">IFSC:</span> <strong>{{ $spConnIfsc ?: '—' }}</strong>@if($spConnBranch !== '') · {{ $spConnBranch }}@endif</div>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
                     <div class="form-actions">
                         @if($canRecord)
                             <button type="button" class="btn btn-pay"
@@ -399,10 +484,10 @@
                             <table class="receipt-table">
                                 <thead>
                                     <tr>
-                                        <th>#</th>
-                                        <th>Date</th>
-                                        <th>Reference</th>
-                                        <th class="text-end">Amount</th>
+                                        <th style="width:48px;">#</th>
+                                        <th style="width:150px;">Date</th>
+                                        <th>Tally Reference No.</th>
+                                        <th class="text-end" style="width:140px;">Amount</th>
                                     </tr>
                                 </thead>
                                 <tbody>

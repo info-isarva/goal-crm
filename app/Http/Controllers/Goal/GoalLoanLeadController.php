@@ -148,7 +148,7 @@ class GoalLoanLeadController extends Controller
         $openCreate = $request->boolean('create')
             || $request->boolean('channel')
             || session('reopen_create_lead')
-            || session()->has('errors');
+            || (session()->has('errors') && ! old('to_status'));
 
         $leadNextById = [];
         $leadEditableById = [];

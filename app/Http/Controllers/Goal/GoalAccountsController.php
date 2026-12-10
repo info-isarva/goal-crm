@@ -410,6 +410,109 @@ class GoalAccountsController extends Controller
         return back()->with('success', 'Payout released to branch. Eligibility refreshed.');
     }
 
+    public function updatePayoutTerms(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_queue_guard');
+        $this->assertItemInScope($item);
+        $item->loadMissing(['loanCase', 'payout', 'disbursement']);
+
+        if ($item->payout?->status === 'Paid') {
+            return back()->withErrors(['payout' => 'Payout details cannot be edited after payout is completed.']);
+        }
+
+        if ($request->has('expected_amount') && is_string($request->input('expected_amount'))) {
+            $request->merge([
+                'expected_amount' => str_replace(',', '', trim($request->input('expected_amount'))),
+            ]);
+        }
+
+        $data = $request->validate([
+            'payout_pct' => 'required|numeric|min:0|max:100',
+            'referral_pct' => 'nullable|numeric|min:0|max:100',
+            'referral_note' => 'nullable|string|max:2000',
+            'tally_reference_no' => 'nullable|string|max:120',
+            'member_shares' => 'nullable|array',
+            'member_shares.*' => 'nullable|numeric|min:0|max:100',
+        ]);
+
+        $refPctVal = isset($data['referral_pct']) && $data['referral_pct'] !== '' ? (float) $data['referral_pct'] : 0.0;
+        $memberSharesClean = [];
+        $memberSum = 0.0;
+        if (! empty($data['member_shares']) && is_array($data['member_shares'])) {
+            foreach ($data['member_shares'] as $uid => $pctVal) {
+                if ($pctVal !== null && $pctVal !== '') {
+                    $p = round((float) $pctVal, 2);
+                    $memberSharesClean[(string) (int) $uid] = $p;
+                    $memberSum += $p;
+                }
+            }
+        }
+        if (round($refPctVal + $memberSum, 2) > 100.0) {
+            return back()->withErrors([
+                'member_shares' => 'Total percentage (Connector + Team shares) cannot exceed 100%.',
+            ])->withInput();
+        }
+
+        $payoutPct = round((float) $data['payout_pct'], 4);
+        $baseLoan = (float) ($item->disbursement?->amount ?? $item->loanCase?->sanctioned_amount ?? $item->loanCase?->loan_amount ?? 0);
+        $expected = round($baseLoan * $payoutPct / 100, 2);
+
+        if ($item->loanCase) {
+            $mis = is_array($item->loanCase->branch_mis) ? $item->loanCase->branch_mis : [];
+            if ($payoutPct !== null) {
+                $mis['payout_pct'] = $payoutPct;
+            }
+            $mis['payout_amt'] = $expected;
+            $mis['payout_amount'] = $expected;
+            $item->loanCase->branch_mis = $mis;
+            $item->loanCase->save();
+        }
+
+        if ($item->payout) {
+            $item->payout->expected_amount = $expected;
+            $item->payout->save();
+        } elseif ($item->loanCase && $item->disbursement) {
+            \App\Models\GoalPayout::create([
+                'goal_loan_case_id' => $item->loanCase->id,
+                'goal_disbursement_id' => $item->disbursement->id,
+                'expected_amount' => $expected,
+                'received_amount' => 0,
+                'status' => 'On Hold',
+                'reconciliation_status' => 'Pending',
+            ]);
+        }
+
+        if (array_key_exists('referral_pct', $data)) {
+            $item->referral_pct = ($data['referral_pct'] !== null && $data['referral_pct'] !== '')
+                ? round((float) $data['referral_pct'], 2)
+                : null;
+        }
+        if (array_key_exists('referral_note', $data)) {
+            $item->referral_note = trim((string) ($data['referral_note'] ?? '')) ?: null;
+        }
+        $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
+        if (array_key_exists('member_shares', $data)) {
+            $meta['member_shares'] = $memberSharesClean;
+        }
+        if (array_key_exists('tally_reference_no', $data)) {
+            $meta['tally_reference_no'] = trim((string) ($data['tally_reference_no'] ?? '')) ?: null;
+        }
+        $item->workspace_meta = $meta;
+        $item->save();
+
+        if ($request->boolean('no_payout_split') && $item->payinCompleted()) {
+            $mis = is_array($item->loanCase?->branch_mis) ? $item->loanCase->branch_mis : [];
+            $payinBase = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0);
+            if ($payinBase > 0) {
+                app(\App\Services\Goal\GoalPayoutSplitService::class)->recordNoPayoutTeamRevenues($item, auth()->user(), $payinBase);
+            }
+        }
+
+        return redirect()
+            ->route('goal.accounts.show', $item)
+            ->with('success', $request->boolean('no_payout_split') ? 'Team revenue split saved.' : 'Payout details updated.');
+    }
+
     public function storePayinReceipt(Request $request, GoalAccountsItem $item)
     {
         $this->requireGoalPermission('record_receipt_guard');

@@ -1417,6 +1417,7 @@ body.ll-status-open{overflow:hidden}
                            class="form-control js-datetimepicker" data-min-date="today"
                            placeholder="dd-mm-yyyy --:--" autocomplete="off">
                 </div>
+                <div class="field-error" id="ll_status_follow_err" style="display:none;color:#dc2626;font-size:.76rem;font-weight:600;margin-top:4px;"></div>
                 <div class="form-text" id="ll_status_follow_hint">Required for Appointment Fixed / Future Prospect.</div>
             </div>
             <div class="field mb-3">
@@ -1773,7 +1774,61 @@ body.ll-status-open{overflow:hidden}
         const needConsent = to === 'Qualified';
         if (consentReq) consentReq.classList.toggle('d-none', !needConsent);
         if (consentHint) consentHint.style.display = needConsent ? '' : 'none';
+        clearLlStatusFollowError();
     }
+
+    function setLlStatusFollowError(msg) {
+        const wrap = document.getElementById('ll_status_follow_wrap');
+        const input = document.getElementById('ll_status_follow_up');
+        const err = document.getElementById('ll_status_follow_err');
+        const altInput = input && input._flatpickr ? input._flatpickr.altInput : null;
+        if (wrap) wrap.classList.toggle('is-invalid', !!msg);
+        if (input) {
+            input.classList.toggle('is-invalid', !!msg);
+            input.style.borderColor = msg ? '#dc2626' : '';
+        }
+        if (altInput) {
+            altInput.classList.toggle('is-invalid', !!msg);
+            altInput.style.borderColor = msg ? '#dc2626' : '';
+        }
+        if (err) {
+            err.textContent = msg || '';
+            err.style.display = msg ? 'block' : 'none';
+            err.classList.toggle('show', !!msg);
+        }
+    }
+
+    function clearLlStatusFollowError() {
+        setLlStatusFollowError('');
+    }
+
+    (function bindLlStatusValidation() {
+        const statusForm = document.getElementById('llStatusLeadForm');
+        const followInput = document.getElementById('ll_status_follow_up');
+        if (followInput) {
+            followInput.addEventListener('change', clearLlStatusFollowError);
+            followInput.addEventListener('input', clearLlStatusFollowError);
+        }
+        if (statusForm) {
+            statusForm.setAttribute('novalidate', 'novalidate');
+            statusForm.addEventListener('submit', function (e) {
+                const to = (document.getElementById('ll_status_to_status')?.value || '').trim();
+                const needFollow = to === 'Future Prospect' || to === 'Appointment Fixed';
+                const val = (followInput?.value || '').trim();
+                if (needFollow && val === '') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLlStatusFollowError('Appointment / follow-up date and time is required.');
+                    const focusEl = (followInput && followInput._flatpickr && followInput._flatpickr.altInput)
+                        ? followInput._flatpickr.altInput
+                        : followInput;
+                    if (focusEl) focusEl.focus();
+                    return;
+                }
+                clearLlStatusFollowError();
+            });
+        }
+    })();
 
     function rebuildStatusMoveToOptions(next, modalEl) {
         const toEl = document.getElementById('ll_status_to_status');

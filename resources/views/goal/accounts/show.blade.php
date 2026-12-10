@@ -320,7 +320,20 @@
     $case = $item->loanCase;
     $disb = $item->disbursement;
     $payout = $item->payout;
-    $inr = fn ($n) => '₹ '.number_format((float) $n, 2);
+    $inr = function ($n) {
+        $num = (float) $n;
+        $neg = $num < 0 ? '-' : '';
+        $parts = explode('.', number_format(abs($num), 2, '.', ''));
+        $int = $parts[0];
+        $dec = $parts[1] ?? '00';
+        if (strlen($int) > 3) {
+            $last3 = substr($int, -3);
+            $rest = substr($int, 0, -3);
+            $rest = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest);
+            $int = $rest.','.$last3;
+        }
+        return $neg.'₹ '.$int.'.'.$dec;
+    };
     $customerName = $case?->customer_name ?: '—';
     $loanAmount = (float) ($invoiceLoanAmount ?? 0);
     $defaultPayin = old('payin_pct', $item->payin_pct_verified ?? ($commercial['payin_pct'] ?? '2.50'));
@@ -363,7 +376,9 @@
         ?: ''
     )));
     $isDirectSource = str_contains($srcRawAcc, 'direct');
-    $hasBmPayout = ! $isDirectSource && (
+    $isVrmSource = str_contains($srcRawAcc, 'vrm');
+    $isNoPayoutSource = $isDirectSource || $isVrmSource;
+    $hasBmPayout = ! $isNoPayoutSource && (
         ($bmPayoutPct !== null && (float) $bmPayoutPct > 0)
         || ($bmPayoutAmt !== null && (float) $bmPayoutAmt > 0)
     );
@@ -466,8 +481,8 @@
                 <div class="rb-label">Accounts Status</div>
                 <div class="rb-value">
                     <span class="status-pill {{ $item->payin_status === 'Completed' ? 'ok' : 'warn' }}">{{ $payinLabel }}</span>
-                    @if($isDirectSource)
-                        <span class="status-pill ok">No Payout (Direct Source)</span>
+                    @if($isNoPayoutSource)
+                        <span class="status-pill ok">No Payout ({{ $isDirectSource ? 'Direct Source' : 'VRM Source' }})</span>
                     @else
                         @if($bmRequestLabel)
                             <span class="status-pill {{ $item->payoutRequestReleased() ? 'ok' : 'warn' }}">{{ $bmRequestLabel }}</span>
@@ -498,6 +513,12 @@
     @php
         $currentStepKey = $activeKey === 'done' ? 'payout' : $activeKey;
         $invoiceLocked = $item->payinCompleted() || $item->displayPayoutStatus() === 'Completed';
+        if ($isNoPayoutSource) {
+            $steps = array_values(array_filter($steps, fn ($s) => ($s['key'] ?? '') !== 'payout'));
+            if ($currentStepKey === 'payout') {
+                $currentStepKey = 'payin';
+            }
+        }
     @endphp
     <div class="stepper" id="accStepper" aria-label="Invoice processing steps">
         @foreach($steps as $i => $step)
@@ -780,7 +801,7 @@
                     @if(($item->payinReceipts ?? collect())->count())
                         <div class="table-responsive mb-3">
                             <table class="table table-sm table-ws align-middle">
-                                <thead><tr><th>#</th><th>Amount</th><th>Date</th><th>Reference</th><th>Mode</th></tr></thead>
+                                <thead><tr><th>#</th><th>Amount</th><th>Date</th><th>Tally / Reference</th><th>Mode</th></tr></thead>
                                 <tbody>
                                 @foreach($item->payinReceipts as $i => $r)
                                     <tr>
@@ -814,8 +835,8 @@
                                 <input type="text" name="received_on" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off" value="{{ now()->toDateString() }}">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label">Txn / Reference</label>
-                                <input type="text" name="reference" class="form-control" maxlength="100">
+                                <label class="form-label">Tally / Reference</label>
+                                <input type="text" name="reference" class="form-control" maxlength="100" placeholder="Enter Tally / reference number">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label">Payment Mode</label>
@@ -846,57 +867,264 @@
                     @elseif(!$canReceipt)
                         <div class="alert alert-warning mb-0">No permission to record pay-in.</div>
                     @endif
+
+                    @if($isNoPayoutSource)
+                        @php
+                            $npSourceLabel = $isDirectSource ? 'Direct Source' : 'VRM Source';
+                            $npBaseRevenue = (float) ($commercial['payin_amt'] ?? $payinSummary['received'] ?? $payinSummary['expected'] ?? 0);
+                            $npSplit = app(\App\Services\Goal\GoalPayoutSplitService::class)->computeSplit($item, $npBaseRevenue);
+                            $npMembers = $npSplit['members'] ?? [];
+                            $npCleanPct = fn ($v) => ($v !== null && $v !== '') ? rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.') : '0';
+                            $npTotalPct = round(array_sum(array_map(fn ($m) => (float) ($m['share_pct'] ?? 0), $npMembers)), 2);
+                            $npTotalAmt = round(array_sum(array_map(fn ($m) => (float) ($m['amount'] ?? 0), $npMembers)), 2);
+                        @endphp
+                        <div class="mt-3 pt-3 border-top">
+                            <div class="alert alert-success d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="bi bi-check-circle-fill"></i>
+                                    <div>
+                                        <strong>{{ $npSourceLabel }} — No External Payout Applicable.</strong>
+                                        <div class="small">
+                                            {{ $item->payinCompleted() ? 'Allocate the team revenue split below. Saving updates each handler\'s revenue target and the branch target.' : 'Complete Pay-in above, then allocate the team revenue split below to update user & branch targets.' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="small text-muted" style="font-size:.72rem;">Base Revenue Pool (Pay-in)</div>
+                                    <div class="fw-bold" style="font-size:1.05rem;color:#065f46;">{{ $inr($npBaseRevenue) }}</div>
+                                </div>
+                            </div>
+
+                            @if(!empty($npMembers))
+                                <form method="POST" action="{{ route('goal.accounts.payout-terms', $item) }}" id="formNoPayoutSplit">
+                                    @csrf
+                                    <input type="hidden" name="payout_pct" value="0">
+                                    <input type="hidden" name="no_payout_split" value="1">
+                                    <div class="border rounded-3 overflow-hidden" style="border-color:#d1fae5 !important;">
+                                        <div class="px-3 py-2 small fw-semibold d-flex align-items-center justify-content-between flex-wrap gap-2" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
+                                            <span><i class="bi bi-people me-1"></i> Team Revenue Split — Case Handlers ({{ $npSourceLabel }})</span>
+                                            <span class="fw-normal" style="font-size:.74rem;color:#047857;">% of Base Revenue ({{ $inr($npBaseRevenue) }})</span>
+                                        </div>
+                                        <div class="p-3 bg-white d-flex flex-column gap-2">
+                                            @foreach($npMembers as $sm)
+                                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 py-2 border-bottom" style="border-color:#f1f5f9 !important;">
+                                                    <div class="d-flex align-items-center gap-2">
+                                                        <span class="badge rounded-pill" style="background:#f1f5f9;color:#334155;font-weight:700;padding:5px 10px;">{{ $sm['role'] }}</span>
+                                                        <div>
+                                                            <div class="fw-bold small" style="color:#0f172a;">{{ $sm['name'] }}</div>
+                                                            <div class="text-muted" style="font-size:.72rem;">Handled case as {{ $sm['role'] }}</div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="input-group input-group-sm" style="width:120px;">
+                                                            <input type="text" inputmode="decimal" autocomplete="off"
+                                                                   name="member_shares[{{ $sm['user_id'] }}]"
+                                                                   class="form-control js-np-share-pct"
+                                                                   data-uid="{{ $sm['user_id'] }}"
+                                                                   value="{{ old('member_shares.'.$sm['user_id'], $npCleanPct($sm['share_pct'])) }}"
+                                                                   placeholder="0"
+                                                                   style="border-radius:8px 0 0 8px;border:1px solid #cbd5e1;border-right:0;">
+                                                            <span class="input-group-text bg-light text-muted fw-semibold" style="border-radius:0 8px 8px 0;border:1px solid #cbd5e1;">%</span>
+                                                        </div>
+                                                        <div class="fw-bold js-np-share-amt" data-uid="{{ $sm['user_id'] }}" style="min-width:110px;text-align:right;color:#059669;font-size:.92rem;">
+                                                            {{ $inr($sm['amount']) }}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            @endforeach
+                                            @php $npRemAmt = max(0, round($npBaseRevenue - $npTotalAmt, 2)); @endphp
+                                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 pt-2">
+                                                <div class="small">
+                                                    <span class="text-muted">Total Split:</span>
+                                                    <strong id="npTotalPct" class="ms-1 {{ $npTotalPct > 100 ? 'text-danger' : 'text-dark' }}">{{ $npCleanPct($npTotalPct) }}%</strong>
+                                                    <span class="text-muted mx-2">·</span>
+                                                    <span class="text-muted">Allocated:</span>
+                                                    <strong id="npTotalAmt" class="ms-1" style="color:#059669;">{{ $inr($npTotalAmt) }}</strong>
+                                                    <span class="text-muted mx-2">·</span>
+                                                    <span class="text-muted">Remaining:</span>
+                                                    <strong id="npRemAmt" class="ms-1" style="color:{{ $npRemAmt > 0 ? '#b45309' : '#64748b' }};">{{ $inr($npRemAmt) }}</strong>
+                                                    <span id="npSplitWarn" class="text-danger ms-2 fw-semibold" style="display:none;font-size:.75rem;">Total cannot exceed 100%</span>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <button type="button" id="btnSplitEqually" class="btn btn-sm btn-outline-secondary px-3" style="border-radius:8px;font-weight:600;">
+                                                        <i class="bi bi-distribute-horizontal me-1"></i> Split Equally
+                                                    </button>
+                                                    <button type="submit" id="btnSaveNoPayoutSplit" class="btn btn-sm text-white px-3" style="background:#059669;border-color:#059669;border-radius:8px;font-weight:600;">
+                                                        <i class="bi bi-check2-circle me-1"></i> Save Team Split
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </form>
+                                <script>
+                                document.addEventListener('DOMContentLoaded', function () {
+                                    const baseRev = {{ (float) $npBaseRevenue }};
+                                    const inputs = document.querySelectorAll('#formNoPayoutSplit .js-np-share-pct');
+                                    const totalPctEl = document.getElementById('npTotalPct');
+                                    const totalAmtEl = document.getElementById('npTotalAmt');
+                                    const remAmtEl = document.getElementById('npRemAmt');
+                                    const warnEl = document.getElementById('npSplitWarn');
+                                    const saveBtn = document.getElementById('btnSaveNoPayoutSplit');
+                                    function recalcNpSplit() {
+                                        let sumPct = 0;
+                                        let sumAmt = 0;
+                                        inputs.forEach(function (inp) {
+                                            let v = String(inp.value || '').replace(/[^0-9.]/g, '');
+                                            const parts = v.split('.');
+                                            if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+                                            if (parts.length === 2 && parts[1].length > 2) v = parts[0] + '.' + parts[1].slice(0, 2);
+                                            if (inp.value !== v) inp.value = v;
+                                            const p = parseFloat(v) || 0;
+                                            const amt = +(baseRev * p / 100).toFixed(2);
+                                            sumPct += p;
+                                            sumAmt += amt;
+                                            const uid = inp.getAttribute('data-uid');
+                                            const out = document.querySelector('#formNoPayoutSplit .js-np-share-amt[data-uid="' + uid + '"]');
+                                            if (out) out.textContent = '₹ ' + amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                        });
+                                        sumPct = +sumPct.toFixed(2);
+                                        const remAmt = Math.max(0, +(baseRev - sumAmt).toFixed(2));
+                                        if (totalPctEl) {
+                                            totalPctEl.textContent = sumPct + '%';
+                                            totalPctEl.classList.toggle('text-danger', sumPct > 100);
+                                        }
+                                        if (totalAmtEl) totalAmtEl.textContent = '₹ ' + sumAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                        if (remAmtEl) {
+                                            remAmtEl.textContent = '₹ ' + remAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                            remAmtEl.style.color = remAmt > 0 ? '#b45309' : '#64748b';
+                                        }
+                                        if (warnEl) warnEl.style.display = sumPct > 100 ? '' : 'none';
+                                        if (saveBtn) saveBtn.disabled = sumPct > 100;
+                                    }
+                                    inputs.forEach(function (inp) { inp.addEventListener('input', recalcNpSplit); });
+                                    const eqBtn = document.getElementById('btnSplitEqually');
+                                    if (eqBtn && inputs.length > 0) {
+                                        eqBtn.addEventListener('click', function () {
+                                            const n = inputs.length;
+                                            const each = Math.floor((100 / n) * 100) / 100;
+                                            let running = 0;
+                                            inputs.forEach(function (inp, idx) {
+                                                const val = idx === n - 1
+                                                    ? +(100 - running).toFixed(2)
+                                                    : each;
+                                                running = +(running + val).toFixed(2);
+                                                inp.value = String(val).replace(/\.00$/, '');
+                                            });
+                                            recalcNpSplit();
+                                        });
+                                    }
+                                });
+                                </script>
+                            @else
+                                <div class="alert alert-light border small mb-0">No eligible team handlers (BM / Sales / VRM) found on this case.</div>
+                            @endif
+                        </div>
+                    @endif
                 </div>
             </section>
 
-            {{-- STEP 4 Payout --}}
+            {{-- STEP 4 Payout (External 3rd-party / Connector only) --}}
+            @if(!$isNoPayoutSource)
             <section class="sec-card mb-3" id="step-payout" data-step-panel="payout" @if($currentStepKey !== 'payout') style="display:none" @endif>
-                <div class="sec-head"><h5>4. Process Payout</h5></div>
+                <div class="sec-head d-flex flex-wrap align-items-center justify-content-between gap-2">
+                    <h5 class="d-flex align-items-center gap-2 mb-0">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width:28px;height:28px;background:#dcfce7;color:#059669;font-size:.88rem;">
+                            <i class="bi bi-cash-coin"></i>
+                        </span>
+                        <span>Payout Summary</span>
+                    </h5>
+                    @if(!$isNoPayoutSource && ($payout?->status !== 'Paid'))
+                        <button type="button" class="btn btn-sm text-white" style="background:#059669;border:1px solid #059669;border-radius:8px;font-weight:700;padding:.38rem .85rem;" onmouseover="this.style.background='#047857';this.style.borderColor='#047857';" onmouseout="this.style.background='#059669';this.style.borderColor='#059669';" data-bs-toggle="modal" data-bs-target="#modalEditPayoutTerms">
+                            <i class="bi bi-pencil me-1"></i> Add / Update Payout
+                        </button>
+                    @endif
+                </div>
                 <div class="sec-body">
-                    @if($isDirectSource)
-                        <div class="alert alert-success d-flex align-items-center gap-2 mb-0">
-                            <i class="bi bi-check-circle-fill"></i>
-                            <div>
-                                <strong>Direct Source — No Payout Applicable.</strong>
-                                {{ $item->payinCompleted() ? 'Pay-in is completed and no payout is required for Direct Source cases.' : 'Complete Pay-in in Step 3 to finish Accounts processing (no payout applies).' }}
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-3">
+                            <div class="d-flex align-items-center gap-2 p-2 px-3 rounded-3 border" style="background:#f0fdf4;border-color:#dcfce7 !important;">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:34px;height:34px;background:#dcfce7;color:#059669;font-size:.95rem;"><i class="bi bi-percent"></i></span>
+                                <div>
+                                    <div class="small text-muted" style="font-size:.72rem;">Payout %</div>
+                                    <div class="fw-bold" style="font-size:1rem;color:#0f172a;">{{ $commercial['payout_pct'] !== null ? $commercial['payout_pct'].'%' : '—' }}</div>
+                                </div>
                             </div>
                         </div>
-                    @else
-                    <div class="amt-summary-card mb-3">
-                        <div class="amt-summary-grid">
-                            <div class="amt-tile">
-                                <span class="amt-ico is-indigo"><i class="bi bi-percent"></i></span>
+                        <div class="col-6 col-md-3">
+                            <div class="d-flex align-items-center gap-2 p-2 px-3 rounded-3 border" style="background:#eff6ff;border-color:#dbeafe !important;">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:34px;height:34px;background:#dbeafe;color:#2563eb;font-size:.95rem;"><i class="bi bi-wallet2"></i></span>
                                 <div>
-                                    <div class="amt-k">Payout %</div>
-                                    <div class="amt-v">{{ $commercial['payout_pct'] !== null ? $commercial['payout_pct'].'%' : '—' }}</div>
+                                    <div class="small text-muted" style="font-size:.72rem;">Expected Payout</div>
+                                    <div class="fw-bold" style="font-size:1rem;color:#0f172a;">{{ $inr($reconciliation['expected'] ?? 0) }}</div>
                                 </div>
                             </div>
-                            <div class="amt-tile">
-                                <span class="amt-ico is-blue"><i class="bi bi-wallet2"></i></span>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="d-flex align-items-center gap-2 p-2 px-3 rounded-3 border" style="background:#f0fdf4;border-color:#dcfce7 !important;">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:34px;height:34px;background:#dcfce7;color:#059669;font-size:.95rem;"><i class="bi bi-check-circle"></i></span>
                                 <div>
-                                    <div class="amt-k">Expected</div>
-                                    <div class="amt-v">{{ $inr($reconciliation['expected'] ?? 0) }}</div>
+                                    <div class="small text-muted" style="font-size:.72rem;">Paid Amount</div>
+                                    <div class="fw-bold" style="font-size:1rem;color:#059669;">{{ $inr($reconciliation['received'] ?? 0) }}</div>
                                 </div>
                             </div>
-                            <div class="amt-tile">
-                                <span class="amt-ico is-teal"><i class="bi bi-check-circle-fill"></i></span>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="d-flex align-items-center gap-2 p-2 px-3 rounded-3 border" style="background:#fffbeb;border-color:#fef3c7 !important;">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle flex-shrink-0" style="width:34px;height:34px;background:#fef3c7;color:#d97706;font-size:.95rem;"><i class="bi bi-hourglass-split"></i></span>
                                 <div>
-                                    <div class="amt-k">Paid</div>
-                                    <div class="amt-v" style="color:#059669">{{ $inr($reconciliation['received'] ?? 0) }}</div>
-                                </div>
-                            </div>
-                            <div class="amt-tile">
-                                <span class="amt-ico is-amber"><i class="bi bi-hourglass-split"></i></span>
-                                <div>
-                                    <div class="amt-k">Outstanding</div>
-                                    <div class="amt-v" style="color:#d97706">{{ $inr($reconciliation['outstanding'] ?? 0) }}</div>
+                                    <div class="small text-muted" style="font-size:.72rem;">Outstanding</div>
+                                    <div class="fw-bold" style="font-size:1rem;color:#b45309;">{{ $inr($reconciliation['outstanding'] ?? 0) }}</div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div class="border rounded-3 p-3 mb-3" style="background:#f8fafc">
-                        <div class="fw-bold mb-2" style="color:var(--navy)">BM Payout Request</div>
+                    @php
+                        $accLeadType = match (true) {
+                            str_contains($srcRawAcc, 'vrm') => 'vrm',
+                            str_contains($srcRawAcc, 'connector') => 'connector',
+                            default => 'other',
+                        };
+                        $accLeadTypeLabel = match ($accLeadType) {
+                            'vrm' => 'VRM',
+                            'connector' => 'Connector Source',
+                            default => $srcRawAcc !== '' ? ucwords(str_replace('_', ' ', $srcRawAcc)) : '—',
+                        };
+                        $accConnector = is_array(data_get($case?->customer_details, 'connector'))
+                            ? data_get($case?->customer_details, 'connector')
+                            : [];
+                        $accVrmName = $accLeadType === 'vrm'
+                            ? ($case?->lead?->vrmCalls()->with('user:id,name')->latest()->first()?->user?->name
+                                ?? $case?->lead?->creator?->name
+                                ?? '—')
+                            : null;
+                        $accSalesStaff = $case?->owner?->name ?: '—';
+                        $expectedBase = (float) ($reconciliation['expected'] ?? 0);
+                        $payoutSplit = app(\App\Services\Goal\GoalPayoutSplitService::class)->computeSplit($item, $expectedBase);
+                        $sharePct = $payoutSplit['connector_pct'];
+                        $shareAmt = $sharePct !== null ? $payoutSplit['connector_amount'] : null;
+                        $branchShareAmt = $payoutSplit['team_pool'];
+                        $splitMembers = $payoutSplit['members'];
+                    @endphp
+                    <div class="border rounded-3 p-3 mb-3 bg-white">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div class="d-flex align-items-center gap-2 fw-bold" style="color:var(--navy)">
+                                <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width:28px;height:28px;background:#dcfce7;color:#059669;font-size:.85rem;">
+                                    <i class="bi bi-people"></i>
+                                </span>
+                                <span>BM Payout Request</span>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                @php $savedTallyRef = trim((string) data_get($item->workspace_meta, 'tally_reference_no', '')); @endphp
+                                @if($savedTallyRef !== '')
+                                    <span class="status-pill" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">
+                                        <i class="bi bi-hash me-1"></i>Tally Ref: {{ $savedTallyRef }}
+                                    </span>
+                                @endif
+                                <span class="status-pill {{ $accLeadType === 'connector' ? 'warn' : 'ok' }}">{{ $accLeadTypeLabel }}</span>
+                            </div>
+                        </div>
                         @if(!$item->payinCompleted())
                             <div class="small text-muted">Waiting for pay-in to complete. BM is notified only after pay-in is completed.</div>
                         @elseif($item->payoutRequestAwaitingBm())
@@ -906,52 +1134,143 @@
                                     <a href="{{ route('goal.cases.show', $case) }}#bm-payout-request" class="ms-1">Open case</a>
                                 @endif
                             </div>
-                        @elseif($item->payout_request_status === 'Requested')
-                            <div class="row g-2 mb-2">
-                                <div class="col-md-4"><div class="small text-muted">Requested</div><div class="fw-semibold">{{ optional($item->payout_requested_at)->format('d M Y, h:i A') ?: '—' }}</div></div>
-                                <div class="col-md-4"><div class="small text-muted">By</div><div class="fw-semibold">{{ $item->payoutRequester?->name ?: 'BM' }}</div></div>
-                                <div class="col-md-4"><div class="small text-muted">Referral</div>
-                                    <div class="fw-semibold">
-                                        @if($item->referral_pct !== null)
-                                            {{ $item->referral_name ?: 'Referral' }} · {{ rtrim(rtrim(number_format((float)$item->referral_pct,2),'0'),'.') }}%
-                                        @else
-                                            None
-                                        @endif
+                        @elseif($item->payout_request_status === 'Requested' || $item->payoutRequestReleased())
+                            <div class="row g-3 mb-3">
+                                <div class="col-6 col-md-3">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-calendar3 text-muted mt-1"></i>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:.72rem;">Requested On</div>
+                                            <div class="fw-semibold small">{{ optional($item->payout_requested_at)->format('d M Y, h:i A') ?: '—' }}</div>
+                                        </div>
                                     </div>
                                 </div>
-                                @if($item->referral_note || $item->payout_request_note)
-                                    <div class="col-12"><div class="small text-muted">Notes</div><div>{{ $item->payout_request_note ?: $item->referral_note }}</div></div>
-                                @endif
-                            </div>
-                            @if($canApprove)
-                                <button type="button" class="btn btn-sm btn-acc" data-bs-toggle="modal" data-bs-target="#modalReleasePayout">
-                                    Review &amp; Release Payout to Branch
-                                </button>
-                            @else
-                                <div class="small text-muted">Accounts approver permission required to release.</div>
-                            @endif
-                        @elseif($item->payoutRequestReleased())
-                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                                <div>
-                                    <span class="status-pill ok">Released</span>
-                                    <span class="small text-muted ms-1">
-                                        {{ optional($item->payout_released_at)->format('d M Y, h:i A') }}
-                                        @if($item->referral_pct !== null)
-                                            · Referral {{ rtrim(rtrim(number_format((float)$item->referral_pct,2),'0'),'.') }}%
-                                        @endif
-                                    </span>
+                                <div class="col-6 col-md-3">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-person text-muted mt-1"></i>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:.72rem;">Requested By</div>
+                                            <div class="fw-semibold small">{{ $item->payoutRequester?->name ?: 'BM' }}</div>
+                                        </div>
+                                    </div>
                                 </div>
-                                @if($item->isApproved())
-                                    <span class="status-pill ok">Accounts Approved</span>
-                                @endif
+                                <div class="col-6 col-md-3">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-share text-muted mt-1"></i>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:.72rem;">{{ $accLeadType === 'connector' ? 'Connector Share' : 'Payout Share' }}</div>
+                                            <div class="fw-bold small" style="color:#059669">
+                                                @if($sharePct !== null)
+                                                    {{ rtrim(rtrim(number_format($sharePct, 2), '0'), '.') }}%
+                                                    @if($shareAmt !== null) ({{ $inr($shareAmt) }}) @endif
+                                                @else
+                                                    —
+                                                @endif
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <div class="d-flex align-items-start gap-2">
+                                        <i class="bi bi-layers text-muted mt-1"></i>
+                                        <div>
+                                            <div class="small text-muted" style="font-size:.72rem;">Team Revenue Pool</div>
+                                            <div class="fw-bold small">{{ $inr($branchShareAmt) }}</div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
+
+                            @if(!empty($splitMembers))
+                                <div class="border rounded-3 overflow-hidden mb-3">
+                                    <div class="px-3 py-2 small fw-semibold d-flex align-items-center gap-2" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
+                                        <i class="bi bi-people"></i>
+                                        <span><strong>Team Revenue Split</strong> <span class="fw-normal text-muted">(Equal Split — Recorded on Payout Completion)</span></span>
+                                    </div>
+                                    <div class="p-2 px-3 bg-white d-flex flex-wrap gap-3 small">
+                                        @foreach($splitMembers as $sm)
+                                            <div class="d-inline-flex align-items-center gap-2">
+                                                <span class="badge rounded-pill" style="background:#f1f5f9;color:#334155;font-weight:700;">{{ $sm['role'] }}</span>
+                                                <strong style="color:#0f172a;">{{ $sm['name'] }}</strong>
+                                                <span class="text-muted">· {{ rtrim(rtrim(number_format($sm['share_pct'], 2), '0'), '.') }}%</span>
+                                                <strong style="color:#059669">{{ $inr($sm['amount']) }}</strong>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if($accLeadType === 'connector')
+                                <div class="border rounded-3 p-3 mb-2" style="background:#f8fafc;">
+                                    <div class="small fw-bold mb-2 d-flex align-items-center gap-2" style="color:#0f172a;">
+                                        <i class="bi bi-person-vcard text-secondary"></i>
+                                        <span>Payee — Connector Details</span>
+                                    </div>
+                                    <div class="row g-2 small">
+                                        <div class="col-md-4"><span class="text-muted">Name:</span> <strong>{{ trim((string) ($accConnector['name'] ?? $item->referral_name ?? '')) ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Phone:</span> <strong>{{ trim((string) ($accConnector['phone'] ?? '')) ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Email:</span> <strong>{{ trim((string) ($accConnector['email'] ?? '')) ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Bank:</span> <strong>{{ trim((string) ($accConnector['bank_name'] ?? '')) ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">Account No:</span> <strong>{{ trim((string) ($accConnector['account_number'] ?? '')) ?: '—' }}</strong></div>
+                                        <div class="col-md-4"><span class="text-muted">IFSC:</span> <strong>{{ trim((string) ($accConnector['ifsc'] ?? '')) ?: '—' }}</strong>@if(!empty($accConnector['bank_branch'])) · {{ $accConnector['bank_branch'] }}@endif</div>
+                                    </div>
+                                </div>
+                            @elseif($accLeadType === 'vrm')
+                                <div class="border rounded-3 p-3 mb-2" style="background:#f8fafc;">
+                                    <div class="small fw-bold mb-2 d-flex align-items-center gap-2" style="color:#0f172a;">
+                                        <i class="bi bi-headset text-secondary"></i>
+                                        <span>Payee — VRM &amp; Sales Staff</span>
+                                    </div>
+                                    <div class="row g-2 small">
+                                        <div class="col-md-6"><span class="text-muted">VRM Name:</span> <strong>{{ $accVrmName ?: '—' }}</strong></div>
+                                        <div class="col-md-6"><span class="text-muted">Sales Staff Name:</span> <strong>{{ $accSalesStaff }}</strong></div>
+                                    </div>
+                                </div>
+                            @elseif($item->referral_name)
+                                <div class="border rounded-3 p-2 px-3 mb-2 small" style="background:#f8fafc;">
+                                    <span class="text-muted">Payee:</span> <strong>{{ $item->referral_name }}</strong>
+                                </div>
+                            @endif
+
+                            @if($item->referral_note || $item->payout_request_note)
+                                <div class="row g-2 small mb-2">
+                                    @if($item->referral_note)
+                                        <div class="col-md-6"><span class="text-muted">Note:</span> {{ $item->referral_note }}</div>
+                                    @endif
+                                    @if($item->payout_request_note)
+                                        <div class="col-md-6"><span class="text-muted">Message to Accounts:</span> {{ $item->payout_request_note }}</div>
+                                    @endif
+                                </div>
+                            @endif
+
+                            @if($item->payout_request_status === 'Requested')
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2">
+                                    @if($canApprove)
+                                        <button type="button" class="btn btn-acc px-3" data-bs-toggle="modal" data-bs-target="#modalReleasePayout">
+                                            <i class="bi bi-currency-rupee me-1"></i> Review &amp; Release Payout to Branch
+                                        </button>
+                                    @else
+                                        <div class="small text-muted">Accounts approver permission required to release.</div>
+                                    @endif
+                                </div>
+                            @else
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                                    <div>
+                                        <span class="status-pill ok">Released</span>
+                                        <span class="small text-muted ms-1">{{ optional($item->payout_released_at)->format('d M Y, h:i A') }}</span>
+                                    </div>
+                                    @if($item->isApproved())
+                                        <span class="status-pill ok">Accounts Approved</span>
+                                    @endif
+                                </div>
+                            @endif
                         @endif
                     </div>
 
                     @if(($payout?->receipts ?? collect())->count())
                         <div class="table-responsive mb-3">
                             <table class="table table-sm table-ws align-middle">
-                                <thead><tr><th>#</th><th>Amount</th><th>Date</th><th>Reference</th><th>Mode</th></tr></thead>
+                                <thead><tr><th>#</th><th>Amount</th><th>Date</th><th>Tally Reference No.</th><th>Mode</th></tr></thead>
                                 <tbody>
                                 @foreach($payout->receipts as $i => $r)
                                     <tr>
@@ -979,8 +1298,8 @@
                                 <input type="text" name="received_on" class="form-control js-datepicker" required placeholder="dd-mm-yyyy" autocomplete="off" value="{{ now()->toDateString() }}">
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label">Reference</label>
-                                <input type="text" name="reference" class="form-control" maxlength="100">
+                                <label class="form-label">Tally Reference Number</label>
+                                <input type="text" name="reference" class="form-control" maxlength="100" value="{{ old('reference', data_get($item->workspace_meta, 'tally_reference_no', '')) }}" placeholder="Enter Tally reference number">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Mode</label>
@@ -1011,14 +1330,17 @@
                     @elseif($payout?->status === 'Paid')
                         <div class="alert alert-success mb-0">Payout completed.</div>
                     @else
-                        <div class="alert alert-light border mb-0">
-                            Payout recording unlocks when status is Eligible/Processing (current: {{ $payout?->status ?: '—' }}).
-                            Requires: PMS verified · Pay-in completed · BM payout request · Accounts release.
+                        <div class="d-flex align-items-center gap-2 p-2 px-3 rounded-3 small mb-0" style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;">
+                            <i class="bi bi-info-circle-fill text-primary"></i>
+                            <span>
+                                Payout recording unlocks when status is Eligible/Processing (current: {{ $payout?->status ?: '—' }}).
+                                Requires: PMS verified · Pay-in completed · BM payout request · Accounts release.
+                            </span>
                         </div>
-                    @endif
                     @endif
                 </div>
             </section>
+            @endif
 
         </div>
 
@@ -1307,27 +1629,237 @@
     </div>
 </div>
 
+<style>
+#modalEditPayoutTerms .input-group > .form-control{
+    border:1px solid #cbd5e1 !important;
+    border-radius:8px !important;
+}
+#modalEditPayoutTerms .input-group > .form-control:not(:last-child){
+    border-top-right-radius:0 !important;
+    border-bottom-right-radius:0 !important;
+    border-right:0 !important;
+}
+#modalEditPayoutTerms .input-group > .form-control:not(:first-child){
+    border-top-left-radius:0 !important;
+    border-bottom-left-radius:0 !important;
+    border-left:0 !important;
+}
+#modalEditPayoutTerms .input-group > .input-group-text{
+    border:1px solid #cbd5e1 !important;
+    background:#f8fafc !important;
+    color:#475569 !important;
+    padding:0 11px !important;
+    min-width:36px;
+    justify-content:center;
+}
+#modalEditPayoutTerms .input-group > .input-group-text:last-child{
+    border-top-left-radius:0 !important;
+    border-bottom-left-radius:0 !important;
+    border-top-right-radius:8px !important;
+    border-bottom-right-radius:8px !important;
+}
+#modalEditPayoutTerms .input-group > .input-group-text:first-child{
+    border-top-right-radius:0 !important;
+    border-bottom-right-radius:0 !important;
+    border-top-left-radius:8px !important;
+    border-bottom-left-radius:8px !important;
+}
+</style>
+<div class="modal fade" id="modalEditPayoutTerms" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:560px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <form method="POST" action="{{ route('goal.accounts.payout-terms', $item) }}" id="formEditPayoutTerms">
+                @csrf
+                <div class="modal-header border-bottom px-4 py-3" style="background:#f8fafc;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width:32px;height:32px;background:#dcfce7;color:#059669;font-size:.95rem;">
+                            <i class="bi bi-sliders2"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title mb-0 fw-bold" style="font-size:1rem;color:#0f172a;">Add / Update Payout Details</h5>
+                            <div class="text-muted" style="font-size:.75rem;">Configure payout rate and team shares.</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    @php
+                        $cleanPct = fn ($v) => ($v !== null && $v !== '') ? rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.') : '';
+                    @endphp
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1" for="editPayoutPct" style="color:#334155;">Payout % <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <input type="text" inputmode="decimal" autocomplete="off" name="payout_pct" id="editPayoutPct"
+                                       class="form-control js-num-only" required
+                                       value="{{ old('payout_pct', $cleanPct($commercial['payout_pct'] ?? null)) }}" placeholder="e.g. 1.5">
+                                <span class="input-group-text bg-light text-muted fw-semibold">%</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1" for="editExpectedPayout" style="color:#334155;">Expected Payout <span class="text-muted fw-normal">(Auto)</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light text-muted fw-semibold">₹</span>
+                                <input type="text" name="expected_amount" id="editExpectedPayout"
+                                       class="form-control" readonly tabindex="-1"
+                                       style="background:#f8fafc;color:#475569;cursor:not-allowed;"
+                                       value="{{ old('expected_amount', number_format((float) ($reconciliation['expected'] ?? 0), 2, '.', '')) }}" placeholder="0.00">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1" for="editReferralPct" style="color:#334155;">{{ ($accLeadType ?? '') === 'connector' ? 'Connector Share %' : 'Share %' }}</label>
+                            <div class="input-group">
+                                <input type="text" inputmode="decimal" autocomplete="off" name="referral_pct" id="editReferralPct"
+                                       class="form-control js-num-only"
+                                       value="{{ old('referral_pct', $cleanPct($item->referral_pct ?? null)) }}" placeholder="0">
+                                <span class="input-group-text bg-light text-muted fw-semibold">%</span>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small mb-1" for="editReferralNote" style="color:#334155;">Note <span class="text-muted fw-normal">(Optional)</span></label>
+                            <input type="text" name="referral_note" id="editReferralNote" class="form-control" maxlength="2000"
+                                   value="{{ old('referral_note', $item->referral_note ?? '') }}" placeholder="Optional note">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold small mb-1" for="editTallyRefNo" style="color:#334155;">Tally Reference Number</label>
+                            <input type="text" name="tally_reference_no" id="editTallyRefNo" class="form-control" maxlength="120"
+                                   value="{{ old('tally_reference_no', data_get($item->workspace_meta, 'tally_reference_no', '')) }}" placeholder="Enter Tally reference number">
+                        </div>
+                        @if(!empty($splitMembers))
+                            <div class="col-12">
+                                <div class="border rounded-3 overflow-hidden" style="border-color:#d1fae5 !important;">
+                                    <div class="px-3 py-2 small fw-semibold d-flex align-items-center justify-content-between" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
+                                        <span><i class="bi bi-people me-1"></i> Team Shares (BM / Sales / VRM)</span>
+                                        <span class="fw-normal" style="font-size:.72rem;color:#047857;">% of Expected Payout</span>
+                                    </div>
+                                    <div class="p-3 bg-white d-flex flex-column gap-2">
+                                        @foreach($splitMembers as $sm)
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <div class="d-flex align-items-center gap-2 small">
+                                                    <span class="badge rounded-pill" style="background:#f1f5f9;color:#334155;font-weight:700;padding:4px 8px;">{{ $sm['role'] }}</span>
+                                                    <strong style="color:#0f172a;">{{ $sm['name'] }}</strong>
+                                                </div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="input-group input-group-sm" style="width:112px;">
+                                                        <input type="text" inputmode="decimal" autocomplete="off"
+                                                               name="member_shares[{{ $sm['user_id'] }}]"
+                                                               class="form-control js-num-only js-member-share-pct"
+                                                               data-uid="{{ $sm['user_id'] }}"
+                                                               value="{{ old('member_shares.'.$sm['user_id'], $cleanPct($sm['share_pct'])) }}"
+                                                               placeholder="0">
+                                                        <span class="input-group-text bg-light text-muted fw-semibold">%</span>
+                                                    </div>
+                                                    <span class="small fw-bold js-member-share-amt" data-uid="{{ $sm['user_id'] }}" style="min-width:90px;text-align:right;color:#059669;">
+                                                        {{ $inr($sm['amount']) }}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3" style="background:#f8fafc;">
+                    <button type="button" class="btn btn-outline-secondary px-3" style="border-radius:8px;font-weight:600;" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn px-4 text-white" style="background:#059669;border-color:#059669;border-radius:8px;font-weight:600;">
+                        <i class="bi bi-check2-circle me-1"></i> Save Payout Details
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const pctEl = document.getElementById('editPayoutPct');
+    const amtEl = document.getElementById('editExpectedPayout');
+    const baseLoan = {{ (float) ($disb?->amount ?? $loanAmount ?? 0) }};
+    function sanitizeDecimalInput(el) {
+        let v = String(el.value || '').replace(/[^0-9.]/g, '');
+        const parts = v.split('.');
+        if (parts.length > 2) v = parts[0] + '.' + parts.slice(1).join('');
+        if (parts.length === 2 && parts[1].length > 2) v = parts[0] + '.' + parts[1].slice(0, 2);
+        if (el.value !== v) el.value = v;
+    }
+    function refreshMemberSharePreviews() {
+        const expected = parseFloat(String(amtEl?.value || '0').replace(/,/g, '')) || 0;
+        document.querySelectorAll('.js-member-share-pct').forEach(function (inp) {
+            const uid = inp.getAttribute('data-uid');
+            const p = parseFloat(inp.value) || 0;
+            const out = document.querySelector('.js-member-share-amt[data-uid="' + uid + '"]');
+            if (out) {
+                const v = (expected * p / 100);
+                out.textContent = '₹ ' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            }
+        });
+    }
+    document.querySelectorAll('#modalEditPayoutTerms .js-num-only').forEach(function (el) {
+        el.addEventListener('input', function () {
+            sanitizeDecimalInput(el);
+            if (el === pctEl && amtEl && baseLoan > 0) {
+                const p = parseFloat(pctEl.value);
+                amtEl.value = (isFinite(p) && p >= 0) ? (baseLoan * p / 100).toFixed(2) : '0.00';
+            }
+            refreshMemberSharePreviews();
+        });
+    });
+});
+</script>
+
 <div class="modal fade" id="modalReleasePayout" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:500px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
             <form method="POST" action="{{ route('goal.accounts.payout-release', $item) }}">
                 @csrf
                 <input type="hidden" name="confirm" value="1">
-                <div class="modal-header"><h5 class="modal-title">Release Payout to Branch</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-                <div class="modal-body">
-                    <p class="mb-2">Confirm BM payout request and release payout eligibility for this case.</p>
-                    @if($item->referral_pct !== null)
-                        <div class="alert alert-light border small">
-                            Referral: <strong>{{ $item->referral_name ?: '—' }}</strong>
-                            · {{ rtrim(rtrim(number_format((float)$item->referral_pct, 2), '0'), '.') }}%
+                <div class="modal-header border-bottom px-4 py-3" style="background:#f8fafc;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width:34px;height:34px;background:#dcfce7;color:#059669;font-size:1rem;">
+                            <i class="bi bi-send-check"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title mb-0 fw-bold" style="font-size:1rem;color:#0f172a;">Release Payout to Branch</h5>
+                            <div class="text-muted" style="font-size:.75rem;">Confirm BM payout request and unlock payout recording.</div>
                         </div>
-                    @endif
-                    <label class="form-label">Accounts note (optional)</label>
-                    <textarea name="release_note" class="form-control" rows="2" placeholder="Checked and approved for branch payout"></textarea>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-outline-acc" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-acc">Confirm Release</button>
+                <div class="modal-body px-4 py-3">
+                    <div class="p-3 rounded-3 mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0;">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+                            <div>
+                                <div class="small text-muted" style="font-size:.72rem;">Expected Payout</div>
+                                <div class="fw-bold" style="font-size:1.05rem;color:#065f46;">{{ $inr($reconciliation['expected'] ?? 0) }}</div>
+                            </div>
+                            @if($item->referral_pct !== null)
+                                <div class="text-end">
+                                    <div class="small text-muted" style="font-size:.72rem;">{{ ($accLeadType ?? '') === 'connector' ? 'Connector Share' : 'Payout Share' }}</div>
+                                    <div class="fw-semibold small" style="color:#0f172a;">
+                                        {{ $item->referral_name ?: '—' }}
+                                        <span class="badge rounded-pill ms-1" style="background:#dcfce7;color:#047857;font-weight:700;">
+                                            {{ rtrim(rtrim(number_format((float)$item->referral_pct, 2), '0'), '.') }}%
+                                        </span>
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label fw-semibold small mb-1" for="releaseNoteInput" style="color:#334155;">
+                            Accounts Note <span class="text-muted fw-normal">(Optional)</span>
+                        </label>
+                        <textarea name="release_note" id="releaseNoteInput" class="form-control" rows="3"
+                                  style="border-radius:10px;border-color:#cbd5e1;"
+                                  placeholder="Checked and approved for branch payout"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3" style="background:#f8fafc;">
+                    <button type="button" class="btn btn-outline-secondary px-3" style="border-radius:8px;font-weight:600;" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn px-4 text-white" style="background:#059669;border-color:#059669;border-radius:8px;font-weight:600;">
+                        <i class="bi bi-check2-circle me-1"></i> Confirm Release
+                    </button>
                 </div>
             </form>
         </div>

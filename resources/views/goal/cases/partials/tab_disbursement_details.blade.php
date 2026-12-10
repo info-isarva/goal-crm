@@ -20,7 +20,8 @@
         ?: ''
     ));
     $defaultPayin = \App\Services\Goal\GoalCommercialRates::payinPct();
-    $defaultPayout = \App\Services\Goal\GoalCommercialRates::payoutPct();
+    $isDirectCase = $case->isDirectSource();
+    $defaultPayout = $isDirectCase ? 0 : \App\Services\Goal\GoalCommercialRates::payoutPct();
     $fmtTs = function ($value) {
         if (! $value) {
             return '—';
@@ -957,7 +958,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
         ? \App\Helpers\MoneyFormatter::formatIndian((float) $modalAmountRaw, 2)
         : '';
     $modalPayin = $disb['payin_pct'] ?? $defaultPayin;
-    $modalPayout = $disb['payout_pct'] ?? $defaultPayout;
+    $modalPayout = $isDirectCase ? 0 : ($disb['payout_pct'] ?? $defaultPayout);
     $modalDate = $disb['disbursed_on'] ?? now()->toDateString();
     $modalNote = $disb['note'] ?? '';
 @endphp
@@ -1032,8 +1033,8 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="cwDisbPayout">Payout % <span class="text-danger">*</span></label>
-                        <input type="text" name="payout_pct" id="cwDisbPayout" class="form-control js-cw-disb-calc js-cw-num-only" required inputmode="decimal" autocomplete="off" value="{{ $modalPayout }}" placeholder="0.00">
-                        <div class="form-text">Default policy {{ $defaultPayout }}%</div>
+                        <input type="text" name="payout_pct" id="cwDisbPayout" class="form-control js-cw-disb-calc {{ $isDirectCase ? '' : 'js-cw-num-only' }}" required inputmode="decimal" autocomplete="off" value="{{ $modalPayout }}" placeholder="0.00" {{ $isDirectCase ? 'readonly style=background:#f8fafc;cursor:not-allowed;' : '' }}>
+                        <div class="form-text">{{ $isDirectCase ? 'Direct Source — No payout (0%)' : 'Default policy '.$defaultPayout.'%' }}</div>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="cwDisbNote">Note <span class="text-muted fw-semibold">(optional)</span></label>

@@ -154,7 +154,9 @@ class GoalBranchMisService
         if ($this->blank($mis['payin_pct'] ?? null)) {
             $mis['payin_pct'] = GoalCommercialRates::payinPct();
         }
-        if ($this->blank($mis['payout_pct'] ?? null)) {
+        if ($case->isDirectSource()) {
+            $mis['payout_pct'] = 0;
+        } elseif ($this->blank($mis['payout_pct'] ?? null)) {
             $mis['payout_pct'] = GoalCommercialRates::payoutPct();
         }
 

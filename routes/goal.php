@@ -210,6 +210,7 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::post('accounts/{item}/payin-receipts', [GoalAccountsController::class, 'storePayinReceipt'])->name('accounts.payin-receipts.store');
     Route::post('accounts/{item}/payout-request', [GoalAccountsController::class, 'submitPayoutRequest'])->name('accounts.payout-request');
     Route::post('accounts/{item}/payout-release', [GoalAccountsController::class, 'releasePayoutRequest'])->name('accounts.payout-release');
+    Route::post('accounts/{item}/payout-terms', [GoalAccountsController::class, 'updatePayoutTerms'])->name('accounts.payout-terms');
     Route::get('accounts/{item}/documents/bank-invoice', [GoalAccountsController::class, 'downloadBankInvoice'])->name('accounts.documents.bank-invoice');
     Route::get('accounts/{item}/documents/company-attachment', [GoalAccountsController::class, 'downloadCompanyAttachment'])->name('accounts.documents.company-attachment');
     Route::get('accounts/{item}/documents/payin/{receipt}', [GoalAccountsController::class, 'downloadPayinDocument'])->name('accounts.documents.payin');

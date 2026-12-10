@@ -80,7 +80,7 @@
         'Pending Approval', 'PMS Review Progress', 'Awaiting BM Payout Request', 'Awaiting Accounts Release' => 'query',
         'Ready for Login', 'Bank Login' => 'login',
         'Bank Query', 'Processing', 'Accounts In Progress', 'Accounts Queue', 'Accounts · Company Invoice Sent', 'Pay-in Partial', 'Payout Processing' => 'process',
-        'Sanctioned', 'Verified', 'Payout Eligible', 'Payout Completed', 'Accounts Released Payout' => 'ok',
+        'Sanctioned', 'Verified', 'Payout Eligible', 'Payout Completed', 'Accounts Released Payout', 'Completed (No Payout)', 'Case Completed' => 'ok',
         'Disbursed', 'PMS' => 'done',
         'Rejected', 'Closed', 'Reco Rejected', 'PMS Rejected' => 'bad',
         default => 'draft',

@@ -97,6 +97,7 @@ class GoalPayoutController extends Controller
         $payout->load([
             'loanCase.orgUnit',
             'loanCase.owner',
+            'loanCase.lead',
             'disbursement.verifier',
             'disbursement.accountsItem',
             'receipts',
@@ -110,10 +111,13 @@ class GoalPayoutController extends Controller
         $ageingDays = $this->board->ageingDays($payout);
         $canReceipt = auth()->user()?->hasCrmPermission('record_receipt_guard') ?? false;
         $canApprove = auth()->user()?->hasCrmPermission('accounts_approve_guard') ?? false;
+        $payoutSplit = $accountsItem
+            ? app(\App\Services\Goal\GoalPayoutSplitService::class)->computeSplit($accountsItem, (float) ($reconciliation['expected'] ?? 0))
+            : null;
 
         return view('goal.payouts.show', compact(
             'payout', 'confirmations', 'reconciliation', 'activity', 'accountsItem',
-            'ageingDays', 'canReceipt', 'canApprove'
+            'ageingDays', 'canReceipt', 'canApprove', 'payoutSplit'
         ));
     }
 

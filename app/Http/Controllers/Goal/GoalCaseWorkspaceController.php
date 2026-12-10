@@ -554,7 +554,7 @@ class GoalCaseWorkspaceController extends Controller
 
         $amount = round((float) $data['amount'], 2);
         $payinPct = round((float) $data['payin_pct'], 4);
-        $payoutPct = round((float) $data['payout_pct'], 4);
+        $payoutPct = $case->isDirectSource() ? 0.0 : round((float) $data['payout_pct'], 4);
         $payinAmt = round($amount * ($payinPct / 100), 2);
         $payoutAmt = round($amount * ($payoutPct / 100), 2);
         $net = round($payinAmt - $payoutAmt, 2);
