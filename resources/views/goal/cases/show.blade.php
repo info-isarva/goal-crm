@@ -154,6 +154,17 @@
     display:inline-flex;align-items:center;padding:.2rem .65rem;border-radius:999px;
     font-size:.72rem;font-weight:700;background:#FFF7ED;color:#C2410C;border:1px solid #FED7AA;
 }
+.cw-page .cw-pane-source-bar{
+    display:flex;align-items:center;justify-content:flex-end;margin-bottom:.6rem;
+}
+.cw-page .cw-source-badge{
+    display:inline-flex;align-items:center;gap:6px;padding:.28rem .75rem;border-radius:999px;
+    font-size:.75rem;font-weight:700;letter-spacing:.01em;border:1px solid transparent;
+}
+.cw-page .cw-source-badge.is-direct{background:#ecfdf5;color:#047857;border-color:#a7f3d0}
+.cw-page .cw-source-badge.is-vrm{background:#eef2ff;color:#4338ca;border-color:#c7d2fe}
+.cw-page .cw-source-badge.is-connector{background:#fffbeb;color:#b45309;border-color:#fde68a}
+.cw-page .cw-source-badge.is-default{background:#f1f5f9;color:#334155;border-color:#cbd5e1}
 .cw-page .cw-hero{
     display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:16px 20px;margin-bottom:1.1rem;
 }
@@ -1919,6 +1930,30 @@
             </button>
         @endforeach
     </div>
+
+    @if($caseSourceLabel && $caseSourceLabel !== '—')
+        @php
+            $srcLower = strtolower((string) $caseSourceLabel);
+            $srcBadgeClass = match (true) {
+                str_contains($srcLower, 'direct') => 'is-direct',
+                str_contains($srcLower, 'vrm') => 'is-vrm',
+                str_contains($srcLower, 'connector') => 'is-connector',
+                default => 'is-default',
+            };
+            $srcBadgeIcon = match ($srcBadgeClass) {
+                'is-direct' => 'bi-person-check',
+                'is-vrm' => 'bi-headset',
+                'is-connector' => 'bi-person-vcard',
+                default => 'bi-diagram-3',
+            };
+        @endphp
+        <div class="cw-pane-source-bar">
+            <span class="cw-source-badge {{ $srcBadgeClass }}">
+                <i class="bi {{ $srcBadgeIcon }}"></i>
+                <span>Source Type: {{ $caseSourceLabel }}</span>
+            </span>
+        </div>
+    @endif
 
     {{-- ===================== OVERVIEW ===================== --}}
     @php

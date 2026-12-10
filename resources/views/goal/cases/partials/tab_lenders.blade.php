@@ -181,16 +181,30 @@
                                 <span class="cw-login-added"><i class="bi bi-check2"></i> Added</span>
                             @endif
                             @if($canEdit && ! $disbLocked)
-                                <button type="button"
-                                        class="cw-login-edit"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#cwBankLoginIdModal"
-                                        data-login-id-action="{{ route('goal.bank-applications.login-id', $ba) }}"
-                                        data-login-id="{{ $ba->application_ref }}"
-                                        data-lender-name="{{ $ba->lender_name }}"
-                                        title="{{ $hasLoginId ? 'Edit Login ID' : 'Add Login ID' }}">
-                                    <i class="bi bi-pencil"></i>
-                                </button>
+                                @if($hasLoginId)
+                                    <button type="button"
+                                            class="cw-login-edit"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#cwBankLoginIdModal"
+                                            data-login-id-action="{{ route('goal.bank-applications.login-id', $ba) }}"
+                                            data-login-id="{{ $ba->application_ref }}"
+                                            data-lender-name="{{ $ba->lender_name }}"
+                                            title="Edit Login ID">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                @else
+                                    <button type="button"
+                                            class="btn btn-sm d-inline-flex align-items-center gap-1"
+                                            style="background:var(--theme-primary,#0f766e);color:#fff;border:0;border-radius:8px;padding:4px 12px;font-size:.76rem;font-weight:700;"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#cwBankLoginIdModal"
+                                            data-login-id-action="{{ route('goal.bank-applications.login-id', $ba) }}"
+                                            data-login-id=""
+                                            data-lender-name="{{ $ba->lender_name }}"
+                                            title="Add Login ID">
+                                        <i class="bi bi-plus-lg"></i> Add Login ID
+                                    </button>
+                                @endif
                             @endif
                         </div>
                         <div class="cw-login-bar-right">
