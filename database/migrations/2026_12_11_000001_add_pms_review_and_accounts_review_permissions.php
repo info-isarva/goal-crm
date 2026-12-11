@@ -119,6 +119,35 @@ return new class extends Migration
                 }
             }
         }
+
+        // Also sync users.crm_page_right JSON for existing users who have view_loan_cases_guard
+        // (excluding PMS=13 and Accounts=14 roles) so permissions take effect immediately.
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'crm_page_right')) {
+            $newGuards = ['pms_review_guard', 'accounts_review_guard'];
+            $hasUserRoleType = Schema::hasColumn('users', 'crm_role_type');
+
+            $usersQuery = DB::table('users')->select(['id', 'crm_page_right']);
+            if ($hasUserRoleType) {
+                $usersQuery->whereNotIn('crm_role_type', [13, 14]);
+            }
+
+            foreach ($usersQuery->cursor() as $user) {
+                $rights = json_decode($user->crm_page_right ?? '[]', true);
+                if (! is_array($rights) || in_array('all', $rights, true)) {
+                    continue;
+                }
+                if (! in_array('view_loan_cases_guard', $rights, true)) {
+                    continue;
+                }
+
+                $updated = array_values(array_unique(array_merge($rights, $newGuards)));
+                if (count($updated) !== count($rights)) {
+                    DB::table('users')
+                        ->where('id', $user->id)
+                        ->update(['crm_page_right' => json_encode($updated)]);
+                }
+            }
+        }
     }
 
     public function down(): void
