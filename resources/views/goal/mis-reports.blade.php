@@ -472,8 +472,11 @@
             border-radius: 0 0 14px 14px !important;
         }
         .mis-layout #misReportGrid .mis-card:hover {
-            background: #f8fafc !important;
+            background: #f0fdf4 !important;
             transform: none !important;
+        }
+        .mis-layout #misReportGrid .mis-row-link:hover .mis-card-title {
+            color: #059669 !important;
         }
         .mis-layout #misReportGrid .mis-card-top {
             flex: 1;
