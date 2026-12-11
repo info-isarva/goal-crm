@@ -149,8 +149,9 @@
                 <div>
                     Accounts released payout
                     <span>{{ optional($acc->payout_released_at)->format('d M Y, h:i A') ?: '—' }}</span>
-                    @if($acc->referral_pct !== null)
-                        · {{ $leadType === 'connector' ? 'Connector' : 'Payout' }} {{ $pctFmt($acc->referral_pct) }}
+                    @php $shownPayoutPct = $commercial['payout_pct'] ?? $acc->referral_pct; @endphp
+                    @if($shownPayoutPct !== null)
+                        · {{ $leadType === 'connector' ? 'Connector' : 'Payout' }} {{ $pctFmt($shownPayoutPct) }}
                         @if($acc->referral_name) ({{ $acc->referral_name }}) @endif
                     @endif
                 </div>
@@ -161,22 +162,43 @@
                 <div>
                     Request sent {{ optional($acc->payout_requested_at)->format('d M Y, h:i A') ?: '—' }}
                     by {{ $acc->payoutRequester?->name ?: 'BM' }}. Waiting for Accounts release.
-                    @if($acc->referral_pct !== null)
-                        <span>{{ $leadType === 'connector' ? 'Connector' : 'Payout' }}: {{ $acc->referral_name ?: '—' }} · {{ $pctFmt($acc->referral_pct) }}</span>
+                    @php $shownReqPct = $commercial['payout_pct'] ?? $acc->referral_pct; @endphp
+                    @if($shownReqPct !== null)
+                        <span>{{ $leadType === 'connector' ? 'Connector' : 'Payout' }}: {{ $acc->referral_name ?: '—' }} · {{ $pctFmt($shownReqPct) }}</span>
                     @endif
                 </div>
             </div>
         @elseif($canRaisePayout)
+            @if($acc->payout_request_status === 'Rejected')
+                <div class="bm-pr-note mb-2" style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;">
+                    <i class="bi bi-x-octagon-fill text-danger"></i>
+                    <div>
+                        <strong>Payout request rejected by Accounts.</strong>
+                        @if(filled(data_get($acc->workspace_meta, 'payout_reject_reason')))
+                            <span>Reason: {{ data_get($acc->workspace_meta, 'payout_reject_reason') }}</span>
+                        @endif
+                        <span>Please review and resubmit below.</span>
+                    </div>
+                </div>
+            @endif
             <form method="POST" action="{{ route('goal.accounts.payout-request', $acc) }}" class="bm-pr-form">
                 @csrf
                 @if($leadType === 'connector')
                     <input type="hidden" name="referral_name" value="{{ old('referral_name', $acc->referral_name ?: trim((string) ($connectorDetails['name'] ?? ''))) }}">
                 @endif
                 <div class="bm-pr-fields">
-                    <div class="bm-pr-field pct" style="min-width:120px;">
-                        <label for="bm-ref-pct-{{ $acc->id }}">{{ $leadType === 'connector' ? 'Connector %' : 'Payout %' }}</label>
-                        <input id="bm-ref-pct-{{ $acc->id }}" type="number" step="0.01" min="0" max="100" name="referral_pct"
-                               value="{{ old('referral_pct', $acc->referral_pct) }}" placeholder="0">
+                    @php
+                        $maxPayinPct = isset($commercial['payin_pct']) && (float) $commercial['payin_pct'] > 0
+                            ? (float) $commercial['payin_pct']
+                            : 100;
+                        $defaultConnPct = $acc->referral_pct !== null
+                            ? $acc->referral_pct
+                            : ($commercial['payout_pct'] ?? null);
+                    @endphp
+                    <div class="bm-pr-field pct" style="min-width:140px;">
+                        <label for="bm-ref-pct-{{ $acc->id }}">{{ $leadType === 'connector' ? 'Connector %' : 'Payout %' }} <em>(Max {{ rtrim(rtrim(number_format($maxPayinPct, 2), '0'), '.') }}%)</em></label>
+                        <input id="bm-ref-pct-{{ $acc->id }}" type="number" step="0.01" min="0" max="{{ $maxPayinPct }}" name="referral_pct"
+                               value="{{ old('referral_pct', $defaultConnPct) }}" placeholder="0">
                     </div>
                     <div class="bm-pr-field grow">
                         <label for="bm-ref-note-{{ $acc->id }}">Note <em>(optional)</em></label>

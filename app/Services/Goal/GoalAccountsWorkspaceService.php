@@ -667,6 +667,32 @@ class GoalAccountsWorkspaceService
             'updated_by' => $actor->id,
         ]);
 
+        // Clear any prior rejection metadata on resubmission
+        $metaClear = is_array($item->workspace_meta) ? $item->workspace_meta : [];
+        if (isset($metaClear['payout_reject_reason'])) {
+            unset($metaClear['payout_reject_reason'], $metaClear['payout_rejected_at'], $metaClear['payout_rejected_by']);
+            $item->workspace_meta = $metaClear;
+            $item->save();
+        }
+
+        // Sync Connector % -> Payout %, Expected Payout, and Net Revenue when BM raises request
+        $item->loadMissing(['loanCase', 'disbursement', 'payout']);
+        if ($referralPct !== null && $item->loanCase && ! $item->loanCase->isNoPayoutSource()) {
+            $baseLoan = (float) ($item->disbursement?->amount ?? $item->loanCase->sanctioned_amount ?? $item->loanCase->loan_amount ?? 0);
+            $expected = round($baseLoan * ($referralPct / 100), 2);
+            $mis = is_array($item->loanCase->branch_mis) ? $item->loanCase->branch_mis : [];
+            $mis['payout_pct'] = $referralPct;
+            $mis['payout_amt'] = $expected;
+            $mis['payout_amount'] = $expected;
+            $item->loanCase->branch_mis = app(\App\Services\Goal\GoalBranchMisService::class)->apply($item->loanCase, $mis);
+            $item->loanCase->save();
+
+            if ($item->payout && $item->payout->status !== 'Paid') {
+                $item->payout->expected_amount = $expected;
+                $item->payout->save();
+            }
+        }
+
         $item = $item->fresh(['loanCase', 'payoutRequester']);
         if ($item->loanCase) {
             GoalAuditService::recordFinancial(
@@ -707,6 +733,62 @@ class GoalAccountsWorkspaceService
             }
 
             app(Pd01Service::class)->refreshPayoutEligibility($item->loanCase);
+        }
+
+        return $item;
+    }
+
+    public function rejectPayoutRequest(GoalAccountsItem $item, string $reason, User $actor): GoalAccountsItem
+    {
+        if ($item->payoutRequestReleased()) {
+            throw ValidationException::withMessages([
+                'reject_reason' => 'Payout is already released and cannot be rejected.',
+            ]);
+        }
+
+        $reason = trim($reason);
+        $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
+        $meta['payout_reject_reason'] = $reason;
+        $meta['payout_rejected_at'] = now()->toDateTimeString();
+        $meta['payout_rejected_by'] = $actor->id;
+
+        $item->update([
+            'payout_request_status' => 'Rejected',
+            'workspace_meta' => $meta,
+            'updated_by' => $actor->id,
+        ]);
+
+        $item = $item->fresh(['loanCase', 'payoutRequester']);
+        if ($item->loanCase) {
+            GoalAuditService::recordFinancial(
+                $item->loanCase,
+                GoalAuditService::TYPE_ACCOUNTS,
+                'BM payout request rejected',
+                $item,
+                $actor,
+                [
+                    'to' => 'Rejected',
+                    'body' => $reason,
+                ]
+            );
+
+            $notifyIds = array_values(array_unique(array_filter([
+                (int) ($item->payout_requested_by ?? 0),
+                (int) ($item->loanCase->branch_manager_id ?? 0),
+            ])));
+            if ($notifyIds !== []) {
+                $caseNo = $item->loanCase->case_no ?: 'Case #'.$item->loanCase->id;
+                $url = route('goal.cases.show', $item->loanCase).'#bm-payout-request';
+                foreach ($notifyIds as $uid) {
+                    \App\Models\GoalNotification::notify(
+                        $uid,
+                        'Payout Request Rejected — '.$caseNo,
+                        'Accounts rejected the BM payout request. Reason: '.$reason,
+                        'warning',
+                        $url
+                    );
+                }
+            }
         }
 
         return $item;

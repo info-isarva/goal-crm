@@ -262,6 +262,14 @@
 </li>
 @endif
 
+@if($can('accounts_queue_guard') || $can('revenue_ledger_guard'))
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('goal.revenue-split.*') ? 'active' : '' }}" href="{{ route('goal.revenue-split.index') }}">
+        <i class="bi bi-pie-chart"></i> <span class="nav-label">Revenue Split</span>
+    </a>
+</li>
+@endif
+
 @if($can('branch_mis_guard'))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.branch-mis', 'goal.branch-mis.*') ? 'active' : '' }}" href="{{ route('goal.branch-mis') }}">

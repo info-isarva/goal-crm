@@ -388,44 +388,34 @@
                         @endphp
                         <div class="border rounded-3 p-3 mb-3" style="background:#f8fafc;border-color:#e2e8f0 !important;">
                             <div class="row g-3 mb-3">
-                                <div class="col-6 col-md-4">
-                                    <div class="small text-muted" style="font-size:.72rem;">{{ $spIsConnector ? 'Connector Share' : 'Payout Share' }}</div>
+                                <div class="col-6 col-md-6">
+                                    <div class="small text-muted" style="font-size:.72rem;">{{ $spIsConnector ? 'Connector Payout' : 'Payout Share' }}</div>
+                                    @php
+                                        $wsPayoutPct = data_get($case?->branch_mis, 'payout_pct');
+                                        $wsExpPayout = (float) ($reconciliation['expected'] ?? 0);
+                                    @endphp
                                     <div class="fw-bold small" style="color:#0f172a;">
-                                        @if($spConnPct > 0)
+                                        @if($wsPayoutPct !== null && $wsPayoutPct !== '')
+                                            {{ rtrim(rtrim(number_format((float) $wsPayoutPct, 2), '0'), '.') }}% ({{ $inr($wsExpPayout) }})
+                                        @elseif($spConnPct > 0)
                                             {{ rtrim(rtrim(number_format($spConnPct, 2), '0'), '.') }}% ({{ $inr($spConnAmt) }})
                                         @else
                                             —
                                         @endif
                                     </div>
                                 </div>
-                                <div class="col-6 col-md-4">
-                                    <div class="small text-muted" style="font-size:.72rem;">Team Revenue Pool</div>
-                                    <div class="fw-bold small" style="color:#059669;">{{ $inr($spTeamPool) }}</div>
-                                </div>
-                                <div class="col-12 col-md-4">
+                                <div class="col-6 col-md-6">
                                     <div class="small text-muted" style="font-size:.72rem;">Tally Reference No.</div>
-                                    <div class="fw-bold small" style="color:#0f172a;">{{ data_get($accountsItem?->workspace_meta, 'tally_reference_no') ?: '—' }}</div>
+                                    @php
+                                        $wsTallyRef = trim((string) (
+                                            data_get($accountsItem?->workspace_meta, 'tally_reference_no')
+                                            ?: $accountsItem?->payinReceipts()->whereNotNull('reference')->where('reference', '!=', '')->latest('id')->value('reference')
+                                            ?: ''
+                                        ));
+                                    @endphp
+                                    <div class="fw-bold small" style="color:#0f172a;">{{ $wsTallyRef !== '' ? $wsTallyRef : '—' }}</div>
                                 </div>
                             </div>
-
-                            @if(!empty($spMembers))
-                                <div class="border rounded-3 overflow-hidden mb-3" style="border-color:#d1fae5 !important;">
-                                    <div class="px-3 py-2 small fw-semibold" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
-                                        <i class="bi bi-people me-1"></i> Team Revenue Split
-                                        <span class="fw-normal text-muted ms-1">({{ $spCustom ? 'Custom Split' : 'Equal Split' }})</span>
-                                    </div>
-                                    <div class="p-2 px-3 bg-white d-flex flex-wrap gap-2">
-                                        @foreach($spMembers as $sm)
-                                            <span class="d-inline-flex align-items-center gap-2 px-2 py-1 rounded-pill border small" style="background:#f8fafc;border-color:#e2e8f0 !important;">
-                                                <span class="badge rounded-pill" style="background:#e2e8f0;color:#334155;font-weight:700;">{{ $sm['role'] }}</span>
-                                                <strong style="color:#0f172a;">{{ $sm['name'] }}</strong>
-                                                <span class="text-muted">· {{ rtrim(rtrim(number_format((float) $sm['share_pct'], 2), '0'), '.') }}%</span>
-                                                <strong style="color:#059669;">{{ $inr($sm['amount']) }}</strong>
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @endif
 
                             @if($spIsConnector && ($spConnName || $spConnPhone || $spConnBank || $spConnAcc))
                                 <div class="p-2 px-3 rounded-3 bg-white border" style="border-color:#e2e8f0 !important;">

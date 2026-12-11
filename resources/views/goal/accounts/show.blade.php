@@ -382,6 +382,11 @@
         ($bmPayoutPct !== null && (float) $bmPayoutPct > 0)
         || ($bmPayoutAmt !== null && (float) $bmPayoutAmt > 0)
     );
+    $savedTallyRefGlobal = trim((string) (
+        data_get($item->workspace_meta, 'tally_reference_no')
+        ?: ($item->payinReceipts ?? collect())->filter(fn ($r) => filled($r->reference))->last()?->reference
+        ?: ''
+    ));
     $fmtPct = function ($n) {
         if ($n === null || $n === '') return '—';
         return rtrim(rtrim(number_format((float) $n, 2), '0'), '.').'%';
@@ -1116,7 +1121,7 @@
                                 <span>BM Payout Request</span>
                             </div>
                             <div class="d-flex align-items-center gap-2">
-                                @php $savedTallyRef = trim((string) data_get($item->workspace_meta, 'tally_reference_no', '')); @endphp
+                                @php $savedTallyRef = $savedTallyRefGlobal; @endphp
                                 @if($savedTallyRef !== '')
                                     <span class="status-pill" style="background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;">
                                         <i class="bi bi-hash me-1"></i>Tally Ref: {{ $savedTallyRef }}
@@ -1134,7 +1139,7 @@
                                     <a href="{{ route('goal.cases.show', $case) }}#bm-payout-request" class="ms-1">Open case</a>
                                 @endif
                             </div>
-                        @elseif($item->payout_request_status === 'Requested' || $item->payoutRequestReleased())
+                        @elseif($item->payout_request_status === 'Requested' || $item->payout_request_status === 'Rejected' || $item->payoutRequestReleased())
                             <div class="row g-3 mb-3">
                                 <div class="col-6 col-md-3">
                                     <div class="d-flex align-items-start gap-2">
@@ -1158,9 +1163,11 @@
                                     <div class="d-flex align-items-start gap-2">
                                         <i class="bi bi-share text-muted mt-1"></i>
                                         <div>
-                                            <div class="small text-muted" style="font-size:.72rem;">{{ $accLeadType === 'connector' ? 'Connector Share' : 'Payout Share' }}</div>
+                                            <div class="small text-muted" style="font-size:.72rem;">{{ $accLeadType === 'connector' ? 'Connector Payout' : 'Payout Share' }}</div>
                                             <div class="fw-bold small" style="color:#059669">
-                                                @if($sharePct !== null)
+                                                @if($commercial['payout_pct'] !== null)
+                                                    {{ rtrim(rtrim(number_format((float) $commercial['payout_pct'], 2), '0'), '.') }}% ({{ $inr($reconciliation['expected'] ?? 0) }})
+                                                @elseif($sharePct !== null)
                                                     {{ rtrim(rtrim(number_format($sharePct, 2), '0'), '.') }}%
                                                     @if($shareAmt !== null) ({{ $inr($shareAmt) }}) @endif
                                                 @else
@@ -1170,35 +1177,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div class="col-6 col-md-3">
-                                    <div class="d-flex align-items-start gap-2">
-                                        <i class="bi bi-layers text-muted mt-1"></i>
-                                        <div>
-                                            <div class="small text-muted" style="font-size:.72rem;">Team Revenue Pool</div>
-                                            <div class="fw-bold small">{{ $inr($branchShareAmt) }}</div>
-                                        </div>
-                                    </div>
-                                </div>
                             </div>
-
-                            @if(!empty($splitMembers))
-                                <div class="border rounded-3 overflow-hidden mb-3">
-                                    <div class="px-3 py-2 small fw-semibold d-flex align-items-center gap-2" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
-                                        <i class="bi bi-people"></i>
-                                        <span><strong>Team Revenue Split</strong> <span class="fw-normal text-muted">(Equal Split — Recorded on Payout Completion)</span></span>
-                                    </div>
-                                    <div class="p-2 px-3 bg-white d-flex flex-wrap gap-3 small">
-                                        @foreach($splitMembers as $sm)
-                                            <div class="d-inline-flex align-items-center gap-2">
-                                                <span class="badge rounded-pill" style="background:#f1f5f9;color:#334155;font-weight:700;">{{ $sm['role'] }}</span>
-                                                <strong style="color:#0f172a;">{{ $sm['name'] }}</strong>
-                                                <span class="text-muted">· {{ rtrim(rtrim(number_format($sm['share_pct'], 2), '0'), '.') }}%</span>
-                                                <strong style="color:#059669">{{ $inr($sm['amount']) }}</strong>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            @endif
 
                             @if($accLeadType === 'connector')
                                 <div class="border rounded-3 p-3 mb-2" style="background:#f8fafc;">
@@ -1244,14 +1223,28 @@
                             @endif
 
                             @if($item->payout_request_status === 'Requested')
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2 pt-2">
                                     @if($canApprove)
                                         <button type="button" class="btn btn-acc px-3" data-bs-toggle="modal" data-bs-target="#modalReleasePayout">
                                             <i class="bi bi-currency-rupee me-1"></i> Review &amp; Release Payout to Branch
                                         </button>
+                                        <button type="button" class="btn px-3 text-white" style="background:#dc2626;border:1px solid #dc2626;border-radius:8px;font-weight:700;font-size:.84rem;padding:.42rem .95rem;" onmouseover="this.style.background='#b91c1c';this.style.borderColor='#b91c1c';" onmouseout="this.style.background='#dc2626';this.style.borderColor='#dc2626';" data-bs-toggle="modal" data-bs-target="#modalRejectPayout">
+                                            <i class="bi bi-x-circle me-1"></i> Reject Request
+                                        </button>
                                     @else
-                                        <div class="small text-muted">Accounts approver permission required to release.</div>
+                                        <div class="small text-muted">Accounts approver permission required to release or reject.</div>
                                     @endif
+                                </div>
+                            @elseif($item->payout_request_status === 'Rejected')
+                                <div class="alert alert-danger d-flex align-items-start gap-2 mb-0 py-2 small">
+                                    <i class="bi bi-x-octagon-fill mt-1"></i>
+                                    <div>
+                                        <strong>Payout Request Rejected.</strong>
+                                        @if(filled(data_get($item->workspace_meta, 'payout_reject_reason')))
+                                            <div>Reason: {{ data_get($item->workspace_meta, 'payout_reject_reason') }}</div>
+                                        @endif
+                                        <div class="text-muted">Waiting for Branch Manager to revise and resubmit.</div>
+                                    </div>
                                 </div>
                             @else
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
@@ -1291,7 +1284,7 @@
                             @csrf
                             <div class="col-md-3">
                                 <label class="form-label">Payout Amount <span class="req">*</span></label>
-                                <input type="number" step="0.01" min="0.01" name="amount" id="payoutAmount" class="form-control" required>
+                                <input type="number" step="0.01" min="0.01" name="amount" id="payoutAmount" class="form-control" required value="{{ old('amount', number_format((float) ($reconciliation['outstanding'] ?? $reconciliation['expected'] ?? 0), 2, '.', '')) }}">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Payout Date <span class="req">*</span></label>
@@ -1299,7 +1292,7 @@
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Tally Reference Number</label>
-                                <input type="text" name="reference" class="form-control" maxlength="100" value="{{ old('reference', data_get($item->workspace_meta, 'tally_reference_no', '')) }}" placeholder="Enter Tally reference number">
+                                <input type="text" name="reference" class="form-control" maxlength="100" value="{{ old('reference', $savedTallyRefGlobal) }}" placeholder="Enter Tally reference number">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label">Mode</label>
@@ -1677,7 +1670,7 @@
                         </span>
                         <div>
                             <h5 class="modal-title mb-0 fw-bold" style="font-size:1rem;color:#0f172a;">Add / Update Payout Details</h5>
-                            <div class="text-muted" style="font-size:.75rem;">Configure payout rate and team shares.</div>
+                            <div class="text-muted" style="font-size:.75rem;">Configure payout rate and tally reference.</div>
                         </div>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -1685,16 +1678,33 @@
                 <div class="modal-body px-4 py-3">
                     @php
                         $cleanPct = fn ($v) => ($v !== null && $v !== '') ? rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.') : '';
+                        $modalMaxPayinPct = isset($commercial['payin_pct']) && (float) $commercial['payin_pct'] > 0
+                            ? (float) $commercial['payin_pct']
+                            : 100;
+                        $modalPayinAmt = (float) ($commercial['payin_amt'] ?? $payinSummary['received'] ?? $payinSummary['expected'] ?? 0);
+                        $modalNetRev = max(0, round($modalPayinAmt - (float) ($reconciliation['expected'] ?? 0), 2));
                     @endphp
+                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 px-3 py-2 rounded-3 mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0;">
+                        <div>
+                            <div class="small text-muted" style="font-size:.72rem;">Pay-in Amount ({{ $cleanPct($commercial['payin_pct'] ?? 0) }}%)</div>
+                            <div class="fw-bold" style="color:#065f46;font-size:.98rem;">{{ $inr($modalPayinAmt) }}</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="small text-muted" style="font-size:.72rem;">Remaining (Net Revenue)</div>
+                            <div class="fw-bold" id="editModalNetRev" style="color:#0f172a;font-size:.98rem;">{{ $inr($modalNetRev) }}</div>
+                        </div>
+                    </div>
                     <div class="row g-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold small mb-1" for="editPayoutPct" style="color:#334155;">Payout % <span class="text-danger">*</span></label>
+                            <label class="form-label fw-semibold small mb-1" for="editPayoutPct" style="color:#334155;">Payout % <span class="text-danger">*</span> <span class="text-muted fw-normal">(Max {{ $cleanPct($modalMaxPayinPct) }}% Pay-in)</span></label>
                             <div class="input-group">
                                 <input type="text" inputmode="decimal" autocomplete="off" name="payout_pct" id="editPayoutPct"
                                        class="form-control js-num-only" required
+                                       data-max-pct="{{ $modalMaxPayinPct }}"
                                        value="{{ old('payout_pct', $cleanPct($commercial['payout_pct'] ?? null)) }}" placeholder="e.g. 1.5">
                                 <span class="input-group-text bg-light text-muted fw-semibold">%</span>
                             </div>
+                            <div id="editPayoutPctErr" style="display:none;color:#dc2626;font-size:.74rem;font-weight:600;margin-top:4px;"></div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small mb-1" for="editExpectedPayout" style="color:#334155;">Expected Payout <span class="text-muted fw-normal">(Auto)</span></label>
@@ -1707,58 +1717,15 @@
                             </div>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold small mb-1" for="editReferralPct" style="color:#334155;">{{ ($accLeadType ?? '') === 'connector' ? 'Connector Share %' : 'Share %' }}</label>
-                            <div class="input-group">
-                                <input type="text" inputmode="decimal" autocomplete="off" name="referral_pct" id="editReferralPct"
-                                       class="form-control js-num-only"
-                                       value="{{ old('referral_pct', $cleanPct($item->referral_pct ?? null)) }}" placeholder="0">
-                                <span class="input-group-text bg-light text-muted fw-semibold">%</span>
-                            </div>
+                            <label class="form-label fw-semibold small mb-1" for="editTallyRefNo" style="color:#334155;">Tally Reference Number</label>
+                            <input type="text" name="tally_reference_no" id="editTallyRefNo" class="form-control" maxlength="120"
+                                   value="{{ old('tally_reference_no', $savedTallyRefGlobal) }}" placeholder="Enter Tally reference number">
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold small mb-1" for="editReferralNote" style="color:#334155;">Note <span class="text-muted fw-normal">(Optional)</span></label>
                             <input type="text" name="referral_note" id="editReferralNote" class="form-control" maxlength="2000"
                                    value="{{ old('referral_note', $item->referral_note ?? '') }}" placeholder="Optional note">
                         </div>
-                        <div class="col-12">
-                            <label class="form-label fw-semibold small mb-1" for="editTallyRefNo" style="color:#334155;">Tally Reference Number</label>
-                            <input type="text" name="tally_reference_no" id="editTallyRefNo" class="form-control" maxlength="120"
-                                   value="{{ old('tally_reference_no', data_get($item->workspace_meta, 'tally_reference_no', '')) }}" placeholder="Enter Tally reference number">
-                        </div>
-                        @if(!empty($splitMembers))
-                            <div class="col-12">
-                                <div class="border rounded-3 overflow-hidden" style="border-color:#d1fae5 !important;">
-                                    <div class="px-3 py-2 small fw-semibold d-flex align-items-center justify-content-between" style="background:#ecfdf5;color:#065f46;border-bottom:1px solid #d1fae5;">
-                                        <span><i class="bi bi-people me-1"></i> Team Shares (BM / Sales / VRM)</span>
-                                        <span class="fw-normal" style="font-size:.72rem;color:#047857;">% of Expected Payout</span>
-                                    </div>
-                                    <div class="p-3 bg-white d-flex flex-column gap-2">
-                                        @foreach($splitMembers as $sm)
-                                            <div class="d-flex align-items-center justify-content-between gap-2">
-                                                <div class="d-flex align-items-center gap-2 small">
-                                                    <span class="badge rounded-pill" style="background:#f1f5f9;color:#334155;font-weight:700;padding:4px 8px;">{{ $sm['role'] }}</span>
-                                                    <strong style="color:#0f172a;">{{ $sm['name'] }}</strong>
-                                                </div>
-                                                <div class="d-flex align-items-center gap-2">
-                                                    <div class="input-group input-group-sm" style="width:112px;">
-                                                        <input type="text" inputmode="decimal" autocomplete="off"
-                                                               name="member_shares[{{ $sm['user_id'] }}]"
-                                                               class="form-control js-num-only js-member-share-pct"
-                                                               data-uid="{{ $sm['user_id'] }}"
-                                                               value="{{ old('member_shares.'.$sm['user_id'], $cleanPct($sm['share_pct'])) }}"
-                                                               placeholder="0">
-                                                        <span class="input-group-text bg-light text-muted fw-semibold">%</span>
-                                                    </div>
-                                                    <span class="small fw-bold js-member-share-amt" data-uid="{{ $sm['user_id'] }}" style="min-width:90px;text-align:right;color:#059669;">
-                                                        {{ $inr($sm['amount']) }}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-                        @endif
                     </div>
                 </div>
                 <div class="modal-footer border-top px-4 py-3" style="background:#f8fafc;">
@@ -1795,16 +1762,63 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+    const editForm = document.getElementById('formEditPayoutTerms');
+    const pctErrEl = document.getElementById('editPayoutPctErr');
+    const netRevEl = document.getElementById('editModalNetRev');
+    const modalPayinAmt = {{ (float) ($commercial['payin_amt'] ?? $payinSummary['received'] ?? $payinSummary['expected'] ?? 0) }};
+    const savePayoutBtn = editForm ? editForm.querySelector('button[type="submit"]') : null;
+    const maxPayinPct = parseFloat(pctEl?.getAttribute('data-max-pct') || '100') || 100;
+
+    function validateEditPayoutPct() {
+        if (!pctEl) return true;
+        const raw = String(pctEl.value || '').trim();
+        let msg = '';
+        if (raw === '') {
+            msg = 'Payout % is required.';
+        } else {
+            const p = parseFloat(raw);
+            if (!isFinite(p) || p < 0) {
+                msg = 'Enter a valid Payout %.';
+            } else if (p > maxPayinPct + 0.0001) {
+                msg = 'Cannot exceed Pay-in % (' + String(maxPayinPct).replace(/\.00$/, '') + '%).';
+            }
+        }
+        pctEl.classList.toggle('is-invalid', !!msg);
+        pctEl.style.borderColor = msg ? '#dc2626' : '';
+        if (pctErrEl) {
+            pctErrEl.textContent = msg;
+            pctErrEl.style.display = msg ? 'block' : 'none';
+        }
+        if (savePayoutBtn) savePayoutBtn.disabled = !!msg;
+        return !msg;
+    }
+
     document.querySelectorAll('#modalEditPayoutTerms .js-num-only').forEach(function (el) {
         el.addEventListener('input', function () {
             sanitizeDecimalInput(el);
             if (el === pctEl && amtEl && baseLoan > 0) {
+                const ok = validateEditPayoutPct();
                 const p = parseFloat(pctEl.value);
-                amtEl.value = (isFinite(p) && p >= 0) ? (baseLoan * p / 100).toFixed(2) : '0.00';
+                const expVal = (ok && isFinite(p) && p >= 0) ? +(baseLoan * p / 100).toFixed(2) : 0;
+                amtEl.value = expVal.toFixed(2);
+                if (netRevEl) {
+                    const net = Math.max(0, +(modalPayinAmt - expVal).toFixed(2));
+                    netRevEl.textContent = '₹ ' + net.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                }
             }
             refreshMemberSharePreviews();
         });
     });
+
+    if (editForm) {
+        editForm.addEventListener('submit', function (e) {
+            if (!validateEditPayoutPct()) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (pctEl) pctEl.focus();
+            }
+        });
+    }
 });
 </script>
 
@@ -1865,6 +1879,97 @@ document.addEventListener('DOMContentLoaded', function () {
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalRejectPayout" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width:500px;">
+        <div class="modal-content border-0 shadow-lg" style="border-radius:16px;overflow:hidden;">
+            <form method="POST" action="{{ route('goal.accounts.payout-reject', $item) }}" id="formRejectPayout" novalidate>
+                @csrf
+                <div class="modal-header border-bottom px-4 py-3" style="background:#fef2f2;">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="d-inline-flex align-items-center justify-content-center rounded-circle" style="width:34px;height:34px;background:#fee2e2;color:#dc2626;font-size:1rem;">
+                            <i class="bi bi-x-octagon"></i>
+                        </span>
+                        <div>
+                            <h5 class="modal-title mb-0 fw-bold" style="font-size:1rem;color:#0f172a;">Reject BM Payout Request</h5>
+                            <div class="text-muted" style="font-size:.75rem;">Send back to Branch Manager with a reason to revise and resubmit.</div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body px-4 py-3">
+                    <div>
+                        <label class="form-label fw-semibold small mb-1" for="rejectReasonInput" style="color:#334155;">
+                            Rejection Reason <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="reject_reason" id="rejectReasonInput" class="form-control" rows="3" required maxlength="2000"
+                                  style="border-radius:10px;border-color:#cbd5e1;"
+                                  placeholder="Explain why the payout request is rejected (e.g. incorrect connector %, bank details mismatch)..."></textarea>
+                        <div id="rejectReasonErr" style="display:none;color:#dc2626;font-size:.76rem;font-weight:600;margin-top:4px;"></div>
+                    </div>
+                </div>
+                <div class="modal-footer border-top px-4 py-3" style="background:#f8fafc;">
+                    <button type="button" class="btn btn-outline-secondary px-3" style="border-radius:8px;font-weight:600;" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn px-4 text-white" style="background:#dc2626;border:1px solid #dc2626;border-radius:8px;font-weight:600;">
+                        <i class="bi bi-x-circle me-1"></i> Confirm Reject
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const rejForm = document.getElementById('formRejectPayout');
+    const rejInput = document.getElementById('rejectReasonInput');
+    const rejErr = document.getElementById('rejectReasonErr');
+    if (!rejForm || !rejInput) return;
+
+    function clearRejErr() {
+        rejInput.classList.remove('is-invalid');
+        rejInput.style.borderColor = '#cbd5e1';
+        if (rejErr) { rejErr.textContent = ''; rejErr.style.display = 'none'; }
+    }
+
+    rejInput.addEventListener('input', clearRejErr);
+
+    rejForm.addEventListener('submit', function (e) {
+        if (rejForm.dataset.confirmed === '1') return;
+        e.preventDefault();
+        const reason = String(rejInput.value || '').trim();
+        if (!reason) {
+            rejInput.classList.add('is-invalid');
+            rejInput.style.borderColor = '#dc2626';
+            if (rejErr) {
+                rejErr.textContent = 'Rejection reason is required.';
+                rejErr.style.display = 'block';
+            }
+            rejInput.focus();
+            return;
+        }
+        clearRejErr();
+        if (window.Swal) {
+            window.Swal.fire({
+                icon: 'warning',
+                title: 'Reject BM Payout Request?',
+                text: 'This will reject the payout request and notify the Branch Manager to revise and resubmit.',
+                showCancelButton: true,
+                confirmButtonText: 'Yes, Reject Request',
+                cancelButtonText: 'Cancel',
+                confirmButtonColor: '#dc2626',
+            }).then(function (res) {
+                if (res.isConfirmed) {
+                    rejForm.dataset.confirmed = '1';
+                    rejForm.submit();
+                }
+            });
+        } else if (window.confirm('Are you sure you want to reject this BM payout request?')) {
+            rejForm.dataset.confirmed = '1';
+            rejForm.submit();
+        }
+    });
+});
+</script>
 @endif
 @endsection
 

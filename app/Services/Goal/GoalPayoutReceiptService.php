@@ -90,10 +90,6 @@ class GoalPayoutReceiptService
             }
             $payout->save();
 
-            if ($payout->status === 'Paid') {
-                app(GoalPayoutSplitService::class)->recordSplitRevenues($payout, $actor);
-            }
-
             if ($payout->loanCase) {
                 GoalAuditService::recordFinancial(
                     $payout->loanCase,

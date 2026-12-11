@@ -1364,25 +1364,140 @@
                     </select>
                     <div class="lc-field-error" id="lcCaseBranchError" @if(!$errors->has('goal_org_unit_id')) hidden @endif>{{ $errors->first('goal_org_unit_id') ?: 'Branch is required.' }}</div>
                 @endif
+                @php
+                    $existingConnectors = [];
+                    $seenConnKeys = [];
+                    $connCases = \App\Models\GoalLoanCase::query()
+                        ->whereNotNull('customer_details')
+                        ->latest('id')
+                        ->limit(500)
+                        ->get(['customer_details']);
+                    foreach ($connCases as $cc) {
+                        $c = is_array(data_get($cc->customer_details, 'connector'))
+                            ? data_get($cc->customer_details, 'connector')
+                            : null;
+                        if (! $c) continue;
+                        $cName = trim((string) ($c['name'] ?? ''));
+                        $cPhone = preg_replace('/\D+/', '', (string) ($c['phone'] ?? ''));
+                        if ($cName === '' && $cPhone === '') continue;
+                        $key = $cPhone !== '' ? 'p:'.$cPhone : 'n:'.strtolower($cName);
+                        if (isset($seenConnKeys[$key])) continue;
+                        $seenConnKeys[$key] = true;
+                        $existingConnectors[] = [
+                            'name' => $cName,
+                            'phone' => $cPhone,
+                            'email' => trim((string) ($c['email'] ?? '')),
+                            'bank_name' => trim((string) ($c['bank_name'] ?? '')),
+                            'account_number' => trim((string) ($c['account_number'] ?? '')),
+                            'ifsc' => strtoupper(trim((string) ($c['ifsc'] ?? ''))),
+                            'bank_branch' => trim((string) ($c['bank_branch'] ?? '')),
+                        ];
+                    }
+                @endphp
+                <style>
+                    .lc-conn-wrap{position:relative}
+                    .lc-conn-suggest{
+                        position:absolute;left:0;right:0;top:100%;z-index:1060;
+                        background:#fff;border:1px solid #cbd5e1;border-radius:10px;
+                        box-shadow:0 10px 25px rgba(15,23,42,.12);margin-top:4px;
+                        max-height:210px;overflow-y:auto;display:none;
+                    }
+                    .lc-conn-suggest.is-open{display:block}
+                    .lc-conn-item{
+                        padding:8px 12px;cursor:pointer;border-bottom:1px solid #f1f5f9;
+                        display:flex;align-items:center;justify-content:space-between;gap:8px;
+                    }
+                    .lc-conn-item:last-child{border-bottom:0}
+                    .lc-conn-item:hover{background:#f0fdf4}
+                    .lc-conn-item-name{font-weight:700;font-size:.82rem;color:#0f172a}
+                    .lc-conn-item-meta{font-size:.73rem;color:#64748b}
+                    .lc-conn-item-bank{font-size:.72rem;font-weight:600;color:#059669;background:#dcfce7;padding:2px 8px;border-radius:999px;white-space:nowrap}
+                </style>
                 <div class="lc-connector-fields {{ old('case_source') === 'connector' ? 'is-open' : '' }}" id="lcConnectorFields">
                     <label class="lc-source-label lc-connector-label">Connector details</label>
                     <div class="lc-connector-grid">
-                        <div>
+                        <div class="lc-span-2 lc-conn-wrap">
+                            <label class="lc-field-label" for="lcConnectorPhone">Phone no <span class="lc-req">*</span> <span style="font-weight:400;color:#64748b;font-size:.72rem;">(Search existing or add new)</span></label>
+                            <input type="text" name="connector_phone" id="lcConnectorPhone" class="lc-text-input" inputmode="numeric" maxlength="10" value="{{ old('connector_phone') }}" autocomplete="off" placeholder="Enter phone number to search existing connector...">
+                            <div class="lc-conn-suggest" id="lcConnectorSuggestPhone"></div>
+                            <div class="lc-field-error" id="lcConnectorPhoneError" @if(!$errors->has('connector_phone')) hidden @endif>{{ $errors->first('connector_phone') ?: 'Phone number is required.' }}</div>
+                        </div>
+                        <div class="lc-conn-wrap">
                             <label class="lc-field-label" for="lcConnectorName">Name <span class="lc-req">*</span></label>
-                            <input type="text" name="connector_name" id="lcConnectorName" class="lc-text-input" maxlength="150" value="{{ old('connector_name') }}" autocomplete="off">
+                            <input type="text" name="connector_name" id="lcConnectorName" class="lc-text-input" maxlength="150" value="{{ old('connector_name') }}" autocomplete="off" placeholder="Connector name">
+                            <div class="lc-conn-suggest" id="lcConnectorSuggestName"></div>
                             <div class="lc-field-error" id="lcConnectorNameError" @if(!$errors->has('connector_name')) hidden @endif>{{ $errors->first('connector_name') ?: 'Name is required.' }}</div>
                         </div>
                         <div>
                             <label class="lc-field-label" for="lcConnectorEmail">Email</label>
-                            <input type="email" name="connector_email" id="lcConnectorEmail" class="lc-text-input" maxlength="150" value="{{ old('connector_email') }}" autocomplete="off">
+                            <input type="email" name="connector_email" id="lcConnectorEmail" class="lc-text-input" maxlength="150" value="{{ old('connector_email') }}" autocomplete="off" placeholder="Optional email">
                             <div class="lc-field-error" id="lcConnectorEmailError" @if(!$errors->has('connector_email')) hidden @endif>{{ $errors->first('connector_email') ?: 'Enter a valid email.' }}</div>
                         </div>
-                        <div class="lc-span-2">
-                            <label class="lc-field-label" for="lcConnectorPhone">Phone no <span class="lc-req">*</span></label>
-                            <input type="text" name="connector_phone" id="lcConnectorPhone" class="lc-text-input" inputmode="numeric" maxlength="10" value="{{ old('connector_phone') }}" autocomplete="off">
-                            <div class="lc-field-error" id="lcConnectorPhoneError" @if(!$errors->has('connector_phone')) hidden @endif>{{ $errors->first('connector_phone') ?: 'Phone number is required.' }}</div>
-                        </div>
                     </div>
+                    <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        const connectors = @json($existingConnectors);
+                        const phoneEl = document.getElementById('lcConnectorPhone');
+                        const nameEl = document.getElementById('lcConnectorName');
+                        const emailEl = document.getElementById('lcConnectorEmail');
+                        const bankEl = document.getElementById('lcConnectorBank');
+                        const accEl = document.getElementById('lcConnectorAccount');
+                        const ifscEl = document.getElementById('lcConnectorIfsc');
+                        const branchEl = document.getElementById('lcConnectorBankBranch');
+                        const phoneBox = document.getElementById('lcConnectorSuggestPhone');
+                        const nameBox = document.getElementById('lcConnectorSuggestName');
+
+                        function hideAll() {
+                            if (phoneBox) phoneBox.classList.remove('is-open');
+                            if (nameBox) nameBox.classList.remove('is-open');
+                        }
+                        function fillConnector(c) {
+                            if (phoneEl) phoneEl.value = c.phone || '';
+                            if (nameEl) nameEl.value = c.name || '';
+                            if (emailEl) emailEl.value = c.email || '';
+                            if (bankEl) bankEl.value = c.bank_name || '';
+                            if (accEl) accEl.value = c.account_number || '';
+                            if (ifscEl) ifscEl.value = c.ifsc || '';
+                            if (branchEl) branchEl.value = c.bank_branch || '';
+                            hideAll();
+                        }
+                        function renderMatches(box, query, mode) {
+                            if (!box) return;
+                            const q = String(query || '').trim().toLowerCase();
+                            if (!q) { box.classList.remove('is-open'); box.innerHTML = ''; return; }
+                            const matches = connectors.filter(function (c) {
+                                const p = String(c.phone || '').toLowerCase();
+                                const n = String(c.name || '').toLowerCase();
+                                return mode === 'phone' ? p.includes(q) : (n.includes(q) || p.includes(q));
+                            }).slice(0, 8);
+                            if (!matches.length) { box.classList.remove('is-open'); box.innerHTML = ''; return; }
+                            box.innerHTML = '';
+                            matches.forEach(function (c) {
+                                const row = document.createElement('div');
+                                row.className = 'lc-conn-item';
+                                row.innerHTML = '<div><div class="lc-conn-item-name">' + (c.name || '—') + '</div><div class="lc-conn-item-meta">' + (c.phone || '—') + (c.email ? ' · ' + c.email : '') + '</div></div>'
+                                    + (c.bank_name ? '<span class="lc-conn-item-bank">' + c.bank_name + '</span>' : '');
+                                row.addEventListener('mousedown', function (e) {
+                                    e.preventDefault();
+                                    fillConnector(c);
+                                });
+                                box.appendChild(row);
+                            });
+                            box.classList.add('is-open');
+                        }
+                        if (phoneEl) {
+                            phoneEl.addEventListener('input', function () { renderMatches(phoneBox, phoneEl.value, 'phone'); });
+                            phoneEl.addEventListener('focus', function () { if (phoneEl.value.trim()) renderMatches(phoneBox, phoneEl.value, 'phone'); });
+                        }
+                        if (nameEl) {
+                            nameEl.addEventListener('input', function () { renderMatches(nameBox, nameEl.value, 'name'); });
+                            nameEl.addEventListener('focus', function () { if (nameEl.value.trim()) renderMatches(nameBox, nameEl.value, 'name'); });
+                        }
+                        document.addEventListener('click', function (e) {
+                            if (!e.target.closest('.lc-conn-wrap')) hideAll();
+                        });
+                    });
+                    </script>
                     <div class="lc-bank-head">Bank details</div>
                     <div class="lc-connector-grid">
                         <div>

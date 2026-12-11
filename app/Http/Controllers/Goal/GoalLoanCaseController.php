@@ -860,6 +860,12 @@ class GoalLoanCaseController extends Controller
         $scope = $this->scopedOrgIds();
         $needsBranch = $this->directCaseNeedsBranchSelect($user);
 
+        if ($request->input('case_source') === 'distributor') {
+            return redirect()->route('goal.cases.distributor.create', array_filter([
+                'branch_id' => $request->input('goal_org_unit_id'),
+            ]));
+        }
+
         $isConnector = $request->input('case_source') === 'connector';
         if (trim((string) $request->input('connector_email')) === '') {
             $request->merge(['connector_email' => null]);
@@ -993,6 +999,271 @@ class GoalLoanCaseController extends Controller
         return redirect()
             ->route('goal.cases.show', ['case' => $case, 'tab' => 'customer'])
             ->with('success', 'Case ' . $case->case_no . ' created. Continue on the Customer tab.');
+    }
+
+    public function createDistributorCase(Request $request)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+        $user = auth()->user();
+        $scope = $this->scopedOrgIds();
+        $needsBranch = $this->directCaseNeedsBranchSelect($user);
+        $preselectedBranchId = $request->query('branch_id');
+
+        $branches = GoalOrgUnit::query()
+            ->where('type', 'branch')
+            ->when($scope !== null, fn ($q) => $q->whereIn('id', $scope))
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        $products = Product::query()
+            ->orderBy('product_name')
+            ->pluck('product_name')
+            ->filter()
+            ->values()
+            ->all();
+        if (empty($products)) {
+            $products = ['Home Loan', 'Personal Loan', 'Business Loan', 'Loan Against Property', 'Auto Loan', 'Education Loan'];
+        }
+
+        $lenders = \App\Models\GoalBankApplication::query()
+            ->whereNotNull('lender_name')
+            ->where('lender_name', '!=', '')
+            ->distinct()
+            ->orderBy('lender_name')
+            ->pluck('lender_name')
+            ->all();
+        $defaultLenders = ['HDFC Bank', 'ICICI Bank', 'State Bank of India (SBI)', 'Axis Bank', 'Kotak Mahindra Bank', 'Bank of Baroda', 'Punjab National Bank', 'Bajaj Finserv'];
+        $lenders = array_values(array_unique(array_merge($lenders, $defaultLenders)));
+        sort($lenders);
+
+        $defaultPayin = \App\Services\Goal\GoalCommercialRates::payinPct();
+        $defaultPayout = \App\Services\Goal\GoalCommercialRates::payoutPct();
+
+        return view('goal.cases.distributor_create', compact(
+            'needsBranch', 'branches', 'preselectedBranchId', 'products', 'lenders', 'defaultPayin', 'defaultPayout'
+        ));
+    }
+
+    public function storeDistributorCase(Request $request, \App\Services\Goal\Pd01Service $pd01)
+    {
+        $this->requireGoalPermission('edit_case_workspace_guard');
+        $user = auth()->user();
+        $scope = $this->scopedOrgIds();
+        $needsBranch = $this->directCaseNeedsBranchSelect($user);
+
+        foreach (['loan_amount', 'sanction_amount', 'disbursed_amount'] as $moneyField) {
+            if ($request->has($moneyField) && is_string($request->input($moneyField))) {
+                $request->merge([$moneyField => str_replace(',', '', trim($request->input($moneyField)))]);
+            }
+        }
+
+        $data = $request->validate([
+            'distributor_name' => 'required|string|max:150',
+            'distributor_phone' => PhoneNumber::mobileRules(true),
+            'distributor_email' => 'nullable|email|max:150',
+            'distributor_bank_name' => 'nullable|string|max:150',
+            'distributor_account_number' => 'nullable|string|max:18',
+            'distributor_ifsc' => 'nullable|string|max:11',
+            'goal_org_unit_id' => ($needsBranch ? 'required' : 'nullable').'|integer',
+            'customer_name' => 'required|string|max:150',
+            'customer_mobile' => PhoneNumber::mobileRules(true),
+            'customer_email' => 'nullable|email|max:150',
+            'customer_pan' => 'nullable|string|max:10',
+            'product' => 'required|string|max:120',
+            'loan_amount' => 'required|numeric|min:1',
+            'lender_name' => 'required|string|max:150',
+            'bank_login_id' => 'required|string|max:100',
+            'sanction_amount' => 'required|numeric|min:1',
+            'banker_name' => 'nullable|string|max:120',
+            'banker_contact' => 'nullable|string|max:20',
+            'banker_email' => 'nullable|email|max:150',
+            'disbursed_amount' => 'required|numeric|min:1',
+            'disbursed_on' => 'required|date',
+            'bank_reference' => 'nullable|string|max:100',
+            'payin_pct' => 'required|numeric|min:0|max:100',
+            'payout_pct' => 'required|numeric|min:0|max:100',
+            'note' => 'nullable|string|max:2000',
+        ]);
+
+        if ((float) $data['disbursed_amount'] > (float) $data['sanction_amount'] + 0.01) {
+            return back()->withErrors(['disbursed_amount' => 'Disbursed amount cannot exceed Sanctioned amount.'])->withInput();
+        }
+        if ((float) $data['payout_pct'] > (float) $data['payin_pct'] + 0.0001) {
+            return back()->withErrors(['payout_pct' => 'Payout % cannot exceed Pay-in %.'])->withInput();
+        }
+
+        $branchId = $needsBranch
+            ? (int) $data['goal_org_unit_id']
+            : (int) ($user->goal_org_unit_id ?: GoalOrgUnit::query()->where('type', 'branch')->value('id'));
+        $ownerId = (int) $user->id;
+        $bmId = $this->defaultBmForBranch($branchId, $scope);
+        $now = now();
+
+        $connector = [
+            'name' => trim($data['distributor_name']),
+            'phone' => trim($data['distributor_phone']),
+            'email' => trim((string) ($data['distributor_email'] ?? '')),
+            'bank_name' => trim((string) ($data['distributor_bank_name'] ?? '')),
+            'account_number' => trim((string) ($data['distributor_account_number'] ?? '')),
+            'ifsc' => strtoupper(trim((string) ($data['distributor_ifsc'] ?? ''))),
+            'bank_branch' => trim((string) $request->input('distributor_bank_branch', '')),
+        ];
+
+        $appExtra = is_array($request->input('applicant')) ? $request->input('applicant') : [];
+        $coExtra = is_array($request->input('co_applicant')) ? $request->input('co_applicant') : [];
+        $resExtra = is_array($request->input('residence')) ? $request->input('residence') : [];
+        $empExtra = is_array($request->input('employment')) ? $request->input('employment') : [];
+        $colExtra = is_array($request->input('collateral')) ? $request->input('collateral') : [];
+        $refExtra = is_array($request->input('references')) ? $request->input('references') : [];
+        $bmRecoPayload = [
+            'status' => 'Approved',
+            'suggested_bank' => $data['lender_name'],
+            'bank_branch' => trim((string) $request->input('bank_branch', '')),
+            'banker_name' => trim((string) ($data['banker_name'] ?? '')),
+            'banker_contact' => trim((string) ($data['banker_contact'] ?? '')),
+            'banker_mail' => trim((string) ($data['banker_email'] ?? '')),
+            'amount' => round((float) $data['loan_amount'], 2),
+            'requirement' => $data['product'],
+            'remarks' => trim((string) $request->input('reco_remarks', '')),
+            'credit_score' => trim((string) $request->input('credit_score', '')),
+            'by' => $user->name,
+            'date' => $now->toDateString(),
+            'approved_by' => $user->name,
+            'approved_at' => $now->toDateTimeString(),
+        ];
+
+        $amount = round((float) $data['disbursed_amount'], 2);
+        $payinPct = round((float) $data['payin_pct'], 4);
+        $payoutPct = round((float) $data['payout_pct'], 4);
+        $payinAmt = round($amount * ($payinPct / 100), 2);
+        $payoutAmt = round($amount * ($payoutPct / 100), 2);
+        $netRev = round($payinAmt - $payoutAmt, 2);
+
+        $case = DB::transaction(function () use ($data, $branchId, $ownerId, $bmId, $now, $connector, $appExtra, $coExtra, $resExtra, $empExtra, $colExtra, $refExtra, $bmRecoPayload, $amount, $payinPct, $payoutPct, $payinAmt, $payoutAmt, $netRev, $pd01, $user, $request) {
+            $lead = GoalLoanLead::create([
+                'ref_no' => 'LD-'.$now->format('ymd').'-'.Str::upper(Str::random(4)),
+                'lead_type' => 'channel',
+                'source' => 'distributor_source',
+                'channel_partner' => $connector['name'],
+                'customer_name' => trim($data['customer_name']),
+                'mobile' => trim($data['customer_mobile']),
+                'email' => trim((string) ($data['customer_email'] ?? '')) ?: null,
+                'product' => $data['product'],
+                'loan_amount' => round((float) $data['loan_amount'], 2),
+                'goal_org_unit_id' => $branchId,
+                'status' => 'Qualified',
+                'created_by' => $ownerId,
+                'assigned_to' => $ownerId,
+                'assigned_by' => $ownerId,
+                'assigned_at' => $now,
+            ]);
+
+            $case = GoalLoanCase::create([
+                'case_no' => 'CS-'.$now->format('ymd').'-'.Str::upper(Str::random(4)),
+                'goal_loan_lead_id' => $lead->id,
+                'goal_org_unit_id' => $branchId,
+                'owner_id' => $ownerId,
+                'branch_manager_id' => $bmId,
+                'status' => 'Disbursed',
+                'customer_name' => trim($data['customer_name']),
+                'mobile' => trim($data['customer_mobile']),
+                'product' => $data['product'],
+                'lender_name' => $data['lender_name'],
+                'loan_amount' => round((float) $data['loan_amount'], 2),
+                'sanction_amount' => round((float) $data['sanction_amount'], 2),
+                'customer_details' => [
+                    'customer_ref' => $this->customerRefForLead($lead),
+                    'lead_ref' => $lead->ref_no,
+                    'lead_source' => 'distributor_source',
+                    'case_source' => 'distributor_source',
+                    'case_source_label' => 'Distribution/Aggregator Source',
+                    'branch_manager_id' => $bmId,
+                    'email' => trim((string) ($data['customer_email'] ?? '')),
+                    'pan' => strtoupper(trim((string) ($data['customer_pan'] ?? ''))),
+                    'applicant' => array_merge($appExtra, [
+                        'name' => trim($data['customer_name']),
+                        'mobile' => trim($data['customer_mobile']),
+                        'email' => trim((string) ($data['customer_email'] ?? '')),
+                        'pan' => strtoupper(trim((string) ($data['customer_pan'] ?? ''))),
+                        'relationship' => 'Self',
+                    ]),
+                    'co_applicant' => $coExtra,
+                    'residence' => $resExtra,
+                    'employment' => $empExtra,
+                    'references' => $refExtra,
+                    'connector' => $connector,
+                    'bm_reco' => $bmRecoPayload,
+                ],
+                'collateral' => $colExtra,
+                'branch_mis' => [],
+            ]);
+
+            $mis = [
+                'disb_amount' => $amount,
+                'disb_amt' => $amount,
+                'disb_date' => $data['disbursed_on'],
+                'payin_pct' => $payinPct,
+                'payout_pct' => $payoutPct,
+                'payin_amt' => $payinAmt,
+                'payout_amt' => $payoutAmt,
+                'net_revenue' => $netRev,
+            ];
+            $case->branch_mis = app(\App\Services\Goal\GoalBranchMisService::class)->apply($case, $mis);
+            $case->save();
+
+            $ref = trim((string) ($data['bank_reference'] ?? ''));
+            if ($ref === '') {
+                $ref = 'DISB-'.$case->id.'-'.$now->format('ymdHis');
+            }
+
+            $application = \App\Models\GoalBankApplication::create([
+                'goal_loan_case_id' => $case->id,
+                'lender_name' => $data['lender_name'],
+                'application_ref' => trim($data['bank_login_id']),
+                'login_date' => $request->input('login_date') ?: $data['disbursed_on'],
+                'status' => 'Disbursed',
+                'banker_name' => trim((string) ($data['banker_name'] ?? '')) ?: null,
+                'banker_contact' => trim((string) ($data['banker_contact'] ?? '')) ?: null,
+                'banker_email' => trim((string) ($data['banker_email'] ?? '')) ?: null,
+                'process_stages' => [
+                    'sanction' => [
+                        'sanction_amount' => round((float) $data['sanction_amount'], 2),
+                        'sanction_date' => $request->input('sanction_date') ?: $data['disbursed_on'],
+                    ],
+                    'disbursement' => [
+                        'amount' => $amount,
+                        'payin_pct' => $payinPct,
+                        'payout_pct' => $payoutPct,
+                        'payin_amt' => $payinAmt,
+                        'payout_amt' => $payoutAmt,
+                        'net_revenue' => $netRev,
+                        'disbursed_on' => $data['disbursed_on'],
+                        'bank_reference' => $ref,
+                        'note' => trim((string) ($data['note'] ?? '')),
+                        'reported_at' => $now->toDateTimeString(),
+                        'reported_by' => $user->id,
+                    ],
+                ],
+            ]);
+
+            $row = $pd01->recordPending($case, [
+                'amount' => $amount,
+                'disbursed_on' => $data['disbursed_on'],
+                'bank_reference' => $ref,
+                'evidence_note' => 'Distribution/Aggregator direct intake'.(filled($data['note'] ?? null) ? ' | '.trim($data['note']) : ''),
+                'goal_bank_application_id' => $application->id,
+                'sanction_cap' => round((float) $data['sanction_amount'], 2),
+                'idempotency_key' => 'dist-intake-'.$case->id,
+            ], $user);
+
+            $pd01->verify($row, $user);
+
+            return $case;
+        });
+
+        return redirect()
+            ->route('goal.cases.show', $case)
+            ->with('success', 'Distribution/Aggregator case '.$case->case_no.' created and sent directly to PMS Review.');
     }
 
     protected function isDirectWorkspaceCase(GoalLoanCase $case): bool

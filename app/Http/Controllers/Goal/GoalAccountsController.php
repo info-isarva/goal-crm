@@ -375,11 +375,17 @@ class GoalAccountsController extends Controller
             }
         }
 
+        $item->loadMissing(['loanCase']);
+        $mis = is_array($item->loanCase?->branch_mis) ? $item->loanCase->branch_mis : [];
+        $maxPayinPct = isset($mis['payin_pct']) && (float) $mis['payin_pct'] > 0 ? (float) $mis['payin_pct'] : 100.0;
+
         $data = $request->validate([
-            'referral_pct' => 'nullable|numeric|min:0|max:100',
+            'referral_pct' => 'nullable|numeric|min:0|max:'.$maxPayinPct,
             'referral_name' => 'nullable|string|max:160',
             'referral_note' => 'nullable|string|max:2000',
             'payout_request_note' => 'nullable|string|max:2000',
+        ], [
+            'referral_pct.max' => 'Connector % cannot exceed Pay-in % ('.rtrim(rtrim(number_format($maxPayinPct, 2), '0'), '.').'%).',
         ]);
 
         try {
@@ -410,6 +416,28 @@ class GoalAccountsController extends Controller
         return back()->with('success', 'Payout released to branch. Eligibility refreshed.');
     }
 
+    public function rejectPayoutRequest(Request $request, GoalAccountsItem $item)
+    {
+        $this->requireGoalPermission('accounts_approve_guard');
+        $this->assertItemInScope($item);
+
+        $data = $request->validate([
+            'reject_reason' => 'required|string|max:2000',
+        ], [
+            'reject_reason.required' => 'Please enter a reason for rejecting the payout request.',
+        ]);
+
+        try {
+            $this->workspace->rejectPayoutRequest($item, $data['reject_reason'], auth()->user());
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors())->withInput();
+        }
+
+        return redirect()
+            ->route('goal.accounts.show', $item)
+            ->with('success', 'Payout request rejected. Branch Manager has been notified to resubmit.');
+    }
+
     public function updatePayoutTerms(Request $request, GoalAccountsItem $item)
     {
         $this->requireGoalPermission('accounts_queue_guard');
@@ -426,13 +454,20 @@ class GoalAccountsController extends Controller
             ]);
         }
 
+        $misExisting = is_array($item->loanCase?->branch_mis) ? $item->loanCase->branch_mis : [];
+        $maxPayinPct = (! $request->boolean('no_payout_split') && isset($misExisting['payin_pct']) && (float) $misExisting['payin_pct'] > 0)
+            ? (float) $misExisting['payin_pct']
+            : 100.0;
+
         $data = $request->validate([
-            'payout_pct' => 'required|numeric|min:0|max:100',
+            'payout_pct' => 'required|numeric|min:0|max:'.$maxPayinPct,
             'referral_pct' => 'nullable|numeric|min:0|max:100',
             'referral_note' => 'nullable|string|max:2000',
             'tally_reference_no' => 'nullable|string|max:120',
             'member_shares' => 'nullable|array',
             'member_shares.*' => 'nullable|numeric|min:0|max:100',
+        ], [
+            'payout_pct.max' => 'Payout % cannot exceed Pay-in % ('.rtrim(rtrim(number_format($maxPayinPct, 2), '0'), '.').'%).',
         ]);
 
         $refPctVal = isset($data['referral_pct']) && $data['referral_pct'] !== '' ? (float) $data['referral_pct'] : 0.0;
@@ -464,8 +499,20 @@ class GoalAccountsController extends Controller
             }
             $mis['payout_amt'] = $expected;
             $mis['payout_amount'] = $expected;
-            $item->loanCase->branch_mis = $mis;
+            $item->loanCase->branch_mis = app(\App\Services\Goal\GoalBranchMisService::class)->apply($item->loanCase, $mis);
             $item->loanCase->save();
+
+            // Keep active bank application's disbursement stage snapshot in sync
+            $app = $item->loanCase->bankApplications()->latest('id')->first();
+            if ($app && is_array($app->process_stages) && isset($app->process_stages['disbursement'])) {
+                $stages = $app->process_stages;
+                $stages['disbursement']['payout_pct'] = $payoutPct;
+                $stages['disbursement']['payout_amt'] = $expected;
+                $payinAmtStage = (float) ($stages['disbursement']['payin_amt'] ?? $item->loanCase->branch_mis['payin_amt'] ?? 0);
+                $stages['disbursement']['net_revenue'] = round($payinAmtStage - $expected, 2);
+                $app->process_stages = $stages;
+                $app->save();
+            }
         }
 
         if ($item->payout) {
@@ -482,7 +529,9 @@ class GoalAccountsController extends Controller
             ]);
         }
 
-        if (array_key_exists('referral_pct', $data)) {
+        if (! $request->boolean('no_payout_split') && $payoutPct !== null) {
+            $item->referral_pct = round($payoutPct, 2);
+        } elseif (array_key_exists('referral_pct', $data)) {
             $item->referral_pct = ($data['referral_pct'] !== null && $data['referral_pct'] !== '')
                 ? round((float) $data['referral_pct'], 2)
                 : null;

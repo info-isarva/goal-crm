@@ -20,7 +20,7 @@
         ?: ''
     ));
     $defaultPayin = \App\Services\Goal\GoalCommercialRates::payinPct();
-    $isDirectCase = $case->isDirectSource();
+    $isDirectCase = $case->isNoPayoutSource();
     $defaultPayout = $isDirectCase ? 0 : \App\Services\Goal\GoalCommercialRates::payoutPct();
     $fmtTs = function ($value) {
         if (! $value) {
@@ -1014,6 +1014,17 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                 <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="modal-body">
+                @php
+                    $modalSanctionAmt = data_get($stages ?? [], 'sanction.sanction_amount') ?? $case->sanction_amount ?? null;
+                @endphp
+                @if($modalSanctionAmt !== null && (float) $modalSanctionAmt > 0)
+                    <div class="d-flex align-items-center justify-content-between px-3 py-2 rounded-3 mb-3" style="background:#f0fdf4;border:1px solid #bbf7d0;">
+                        <span class="small fw-semibold" style="color:#166534;">
+                            <i class="bi bi-shield-check me-1"></i> Sanctioned Amount
+                        </span>
+                        <strong style="color:#065f46;font-size:.95rem;">{{ $money($modalSanctionAmt) }}</strong>
+                    </div>
+                @endif
                 <div class="row g-3">
                     <div class="col-md-6">
                         <label class="form-label" for="cwDisbAmount">Disbursed amount <span class="text-danger">*</span></label>
@@ -1034,7 +1045,7 @@ body.cw-disb-report-open .sidebar-shell{z-index:1 !important}
                     <div class="col-md-6">
                         <label class="form-label" for="cwDisbPayout">Payout % <span class="text-danger">*</span></label>
                         <input type="text" name="payout_pct" id="cwDisbPayout" class="form-control js-cw-disb-calc {{ $isDirectCase ? '' : 'js-cw-num-only' }}" required inputmode="decimal" autocomplete="off" value="{{ $modalPayout }}" placeholder="0.00" {{ $isDirectCase ? 'readonly style=background:#f8fafc;cursor:not-allowed;' : '' }}>
-                        <div class="form-text">{{ $isDirectCase ? 'Direct Source — No payout (0%)' : 'Default policy '.$defaultPayout.'%' }}</div>
+                        <div class="form-text">{{ $isDirectCase ? ($case->isDirectSource() ? 'Direct Source' : 'VRM Source').' — No payout (0%)' : 'Default policy '.$defaultPayout.'%' }}</div>
                     </div>
                     <div class="col-12">
                         <label class="form-label" for="cwDisbNote">Note <span class="text-muted fw-semibold">(optional)</span></label>

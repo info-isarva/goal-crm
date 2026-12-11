@@ -143,6 +143,8 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::get('cases', [GoalLoanCaseController::class, 'index'])->name('cases.index');
     Route::get('cases/export', [GoalLoanCaseController::class, 'export'])->name('cases.export');
     Route::get('cases/create', [GoalLoanCaseController::class, 'create'])->name('cases.create');
+    Route::get('cases/distributor/create', [GoalLoanCaseController::class, 'createDistributorCase'])->name('cases.distributor.create');
+    Route::post('cases/distributor', [GoalLoanCaseController::class, 'storeDistributorCase'])->name('cases.distributor.store');
     Route::get('cases/lead-lookup', [GoalLoanCaseController::class, 'leadLookup'])->name('cases.lead-lookup');
     Route::get('cases/product-documents', [GoalLoanCaseController::class, 'productDocuments'])->name('cases.product-documents');
     Route::post('cases/direct', [GoalLoanCaseController::class, 'storeDirect'])->name('cases.direct');
@@ -210,7 +212,12 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::post('accounts/{item}/payin-receipts', [GoalAccountsController::class, 'storePayinReceipt'])->name('accounts.payin-receipts.store');
     Route::post('accounts/{item}/payout-request', [GoalAccountsController::class, 'submitPayoutRequest'])->name('accounts.payout-request');
     Route::post('accounts/{item}/payout-release', [GoalAccountsController::class, 'releasePayoutRequest'])->name('accounts.payout-release');
+    Route::post('accounts/{item}/payout-reject', [GoalAccountsController::class, 'rejectPayoutRequest'])->name('accounts.payout-reject');
     Route::post('accounts/{item}/payout-terms', [GoalAccountsController::class, 'updatePayoutTerms'])->name('accounts.payout-terms');
+
+    // Revenue Split (post-completion net revenue split across BM / Sales / VRM)
+    Route::get('revenue-split', [\App\Http\Controllers\Goal\GoalRevenueSplitController::class, 'index'])->name('revenue-split.index');
+    Route::post('revenue-split/{item}', [\App\Http\Controllers\Goal\GoalRevenueSplitController::class, 'store'])->name('revenue-split.store');
     Route::get('accounts/{item}/documents/bank-invoice', [GoalAccountsController::class, 'downloadBankInvoice'])->name('accounts.documents.bank-invoice');
     Route::get('accounts/{item}/documents/company-attachment', [GoalAccountsController::class, 'downloadCompanyAttachment'])->name('accounts.documents.company-attachment');
     Route::get('accounts/{item}/documents/payin/{receipt}', [GoalAccountsController::class, 'downloadPayinDocument'])->name('accounts.documents.payin');
