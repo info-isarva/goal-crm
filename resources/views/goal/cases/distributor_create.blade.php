@@ -207,126 +207,164 @@
                 <span class="dist-step-pill" style="background:#eff6ff;color:#2563eb;">Step 2 of 6</span>
             </div>
             <div class="card-body p-4">
-                <div class="dist-subhdr" style="color:#1d4ed8;"><i class="bi bi-person-badge-fill text-primary"></i> Primary Applicant</div>
-                <div class="row g-3 mb-3">
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-person me-1 text-primary"></i>Applicant Name <span class="text-danger">*</span></label>
-                        <input type="text" name="customer_name" class="form-control" required maxlength="150" value="{{ old('customer_name') }}" placeholder="Full name">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-person me-1 text-primary"></i>Father Name</label>
-                        <input type="text" name="applicant[father_name]" class="form-control" maxlength="150" value="{{ old('applicant.father_name') }}" placeholder="Father name">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-person me-1 text-primary"></i>Mother Name</label>
-                        <input type="text" name="applicant[mother_name]" class="form-control" maxlength="150" value="{{ old('applicant.mother_name') }}" placeholder="Mother name">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-phone me-1 text-primary"></i>Mobile Number <span class="text-danger">*</span></label>
-                        <input type="text" name="customer_mobile" class="form-control" required inputmode="numeric" maxlength="10" value="{{ old('customer_mobile') }}" placeholder="10-digit mobile">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-calendar-event me-1 text-primary"></i>Date of Birth</label>
-                        <div class="dist-date-wrap">
-                            <input type="text" name="applicant[dob]" id="distAppDob" class="form-control js-datepicker" value="{{ old('applicant.dob') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="today">
-                            <i class="bi bi-calendar3 dist-date-ico"></i>
-                        </div>
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-hourglass-split me-1 text-primary"></i>Age</label>
-                        <input type="text" name="applicant[age]" id="distAppAge" class="form-control bg-light" readonly value="{{ old('applicant.age') }}" placeholder="Auto">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-card-heading me-1 text-primary"></i>PAN Number</label>
-                        <input type="text" name="customer_pan" class="form-control text-uppercase" maxlength="10" value="{{ old('customer_pan') }}" placeholder="ABCDE1234F">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-heart me-1 text-primary"></i>Marital Status</label>
-                        <select name="applicant[marital_status]" class="form-select">
-                            <option value="">Select</option>
-                            @foreach(['Single', 'Married', 'Divorced', 'Widowed'] as $ms)
-                                <option value="{{ $ms }}" @selected(old('applicant.marital_status') === $ms)>{{ $ms }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-calendar-heart me-1 text-primary"></i>Marriage Date</label>
-                        <div class="dist-date-wrap">
-                            <input type="text" name="applicant[marriage_date]" class="form-control js-datepicker" value="{{ old('applicant.marriage_date') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="today">
-                            <i class="bi bi-calendar3 dist-date-ico"></i>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-envelope me-1 text-primary"></i>Personal Email</label>
-                        <input type="email" name="customer_email" class="form-control" maxlength="150" value="{{ old('customer_email') }}" placeholder="name@email.com">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-envelope-at me-1 text-primary"></i>Official Email</label>
-                        <input type="email" name="applicant[official_email]" class="form-control" maxlength="150" value="{{ old('applicant.official_email') }}" placeholder="work@company.com">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-box-seam me-1 text-primary"></i>Loan Product <span class="text-danger">*</span></label>
-                        <select name="product" class="form-select" required>
-                            <option value="">Select product</option>
-                            @foreach($products as $p)
-                                <option value="{{ $p }}" @selected(old('product') === $p)>{{ $p }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1 text-primary"></i>Requested Loan Amount (₹) <span class="text-danger">*</span></label>
-                        <input type="text" name="loan_amount" id="distReqAmt" class="form-control js-dist-num" required inputmode="decimal" autocomplete="off" value="{{ old('loan_amount') }}" placeholder="e.g. 5000000">
-                    </div>
-                </div>
-
-                {{-- Co-Applicant (Optional) --}}
-                <div class="mt-4 p-3 p-md-4" style="background:#f8faff;border:1px solid #dbeafe;border-left:4px solid #6366f1;border-radius:12px;">
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-                        <div class="dist-subhdr mb-0" style="color:#4338ca;">
-                            <i class="bi bi-people-fill" style="color:#6366f1;"></i> Co-Applicant Details
-                        </div>
-                        <span class="badge rounded-pill" style="background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;font-size:.7rem;font-weight:600;padding:.3em .75em;">Optional</span>
-                    </div>
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-person me-1" style="color:#6366f1;"></i>Co-Applicant Name</label>
-                            <input type="text" name="co_applicant[name]" class="form-control" maxlength="150" value="{{ old('co_applicant.name') }}" placeholder="Full name">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-person me-1" style="color:#6366f1;"></i>Father Name</label>
-                            <input type="text" name="co_applicant[father_name]" class="form-control" maxlength="150" value="{{ old('co_applicant.father_name') }}" placeholder="Father name">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-person me-1" style="color:#6366f1;"></i>Mother Name</label>
-                            <input type="text" name="co_applicant[mother_name]" class="form-control" maxlength="150" value="{{ old('co_applicant.mother_name') }}" placeholder="Mother name">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-phone me-1" style="color:#6366f1;"></i>Mobile</label>
-                            <input type="text" name="co_applicant[mobile]" class="form-control" inputmode="numeric" maxlength="10" value="{{ old('co_applicant.mobile') }}" placeholder="10-digit mobile">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-calendar-event me-1" style="color:#6366f1;"></i>DOB</label>
-                            <div class="dist-date-wrap">
-                                <input type="text" name="co_applicant[dob]" class="form-control js-datepicker" value="{{ old('co_applicant.dob') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="today">
-                                <i class="bi bi-calendar3 dist-date-ico"></i>
+                <div class="row g-4 align-items-stretch">
+                    {{-- Left Half: Primary Applicant --}}
+                    <div class="col-lg-6">
+                        <div class="h-100 p-3 p-md-4" style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #2563eb;border-radius:12px;">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                <div class="dist-subhdr mb-0" style="color:#1d4ed8;">
+                                    <i class="bi bi-person-badge-fill text-primary"></i> Primary Applicant
+                                </div>
+                                <span class="badge rounded-pill" style="background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;font-size:.7rem;font-weight:600;padding:.3em .75em;">Required</span>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person me-1 text-primary"></i>Applicant Name <span class="text-danger">*</span></label>
+                                    <input type="text" name="customer_name" class="form-control" required maxlength="150" value="{{ old('customer_name') }}" placeholder="Full name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-phone me-1 text-primary"></i>Mobile Number <span class="text-danger">*</span></label>
+                                    <input type="text" name="customer_mobile" class="form-control" required inputmode="numeric" maxlength="10" value="{{ old('customer_mobile') }}" placeholder="10-digit mobile">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person me-1 text-primary"></i>Father Name</label>
+                                    <input type="text" name="applicant[father_name]" class="form-control" maxlength="150" value="{{ old('applicant.father_name') }}" placeholder="Father name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person me-1 text-primary"></i>Mother Name</label>
+                                    <input type="text" name="applicant[mother_name]" class="form-control" maxlength="150" value="{{ old('applicant.mother_name') }}" placeholder="Mother name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-event me-1 text-primary"></i>Date of Birth</label>
+                                    <div class="dist-date-wrap">
+                                        <input type="text" name="applicant[dob]" id="distAppDob" class="form-control js-datepicker" value="{{ old('applicant.dob') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="{{ now()->subYears(18)->toDateString() }}">
+                                        <i class="bi bi-calendar3 dist-date-ico"></i>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-hourglass-split me-1 text-primary"></i>Age</label>
+                                    <input type="text" name="applicant[age]" id="distAppAge" class="form-control bg-light" readonly value="{{ old('applicant.age') }}" placeholder="Auto">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-card-heading me-1 text-primary"></i>PAN</label>
+                                    <input type="text" name="customer_pan" class="form-control text-uppercase" maxlength="10" value="{{ old('customer_pan') }}" placeholder="ABCDE1234F">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-heart me-1 text-primary"></i>Marital Status</label>
+                                    <select name="applicant[marital_status]" class="form-select">
+                                        <option value="">Select</option>
+                                        @foreach(['Single', 'Married', 'Divorced', 'Widowed'] as $ms)
+                                            <option value="{{ $ms }}" @selected(old('applicant.marital_status') === $ms)>{{ $ms }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-heart me-1 text-primary"></i>Marriage Date</label>
+                                    <div class="dist-date-wrap">
+                                        <input type="text" name="applicant[marriage_date]" class="form-control js-datepicker" value="{{ old('applicant.marriage_date') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="today">
+                                        <i class="bi bi-calendar3 dist-date-ico"></i>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-envelope me-1 text-primary"></i>Personal Email</label>
+                                    <input type="email" name="customer_email" class="form-control" maxlength="150" value="{{ old('customer_email') }}" placeholder="name@email.com">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-envelope-at me-1 text-primary"></i>Official Email</label>
+                                    <input type="email" name="applicant[official_email]" class="form-control" maxlength="150" value="{{ old('applicant.official_email') }}" placeholder="work@company.com">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-box-seam me-1 text-primary"></i>Loan Product <span class="text-danger">*</span></label>
+                                    <select name="product" class="form-select" required>
+                                        <option value="">Select product</option>
+                                        @foreach($products as $p)
+                                            <option value="{{ $p }}" @selected(old('product') === $p)>{{ $p }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1 text-primary"></i>Requested Loan Amount (₹) <span class="text-danger">*</span></label>
+                                    <input type="text" name="loan_amount" id="distReqAmt" class="form-control js-dist-num" required inputmode="decimal" autocomplete="off" value="{{ old('loan_amount') }}" placeholder="e.g. 5000000">
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-card-heading me-1" style="color:#6366f1;"></i>PAN</label>
-                            <input type="text" name="co_applicant[pan]" class="form-control text-uppercase" maxlength="10" value="{{ old('co_applicant.pan') }}" placeholder="ABCDE1234F">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-diagram-2 me-1" style="color:#6366f1;"></i>Relationship</label>
-                            <select name="co_applicant[relationship]" class="form-select">
-                                <option value="">Select</option>
-                                @foreach(['Spouse', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Business Partner', 'Other'] as $rel)
-                                    <option value="{{ $rel }}" @selected(old('co_applicant.relationship') === $rel)>{{ $rel }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold"><i class="bi bi-envelope me-1" style="color:#6366f1;"></i>Personal Email</label>
-                            <input type="email" name="co_applicant[email]" class="form-control" value="{{ old('co_applicant.email') }}" placeholder="coapplicant@email.com">
+                    </div>
+
+                    {{-- Right Half: Co-Applicant (Optional) --}}
+                    <div class="col-lg-6">
+                        <div class="h-100 p-3 p-md-4" style="background:#f8faff;border:1px solid #dbeafe;border-left:4px solid #6366f1;border-radius:12px;">
+                            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+                                <div class="dist-subhdr mb-0" style="color:#4338ca;">
+                                    <i class="bi bi-people-fill" style="color:#6366f1;"></i> Co-Applicant Details
+                                </div>
+                                <span class="badge rounded-pill" style="background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;font-size:.7rem;font-weight:600;padding:.3em .75em;">Optional</span>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person me-1" style="color:#6366f1;"></i>Co-Applicant Name</label>
+                                    <input type="text" name="co_applicant[name]" class="form-control" maxlength="150" value="{{ old('co_applicant.name') }}" placeholder="Full name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-phone me-1" style="color:#6366f1;"></i>Mobile</label>
+                                    <input type="text" name="co_applicant[mobile]" class="form-control" inputmode="numeric" maxlength="10" value="{{ old('co_applicant.mobile') }}" placeholder="10-digit mobile">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person me-1" style="color:#6366f1;"></i>Father Name</label>
+                                    <input type="text" name="co_applicant[father_name]" class="form-control" maxlength="150" value="{{ old('co_applicant.father_name') }}" placeholder="Father name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person me-1" style="color:#6366f1;"></i>Mother Name</label>
+                                    <input type="text" name="co_applicant[mother_name]" class="form-control" maxlength="150" value="{{ old('co_applicant.mother_name') }}" placeholder="Mother name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-event me-1" style="color:#6366f1;"></i>DOB</label>
+                                    <div class="dist-date-wrap">
+                                        <input type="text" name="co_applicant[dob]" id="distCoDob" class="form-control js-datepicker" value="{{ old('co_applicant.dob') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="{{ now()->subYears(18)->toDateString() }}">
+                                        <i class="bi bi-calendar3 dist-date-ico"></i>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-hourglass-split me-1" style="color:#6366f1;"></i>Age</label>
+                                    <input type="text" name="co_applicant[age]" id="distCoAge" class="form-control bg-light" readonly value="{{ old('co_applicant.age') }}" placeholder="Auto">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-card-heading me-1" style="color:#6366f1;"></i>PAN</label>
+                                    <input type="text" name="co_applicant[pan]" class="form-control text-uppercase" maxlength="10" value="{{ old('co_applicant.pan') }}" placeholder="ABCDE1234F">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-heart me-1" style="color:#6366f1;"></i>Marital Status</label>
+                                    <select name="co_applicant[marital_status]" class="form-select">
+                                        <option value="">Select</option>
+                                        @foreach(['Single', 'Married', 'Divorced', 'Widowed'] as $ms)
+                                            <option value="{{ $ms }}" @selected(old('co_applicant.marital_status') === $ms)>{{ $ms }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-heart me-1" style="color:#6366f1;"></i>Marriage Date</label>
+                                    <div class="dist-date-wrap">
+                                        <input type="text" name="co_applicant[marriage_date]" class="form-control js-datepicker" value="{{ old('co_applicant.marriage_date') }}" placeholder="dd-mm-yyyy" autocomplete="off" data-max-date="today">
+                                        <i class="bi bi-calendar3 dist-date-ico"></i>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-envelope me-1" style="color:#6366f1;"></i>Personal Email</label>
+                                    <input type="email" name="co_applicant[email]" class="form-control" value="{{ old('co_applicant.email') }}" placeholder="coapplicant@email.com">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-envelope-at me-1" style="color:#6366f1;"></i>Official Email</label>
+                                    <input type="email" name="co_applicant[official_email]" class="form-control" maxlength="150" value="{{ old('co_applicant.official_email') }}" placeholder="work@company.com">
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-2 me-1" style="color:#6366f1;"></i>Relationship with Applicant</label>
+                                    <select name="co_applicant[relationship]" class="form-select">
+                                        <option value="">Select relationship</option>
+                                        @foreach(['Spouse', 'Father', 'Mother', 'Son', 'Daughter', 'Brother', 'Sister', 'Business Partner', 'Other'] as $rel)
+                                            <option value="{{ $rel }}" @selected(old('co_applicant.relationship') === $rel)>{{ $rel }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -348,80 +386,195 @@
                 <span class="dist-step-pill" style="background:#f3e8ff;color:#7c3aed;">Step 3 of 6</span>
             </div>
             <div class="card-body p-4">
+                {{-- Residence: Applicant & Co-Applicant Side by Side --}}
                 <div class="dist-subhdr"><i class="bi bi-geo-alt-fill" style="color:#7c3aed;"></i> Residence</div>
-                <div class="row g-3 mb-4">
-                    <div class="col-md-5">
-                        <label class="form-label small fw-semibold"><i class="bi bi-house me-1" style="color:#7c3aed;"></i>Present Address</label>
-                        <input type="text" name="residence[present_address]" class="form-control" value="{{ old('residence.present_address') }}" placeholder="Enter present address">
+                <div class="row g-4 mb-4 align-items-stretch">
+                    {{-- Primary Applicant Residence --}}
+                    <div class="col-lg-6">
+                        <div class="h-100 p-3 p-md-4" style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:12px;">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <div class="dist-subhdr mb-0" style="color:#6d28d9;"><i class="bi bi-person-fill"></i> Applicant Residence</div>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-house me-1" style="color:#7c3aed;"></i>Present Residence Address</label>
+                                    <input type="text" name="residence[present_address]" class="form-control" value="{{ old('residence.present_address') }}" placeholder="Enter present address">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-pin-map me-1" style="color:#7c3aed;"></i>Present Pincode</label>
+                                    <input type="text" name="residence[present_pincode]" class="form-control" maxlength="6" inputmode="numeric" value="{{ old('residence.present_pincode') }}" placeholder="6-digit pincode">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-clock-history me-1" style="color:#7c3aed;"></i>Years at Residence</label>
+                                    <input type="text" name="residence[years_applicant]" class="form-control" value="{{ old('residence.years_applicant') }}" placeholder="e.g. 5">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-house-check me-1" style="color:#7c3aed;"></i>Permanent Address</label>
+                                    <input type="text" name="residence[permanent_address]" class="form-control" value="{{ old('residence.permanent_address') }}" placeholder="Enter permanent address">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-pin-map me-1" style="color:#7c3aed;"></i>Permanent Pincode</label>
+                                    <input type="text" name="residence[permanent_pincode]" class="form-control" maxlength="6" inputmode="numeric" value="{{ old('residence.permanent_pincode') }}" placeholder="6-digit pincode">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#7c3aed;"></i>Residence Note</label>
+                                    <input type="text" name="residence[note_applicant]" class="form-control" value="{{ old('residence.note_applicant') }}" placeholder="Optional residence note">
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-pin-map me-1" style="color:#7c3aed;"></i>Present Pincode</label>
-                        <input type="text" name="residence[present_pincode]" class="form-control" maxlength="6" inputmode="numeric" value="{{ old('residence.present_pincode') }}" placeholder="6-digit pincode">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-clock-history me-1" style="color:#7c3aed;"></i>Years at Residence</label>
-                        <input type="text" name="residence[years_applicant]" class="form-control" value="{{ old('residence.years_applicant') }}" placeholder="e.g. 5">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-pin-map me-1" style="color:#7c3aed;"></i>Permanent Pincode</label>
-                        <input type="text" name="residence[permanent_pincode]" class="form-control" maxlength="6" inputmode="numeric" value="{{ old('residence.permanent_pincode') }}" placeholder="6-digit pincode">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold"><i class="bi bi-house-check me-1" style="color:#7c3aed;"></i>Permanent Address</label>
-                        <input type="text" name="residence[permanent_address]" class="form-control" value="{{ old('residence.permanent_address') }}" placeholder="Enter permanent address">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#7c3aed;"></i>Residence Note</label>
-                        <input type="text" name="residence[note_applicant]" class="form-control" value="{{ old('residence.note_applicant') }}" placeholder="Optional residence note">
+
+                    {{-- Co-Applicant Residence --}}
+                    <div class="col-lg-6">
+                        <div class="h-100 p-3 p-md-4" style="background:#f8faff;border:1px solid #e0e7ff;border-left:4px solid #6366f1;border-radius:12px;">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <div class="dist-subhdr mb-0" style="color:#4338ca;"><i class="bi bi-people-fill" style="color:#6366f1;"></i> Co-Applicant Residence</div>
+                                <span class="badge rounded-pill" style="background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;font-size:.7rem;font-weight:600;padding:.3em .75em;">Optional</span>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-house me-1" style="color:#6366f1;"></i>Present Residence Address</label>
+                                    <input type="text" name="residence[present_address_co]" class="form-control" value="{{ old('residence.present_address_co') }}" placeholder="Enter present address">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-pin-map me-1" style="color:#6366f1;"></i>Present Pincode</label>
+                                    <input type="text" name="residence[present_pincode_co]" class="form-control" maxlength="6" inputmode="numeric" value="{{ old('residence.present_pincode_co') }}" placeholder="6-digit pincode">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-clock-history me-1" style="color:#6366f1;"></i>Years at Residence</label>
+                                    <input type="text" name="residence[years_co]" class="form-control" value="{{ old('residence.years_co') }}" placeholder="e.g. 5">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-house-check me-1" style="color:#6366f1;"></i>Permanent Address</label>
+                                    <input type="text" name="residence[permanent_address_co]" class="form-control" value="{{ old('residence.permanent_address_co') }}" placeholder="Enter permanent address">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-pin-map me-1" style="color:#6366f1;"></i>Permanent Pincode</label>
+                                    <input type="text" name="residence[permanent_pincode_co]" class="form-control" maxlength="6" inputmode="numeric" value="{{ old('residence.permanent_pincode_co') }}" placeholder="6-digit pincode">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#6366f1;"></i>Residence Note</label>
+                                    <input type="text" name="residence[note_co]" class="form-control" value="{{ old('residence.note_co') }}" placeholder="Optional residence note">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
+                {{-- Employment & Income: Applicant & Co-Applicant Side by Side --}}
                 <div class="dist-subhdr pt-3 border-top"><i class="bi bi-briefcase-fill" style="color:#7c3aed;"></i> Employment &amp; Income</div>
-                <div class="row g-3">
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-person-workspace me-1" style="color:#7c3aed;"></i>Employment Type</label>
-                        <select name="employment[type_applicant]" class="form-select">
-                            <option value="">Select</option>
-                            @foreach(['Salaried', 'Self-Employed', 'Business', 'Professional'] as $et)
-                                <option value="{{ $et }}" @selected(old('employment.type_applicant') === $et)>{{ $et }}</option>
-                            @endforeach
-                        </select>
+                <div class="row g-4 align-items-stretch">
+                    {{-- Primary Applicant Employment --}}
+                    <div class="col-lg-6">
+                        <div class="h-100 p-3 p-md-4" style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #7c3aed;border-radius:12px;">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <div class="dist-subhdr mb-0" style="color:#6d28d9;"><i class="bi bi-person-fill"></i> Applicant Employment</div>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person-workspace me-1" style="color:#7c3aed;"></i>Employment Type</label>
+                                    <select name="employment[type_applicant]" class="form-select">
+                                        <option value="">Select</option>
+                                        @foreach(['Salaried', 'Self-Employed', 'Business', 'Professional'] as $et)
+                                            <option value="{{ $et }}" @selected(old('employment.type_applicant') === $et)>{{ $et }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#7c3aed;"></i>Employer / Business Name</label>
+                                    <input type="text" name="employment[employer_applicant]" class="form-control" value="{{ old('employment.employer_applicant') }}" placeholder="Company / business name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-award me-1" style="color:#7c3aed;"></i>Designation</label>
+                                    <input type="text" name="employment[designation_applicant]" class="form-control" value="{{ old('employment.designation_applicant') }}" placeholder="Designation / role">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#7c3aed;"></i>Industry</label>
+                                    <input type="text" name="employment[industry_applicant]" class="form-control" value="{{ old('employment.industry_applicant') }}" placeholder="e.g. IT, Manufacturing">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#7c3aed;"></i>Total Exp</label>
+                                    <input type="text" name="employment[total_exp_applicant]" class="form-control" value="{{ old('employment.total_exp_applicant') }}" placeholder="Yrs">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#7c3aed;"></i>Present Exp</label>
+                                    <input type="text" name="employment[present_exp_applicant]" class="form-control" value="{{ old('employment.present_exp_applicant') }}" placeholder="Yrs">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#7c3aed;"></i>Monthly (₹)</label>
+                                    <input type="text" name="employment[income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_applicant') }}" placeholder="150000">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#7c3aed;"></i>Rental (₹)</label>
+                                    <input type="text" name="employment[rental_income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_applicant') }}" placeholder="25000">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#7c3aed;"></i>Office Address</label>
+                                    <input type="text" name="employment[office_address]" class="form-control" value="{{ old('employment.office_address') }}" placeholder="Office address">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#7c3aed;"></i>Employment Note</label>
+                                    <input type="text" name="employment[note_applicant]" class="form-control" value="{{ old('employment.note_applicant') }}" placeholder="Optional employment note">
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#7c3aed;"></i>Employer / Business Name</label>
-                        <input type="text" name="employment[employer_applicant]" class="form-control" value="{{ old('employment.employer_applicant') }}" placeholder="Company / business name">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-award me-1" style="color:#7c3aed;"></i>Designation</label>
-                        <input type="text" name="employment[designation_applicant]" class="form-control" value="{{ old('employment.designation_applicant') }}" placeholder="Designation / role">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#7c3aed;"></i>Industry</label>
-                        <input type="text" name="employment[industry_applicant]" class="form-control" value="{{ old('employment.industry_applicant') }}" placeholder="e.g. IT, Manufacturing">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#7c3aed;"></i>Total Exp (Yrs)</label>
-                        <input type="text" name="employment[total_exp_applicant]" class="form-control" value="{{ old('employment.total_exp_applicant') }}" placeholder="Years">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#7c3aed;"></i>Present Exp (Yrs)</label>
-                        <input type="text" name="employment[present_exp_applicant]" class="form-control" value="{{ old('employment.present_exp_applicant') }}" placeholder="Years">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#7c3aed;"></i>Monthly Income (₹)</label>
-                        <input type="text" name="employment[income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_applicant') }}" placeholder="e.g. 150000">
-                    </div>
-                    <div class="col-md-2">
-                        <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#7c3aed;"></i>Rental Income (₹)</label>
-                        <input type="text" name="employment[rental_income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_applicant') }}" placeholder="e.g. 25000">
-                    </div>
-                    <div class="col-md-3">
-                        <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#7c3aed;"></i>Office Address</label>
-                        <input type="text" name="employment[office_address]" class="form-control" value="{{ old('employment.office_address') }}" placeholder="Office address">
-                    </div>
-                    <div class="col-12">
-                        <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#7c3aed;"></i>Employment Note</label>
-                        <input type="text" name="employment[note_applicant]" class="form-control" value="{{ old('employment.note_applicant') }}" placeholder="Optional employment note">
+
+                    {{-- Co-Applicant Employment --}}
+                    <div class="col-lg-6">
+                        <div class="h-100 p-3 p-md-4" style="background:#f8faff;border:1px solid #e0e7ff;border-left:4px solid #6366f1;border-radius:12px;">
+                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                <div class="dist-subhdr mb-0" style="color:#4338ca;"><i class="bi bi-people-fill" style="color:#6366f1;"></i> Co-Applicant Employment</div>
+                                <span class="badge rounded-pill" style="background:#eef2ff;color:#4f46e5;border:1px solid #c7d2fe;font-size:.7rem;font-weight:600;padding:.3em .75em;">Optional</span>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-person-workspace me-1" style="color:#6366f1;"></i>Employment Type</label>
+                                    <select name="employment[type_co]" class="form-select">
+                                        <option value="">Select</option>
+                                        @foreach(['Salaried', 'Self-Employed', 'Business', 'Professional'] as $et)
+                                            <option value="{{ $et }}" @selected(old('employment.type_co') === $et)>{{ $et }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#6366f1;"></i>Employer / Business Name</label>
+                                    <input type="text" name="employment[employer_co]" class="form-control" value="{{ old('employment.employer_co') }}" placeholder="Company / business name">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-award me-1" style="color:#6366f1;"></i>Designation</label>
+                                    <input type="text" name="employment[designation_co]" class="form-control" value="{{ old('employment.designation_co') }}" placeholder="Designation / role">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#6366f1;"></i>Industry</label>
+                                    <input type="text" name="employment[industry_co]" class="form-control" value="{{ old('employment.industry_co') }}" placeholder="e.g. IT, Manufacturing">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#6366f1;"></i>Total Exp</label>
+                                    <input type="text" name="employment[total_exp_co]" class="form-control" value="{{ old('employment.total_exp_co') }}" placeholder="Yrs">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#6366f1;"></i>Present Exp</label>
+                                    <input type="text" name="employment[present_exp_co]" class="form-control" value="{{ old('employment.present_exp_co') }}" placeholder="Yrs">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#6366f1;"></i>Monthly (₹)</label>
+                                    <input type="text" name="employment[income_co]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_co') }}" placeholder="100000">
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#6366f1;"></i>Rental (₹)</label>
+                                    <input type="text" name="employment[rental_income_co]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_co') }}" placeholder="15000">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#6366f1;"></i>Office Address</label>
+                                    <input type="text" name="employment[office_address_co]" class="form-control" value="{{ old('employment.office_address_co') }}" placeholder="Office address">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#6366f1;"></i>Employment Note</label>
+                                    <input type="text" name="employment[note_co]" class="form-control" value="{{ old('employment.note_co') }}" placeholder="Optional employment note">
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -653,19 +806,53 @@ document.addEventListener('DOMContentLoaded', function () {
     const payoutEl = document.getElementById('distPayoutPct');
     const dobEl = document.getElementById('distAppDob');
     const ageEl = document.getElementById('distAppAge');
+    const coDobEl = document.getElementById('distCoDob');
+    const coAgeEl = document.getElementById('distCoAge');
     const fmt = (n) => '₹ ' + Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    function calcAge() {
-        if (!dobEl || !ageEl || !dobEl.value) return;
-        const d = new Date(dobEl.value);
-        if (isNaN(d.getTime())) return;
+    function parseDateVal(el) {
+        if (!el) return null;
+        if (el._flatpickr && el._flatpickr.selectedDates && el._flatpickr.selectedDates[0]) {
+            return el._flatpickr.selectedDates[0];
+        }
+        const raw = String(el.value || '').trim();
+        if (!raw) return null;
+        const dmy = raw.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+        const ymd = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+        const d = new Date(raw);
+        return isNaN(d.getTime()) ? null : d;
+    }
+
+    function getAgeFromDate(d) {
+        if (!d || isNaN(d.getTime())) return null;
         const today = new Date();
         let age = today.getFullYear() - d.getFullYear();
         const m = today.getMonth() - d.getMonth();
         if (m < 0 || (m === 0 && today.getDate() < d.getDate())) age--;
-        ageEl.value = age >= 0 ? String(age) : '';
+        return age;
     }
-    if (dobEl) { dobEl.addEventListener('change', calcAge); calcAge(); }
+
+    function bindDobAge(inputEl, targetAgeEl, label) {
+        if (!inputEl || !targetAgeEl) return;
+        function run() {
+            const d = parseDateVal(inputEl);
+            const age = getAgeFromDate(d);
+            if (age === null) { targetAgeEl.value = ''; return; }
+            targetAgeEl.value = age >= 0 ? String(age) : '';
+            if (age < 18) {
+                setFieldError(inputEl, label + ' must be at least 18 years old.');
+            } else {
+                clearFieldError(inputEl);
+            }
+        }
+        inputEl.addEventListener('change', run);
+        inputEl.addEventListener('blur', run);
+        run();
+    }
+    bindDobAge(dobEl, ageEl, 'Applicant');
+    bindDobAge(coDobEl, coAgeEl, 'Co-applicant');
 
     function recalc() {
         const d = parseFloat(String(disbEl?.value || '').replace(/,/g, '')) || 0;
@@ -754,6 +941,14 @@ document.addEventListener('DOMContentLoaded', function () {
             const num = parseFloat(val.replace(/,/g, ''));
             if (isNaN(num) || num <= 0) {
                 setFieldError(el, label + ' must be greater than 0.');
+                return false;
+            }
+        }
+        if (val && (el.name === 'applicant[dob]' || el.name === 'co_applicant[dob]')) {
+            const d = parseDateVal(el);
+            const age = getAgeFromDate(d);
+            if (age === null || age < 18) {
+                setFieldError(el, (el.name === 'co_applicant[dob]' ? 'Co-applicant' : 'Applicant') + ' must be at least 18 years old.');
                 return false;
             }
         }
