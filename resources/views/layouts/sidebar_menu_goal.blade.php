@@ -134,6 +134,14 @@
 @if($canLeadMgmt)
 @if($isFullGoalNav)<li class="nav-item sidebar-section"><span class="sidebar-section-label">Lead Management</span></li>@endif
 
+@if($can('import_contacts_guard'))
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('goal.contacts.*') ? 'active' : '' }}" href="{{ route('goal.contacts.import') }}">
+        <i class="bi bi-cloud-upload"></i> <span class="nav-label">Campaigns</span>
+    </a>
+</li>
+@endif
+
 @if($can('vrm_calling_guard'))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.vrm.*') ? 'active' : '' }}" href="{{ route('goal.vrm.index') }}">
@@ -157,24 +165,44 @@
     </a>
 </li>
 @endif
-
-@if($can('import_contacts_guard'))
-<li class="nav-item">
-    <a class="nav-link {{ request()->routeIs('goal.contacts.*') ? 'active' : '' }}" href="{{ route('goal.contacts.import') }}">
-        <i class="bi bi-cloud-upload"></i> <span class="nav-label">Campaigns</span>
-    </a>
-</li>
-@endif
 @endif
 
 {{-- 3. Loan Processing — workspace tabs deep-link into Loan Cases --}}
 @if($canLoanProc)
+@php
+    $reviewCounts = app(\App\Services\Goal\GoalCaseReviewCountService::class)->counts($u);
+@endphp
+<style>
+    .sidebar-nav-count{
+        display:inline-flex;align-items:center;justify-content:center;
+        min-width:1.35rem;height:1.2rem;padding:0 .4rem;margin-left:auto;
+        border-radius:999px;font-size:.68rem;font-weight:700;line-height:1;
+        background:#e6f4ee;color:#047857;
+    }
+    .nav-link.active .sidebar-nav-count{background:rgba(255,255,255,.25);color:#fff}
+</style>
 @if($isFullGoalNav)<li class="nav-item sidebar-section"><span class="sidebar-section-label">Loan Processing</span></li>@endif
 <li class="nav-item">
-    <a class="nav-link {{ $casesHubActive ? 'active' : '' }}" href="{{ route('goal.cases.index') }}">
+    <a class="nav-link {{ $casesHubActive && !in_array(request('tab'), ['pms_review', 'accounts_review'], true) ? 'active' : '' }}" href="{{ route('goal.cases.index') }}">
         <i class="bi bi-briefcase-fill"></i> <span class="nav-label">Loan Cases</span>
     </a>
 </li>
+@if($can('pms_review_guard'))
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('goal.cases.index') && request('tab') === 'pms_review' ? 'active' : '' }}" href="{{ route('goal.cases.index', ['tab' => 'pms_review']) }}">
+        <i class="bi bi-shield-check"></i> <span class="nav-label">PMS Review</span>
+        <span class="sidebar-nav-count">{{ number_format($reviewCounts['pms_review']) }}</span>
+    </a>
+</li>
+@endif
+@if($can('accounts_review_guard'))
+<li class="nav-item">
+    <a class="nav-link {{ request()->routeIs('goal.cases.index') && request('tab') === 'accounts_review' ? 'active' : '' }}" href="{{ route('goal.cases.index', ['tab' => 'accounts_review']) }}">
+        <i class="bi bi-receipt-cutoff"></i> <span class="nav-label">Accounts Review</span>
+        <span class="sidebar-nav-count">{{ number_format($reviewCounts['accounts_review']) }}</span>
+    </a>
+</li>
+@endif
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.completed-cases.*') ? 'active' : '' }}" href="{{ route('goal.completed-cases.index') }}">
         <i class="bi bi-check2-circle"></i> <span class="nav-label">Completed Cases</span>

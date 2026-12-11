@@ -119,6 +119,12 @@ class GoalLoanCaseController extends Controller
         $scope = $this->scopedOrgIds();
         $tab = $request->input('tab', 'all');
 
+        if ($tab === 'pms_review') {
+            $this->requireGoalPermission('pms_review_guard');
+        } elseif ($tab === 'accounts_review') {
+            $this->requireGoalPermission('accounts_review_guard');
+        }
+
         $baseQuery = GoalLoanCase::query()->with([
             'owner:id,name,job_role,crm_role_type,reports_to_user_id,goal_org_unit_id',
             'orgUnit:id,name',
@@ -200,6 +206,8 @@ class GoalLoanCaseController extends Controller
             'sanctioned' => (clone $kpiBase)->where('status', 'Sanctioned')->count(),
             'disbursed' => (clone $kpiBase)->where('status', 'Disbursed')->count(),
             'pms_review' => $pmsReviewKpi->count(),
+            'pms_approved' => (clone $kpiBase)->whereHas('pmsItems', fn ($p) => $p->where('status', 'Verified'))->count(),
+            'pms_rejected' => (clone $kpiBase)->whereHas('pmsItems', fn ($p) => $p->where('status', 'Rejected'))->count(),
             'rejected' => $rejectedKpi->count(),
             'total_trend_pct' => $trendPct,
         ];
@@ -219,6 +227,8 @@ class GoalLoanCaseController extends Controller
             $baseQuery->where('status', 'Disbursed');
         } elseif ($tab === 'pms_review') {
             $applyPmsReviewFilter($baseQuery);
+        } elseif ($tab === 'accounts_review') {
+            $baseQuery->whereHas('accountsItems');
         } elseif ($tab === 'rejected') {
             $applyRejectedFilter($baseQuery);
         }

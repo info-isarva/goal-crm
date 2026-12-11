@@ -731,8 +731,32 @@
 @endphp
 
 <div class="container-fluid p-4 lc-page {{ $isModuleHub ? 'is-module-hub' : '' }}">
+@if(in_array($tab ?? '', ['pms_review', 'accounts_review'], true))
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;padding:.95rem 1.25rem;margin-bottom:.85rem;border-radius:14px;background:linear-gradient(135deg,#ffffff 0%,{{ ($tab ?? '') === 'pms_review' ? '#fffbeb' : '#ecfdf5' }} 100%);border:1px solid {{ ($tab ?? '') === 'pms_review' ? '#fde68a' : '#a7f3d0' }};box-shadow:0 2px 8px rgba(15,23,42,.04);">
+        <div style="display:flex;align-items:center;gap:.85rem;">
+            <span style="width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;color:#fff;background:{{ ($tab ?? '') === 'pms_review' ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,#10b981,#059669)' }};box-shadow:0 4px 10px {{ ($tab ?? '') === 'pms_review' ? 'rgba(245,158,11,.25)' : 'rgba(5,150,105,.25)' }};">
+                <i class="bi {{ ($tab ?? '') === 'pms_review' ? 'bi-shield-check' : 'bi-receipt-cutoff' }}"></i>
+            </span>
+            <div>
+                <h1 style="margin:0;font-size:1.25rem;font-weight:800;color:#0f172a;line-height:1.2;">
+                    {{ ($tab ?? '') === 'pms_review' ? 'PMS Review' : 'Accounts Review' }}
+                </h1>
+                <div style="font-size:.8rem;color:#64748b;margin-top:2px;">
+                    {{ ($tab ?? '') === 'pms_review'
+                        ? 'Cases in PMS verification — review open, approved, or rejected submissions.'
+                        : 'Cases in Accounts — track bank invoices, pay-in receipts, and payout processing.' }}
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:.5rem;">
+            <a href="{{ route('goal.cases.index') }}" class="lc-hero-link" style="margin:0;"><i class="bi bi-briefcase"></i> Loan Cases</a>
+            <a href="{{ route('goal.completed-cases.index') }}" class="lc-hero-link" style="margin:0;"><i class="bi bi-check2-circle"></i> Completed Cases</a>
+        </div>
+    </div>
+@else
     <div class="lc-hero-banner">
         <div class="lc-hero-waves" aria-hidden="true">
+
             <svg viewBox="0 0 900 140" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M0 90 C120 50 220 120 340 70 C460 20 560 110 700 60 C800 30 860 80 900 55 L900 140 L0 140 Z" fill="rgba(167,139,250,.18)"/>
                 <path d="M0 105 C140 75 250 130 390 95 C530 60 620 120 760 85 C840 65 880 95 900 80 L900 140 L0 140 Z" fill="rgba(96,165,250,.14)"/>
@@ -792,6 +816,7 @@
             </svg>
         </div>
     </div>
+@endif
 
     <div class="row g-2 kpi-row">
         @if($workspaceTab === 'documents' && $moduleKpis)
@@ -902,6 +927,36 @@
                     <div class="stat-value">{{ number_format($moduleKpis['disbursed_cases']) }}</div>
                 </div>
             </div>
+        @elseif($tab === 'pms_review')
+            <div class="col-6 col-md-4">
+                <div class="stat-tile tone-amber is-active">
+                    <span class="stat-icon"><i class="bi bi-shield-check"></i></span>
+                    <div class="stat-meta"><p class="stat-label">PMS Review</p><span class="stat-chip">Open cycle</span></div>
+                    <div class="stat-value">{{ number_format($kpis['pms_review'] ?? 0) }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="stat-tile tone-green">
+                    <span class="stat-icon"><i class="bi bi-check2-circle"></i></span>
+                    <div class="stat-meta"><p class="stat-label">Approved</p><span class="stat-chip">PMS Verified</span></div>
+                    <div class="stat-value">{{ number_format($kpis['pms_approved'] ?? 0) }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="stat-tile tone-red">
+                    <span class="stat-icon"><i class="bi bi-x-circle"></i></span>
+                    <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">PMS Rejected</span></div>
+                    <div class="stat-value">{{ number_format($kpis['pms_rejected'] ?? 0) }}</div>
+                </div>
+            </div>
+        @elseif($tab === 'accounts_review')
+            <div class="col-12 col-md-4 col-lg-3">
+                <div class="stat-tile tone-green is-active">
+                    <span class="stat-icon"><i class="bi bi-receipt-cutoff"></i></span>
+                    <div class="stat-meta"><p class="stat-label">Accounts Review</p><span class="stat-chip">Invoice / Pay-in / Payout</span></div>
+                    <div class="stat-value">{{ number_format(count($cases)) }}</div>
+                </div>
+            </div>
         @else
             <div class="col-6 col-md">
                 <a class="stat-tile tone-blue {{ $tab === 'all' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', $tabQuery('all')) }}">
@@ -995,15 +1050,6 @@
             </div>
             @endunless
             <div>
-                <label for="lc_status">Case Status</label>
-                <select name="status" id="lc_status" class="form-select js-select2" data-search="false" data-placeholder="All Status">
-                    <option value="">All Status</option>
-                    @foreach($statuses as $st)
-                        <option value="{{ $st }}" @selected(request('status') === $st)>{{ $statusLabel($st) }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
                 <label for="lc_product">Product</label>
                 <select name="product" id="lc_product" class="form-select js-select2" data-search="false" data-placeholder="All Products">
                     <option value="">All Products</option>
@@ -1033,10 +1079,8 @@
     <div class="lc-folder">
     @unless($isModuleHub)
         @php
-            $cardTabs = [
+            $cardTabs = in_array($tab ?? '', ['pms_review', 'accounts_review'], true) ? [] : [
                 'all' => $tabs['all'] ?? ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $kpis['total'] ?? 0],
-                'pending_approval' => $tabs['pending_approval'] ?? ['label' => 'Pending Approval', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pending_approval'] ?? 0],
-                'pms_review' => $tabs['pms_review'] ?? ['label' => 'PMS Review', 'icon' => 'bi-shield-check', 'count' => $kpis['pms_review'] ?? 0],
                 'rejected' => $tabs['rejected'] ?? ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['rejected'] ?? 0],
             ];
             $cardTabActive = match ($tab ?? 'all') {
@@ -1073,6 +1117,8 @@
                             Pending Approval
                         @elseif(($tab ?? '') === 'pms_review')
                             PMS Review
+                        @elseif(($tab ?? '') === 'accounts_review')
+                            Accounts Review
                         @elseif(($tab ?? '') === 'rejected')
                             Rejected
                         @else
@@ -1549,7 +1595,7 @@
 
     var qEl = document.getElementById('lc_q');
     var branchEl = document.getElementById('lc_branch');
-    var statusEl = document.getElementById('lc_status');
+    var statusEl = null; // Case Status filter removed
     var productEl = document.getElementById('lc_product');
     var fromEl = document.getElementById('date_from');
     var toEl = document.getElementById('date_to');
