@@ -91,7 +91,8 @@ class GoalMisReportController extends Controller
             );
         }
 
-        $rows = $this->exportRows($reportData, $title, $user);
+        $plain = $request->boolean('plain');
+        $rows = $this->exportRows($reportData, $title, $user, $plain);
 
         if ($format === 'csv') {
             return response()->streamDownload(function () use ($rows) {
@@ -106,23 +107,25 @@ class GoalMisReportController extends Controller
             ]);
         }
 
-        return $this->streamXlsx($rows, $slug.'-'.$stamp.'.xlsx', $reportData['title'] ?? 'MIS');
+        return $this->streamXlsx($rows, $slug.'-'.$stamp.'.xlsx', $reportData['title'] ?? 'MIS', $plain);
     }
 
-    protected function exportRows(array $report, string $title, $user): array
+    protected function exportRows(array $report, string $title, $user, bool $plain = false): array
     {
         $rows = [];
-        $rows[] = ['Report', $title];
-        $rows[] = ['Generated At', now()->format('d M Y H:i')];
-        $rows[] = ['Generated For', $user->name];
-        $rows[] = ['Scope', $report['scope_label'] ?? '—'];
-        $rows[] = ['Period', $report['period_label'] ?? ''];
-        $rows[] = [];
-        $rows[] = ['KPI', 'Value'];
-        foreach (($report['kpis'] ?? []) as $kpi) {
-            $rows[] = [$kpi['label'] ?? '', $kpi['value'] ?? ''];
+        if (! $plain) {
+            $rows[] = ['Report', $title];
+            $rows[] = ['Generated At', now()->format('d M Y H:i')];
+            $rows[] = ['Generated For', $user->name];
+            $rows[] = ['Scope', $report['scope_label'] ?? '—'];
+            $rows[] = ['Period', $report['period_label'] ?? ''];
+            $rows[] = [];
+            $rows[] = ['KPI', 'Value'];
+            foreach (($report['kpis'] ?? []) as $kpi) {
+                $rows[] = [$kpi['label'] ?? '', $kpi['value'] ?? ''];
+            }
+            $rows[] = [];
         }
-        $rows[] = [];
 
         $columns = $report['columns'] ?? [];
         $header = array_map(fn ($c) => $c['label'] ?? ($c['key'] ?? ''), $columns);
@@ -144,11 +147,11 @@ class GoalMisReportController extends Controller
         return $rows;
     }
 
-    protected function streamXlsx(array $rows, string $filename, string $sheetName = 'MIS'): StreamedResponse
+    protected function streamXlsx(array $rows, string $filename, string $sheetName = 'MIS', bool $plain = false): StreamedResponse
     {
         $sheetName = substr(preg_replace('/[^\w\s\-]/', '', $sheetName) ?: 'MIS', 0, 31);
 
-        return response()->streamDownload(function () use ($rows, $sheetName) {
+        return response()->streamDownload(function () use ($rows, $sheetName, $plain) {
             // Determine max columns across all rows for banner merge & column widths.
             $maxCols = 2;
             foreach ($rows as $r) {
@@ -182,7 +185,7 @@ class GoalMisReportController extends Controller
                 }
 
                 // Row 1: Title banner merged across all columns
-                if ($rIdx === 0) {
+                if (! $plain && $rIdx === 0) {
                     $titleText = 'GOAL CORPORATION — '.(string) ($vals[1] ?? $vals[0] ?? $sheetName);
                     $sheet .= '<row r="1" ht="28" customHeight="1">';
                     for ($c = 0; $c < $maxCols; $c++) {
@@ -202,7 +205,7 @@ class GoalMisReportController extends Controller
                 }
 
                 // Metadata rows (before first blank line)
-                if ($blankCount === 0) {
+                if (! $plain && $blankCount === 0) {
                     $sheet .= '<row r="'.$rowNum.'" ht="20" customHeight="1">';
                     foreach ($vals as $cIdx => $val) {
                         $str = (string) $val;
@@ -217,7 +220,7 @@ class GoalMisReportController extends Controller
                 }
 
                 // KPI section (between 1st and 2nd blank line)
-                if ($blankCount === 1) {
+                if (! $plain && $blankCount === 1) {
                     $isHdr = ! $inKpiTable;
                     $inKpiTable = true;
                     $ht = $isHdr ? 23 : 20;

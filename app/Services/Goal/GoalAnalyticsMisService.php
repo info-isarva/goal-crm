@@ -1488,6 +1488,32 @@ class GoalAnalyticsMisService
                 'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'payin_comparison'])),
                 'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'payin_comparison', 'format' => 'xlsx'])),
             ],
+            [
+                'key' => 'payin_pending',
+                'name' => 'Pay-in Pending Report',
+                'group' => 'financial',
+                'category' => 'Financial',
+                'description' => 'Disbursed cases with pending or partially received bank pay-in.',
+                'icon' => 'bi-hourglass-split',
+                'tone' => 'rose',
+                'period' => $period,
+                'scope' => 'Pending pay-in',
+                'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'payin_pending'])),
+                'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'payin_pending', 'format' => 'xlsx'])),
+            ],
+            [
+                'key' => 'payout_pending',
+                'name' => 'Payout Pending Report',
+                'group' => 'financial',
+                'category' => 'Financial',
+                'description' => 'Pending, held and partially paid channel/connector payouts.',
+                'icon' => 'bi-clock-history',
+                'tone' => 'orange',
+                'period' => $period,
+                'scope' => 'Pending payouts',
+                'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'payout_pending'])),
+                'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'payout_pending', 'format' => 'xlsx'])),
+            ],
             // Performance (4)
             [
                 'key' => 'branch_mis',
@@ -1542,6 +1568,33 @@ class GoalAnalyticsMisService
                 'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'lender_performance', 'format' => 'xlsx'])),
             ],
         ];
+
+        $groupMap = [
+            'branch_mis' => ['branch_cases', 'Branch & Case MIS'],
+            'completed_cases' => ['branch_cases', 'Branch & Case MIS'],
+            'case_summary' => ['branch_cases', 'Branch & Case MIS'],
+            'loan_processing' => ['branch_cases', 'Branch & Case MIS'],
+            'lead_performance' => ['leads_activity', 'Leads & Activity'],
+            'visit_followup' => ['leads_activity', 'Leads & Activity'],
+            'exception_report' => ['leads_activity', 'Leads & Activity'],
+            'disbursement_summary' => ['disbursement_payin', 'Disbursement & Pay-in'],
+            'payin_comparison' => ['disbursement_payin', 'Disbursement & Pay-in'],
+            'payin_pending' => ['disbursement_payin', 'Disbursement & Pay-in'],
+            'revenue_ledger' => ['revenue_payouts', 'Revenue & Payouts'],
+            'payout_pending' => ['revenue_payouts', 'Revenue & Payouts'],
+            'payout_ageing' => ['revenue_payouts', 'Revenue & Payouts'],
+            'target_vs_achievement' => ['targets_performance', 'Targets & Performance'],
+            'hierarchy_performance' => ['targets_performance', 'Targets & Performance'],
+            'lender_performance' => ['targets_performance', 'Targets & Performance'],
+        ];
+        foreach ($all as &$item) {
+            $k = $item['key'] ?? '';
+            if (isset($groupMap[$k])) {
+                $item['group'] = $groupMap[$k][0];
+                $item['category'] = $groupMap[$k][1];
+            }
+        }
+        unset($item);
 
         // Sales (SSM/SM/JSM): own pipeline + target only — hide finance/mgmt roll-ups.
         if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && (! $user || ! $user->isSuperAdmin())) {

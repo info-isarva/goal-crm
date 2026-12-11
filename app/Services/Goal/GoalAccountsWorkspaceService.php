@@ -570,11 +570,12 @@ class GoalAccountsWorkspaceService
                 );
             }
 
-            $fresh = $item->fresh(['loanCase']);
+            $fresh = $item->fresh(['loanCase', 'payout']);
             if ($status === 'Completed') {
                 $this->notifyBmPayinCompleted($fresh);
                 if ($fresh->loanCase) {
                     app(Pd01Service::class)->refreshPayoutEligibility($fresh->loanCase);
+                    app(GoalPayoutSplitService::class)->autoSplitOnPayinCompleted($fresh, $actor, $received);
                 }
             }
 

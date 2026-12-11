@@ -194,6 +194,18 @@
                     @if(auth()->user()?->hasCrmPermission('view_loan_cases_guard'))
                         <a class="lc-hero-link" href="{{ route('goal.cases.index') }}"><i class="bi bi-briefcase"></i> Active Loan Cases</a>
                     @endif
+                    <a class="lc-hero-link" style="background:#059669;color:#fff;border-color:#059669;"
+                       href="{{ route('goal.mis-reports.export', array_filter([
+                           'report' => 'completed_cases',
+                           'format' => 'xlsx',
+                           'plain' => 1,
+                           'branch' => request('branch_id'),
+                           'product' => request('product'),
+                           'date_from' => request('date_from'),
+                           'date_to' => request('date_to'),
+                       ])) }}">
+                        <i class="bi bi-file-earmark-excel-fill"></i> Export to Excel
+                    </a>
                 </div>
             </div>
         </div>

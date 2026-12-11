@@ -112,6 +112,44 @@ class GoalPayoutSplitService
     }
 
     /**
+     * Automatically split net revenue equally across eligible case team members (based on source)
+     * as soon as pay-in is marked Completed, posting GoalRevenueEntry rows and updating GoalTargets.
+     */
+    public function autoSplitOnPayinCompleted(GoalAccountsItem $item, User $actor, float $receivedPayin = 0.0): void
+    {
+        $item->loadMissing(['loanCase.owner', 'loanCase.lead', 'payout', 'payoutRequester']);
+        $case = $item->loanCase;
+        if (! $case || ! $item->payinCompleted()) {
+            return;
+        }
+
+        $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
+        $payinAmt = $receivedPayin > 0
+            ? $receivedPayin
+            : (float) ($item->payinReceipts()->sum('amount') ?: $item->invoice_taxable_amount ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? 0));
+
+        $payoutAmt = $case->isNoPayoutSource()
+            ? 0.0
+            : (float) ($item->payout?->expected_amount ?: ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
+
+        $netPool = max(0.0, round($payinAmt - $payoutAmt, 2));
+        if ($netPool <= 0) {
+            return;
+        }
+
+        $this->recordNoPayoutTeamRevenues($item, $actor, $netPool);
+
+        $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
+        if (empty($meta['revenue_split_posted_at'])) {
+            $meta['revenue_split_posted_at'] = now()->toDateTimeString();
+            $meta['revenue_split_posted_by'] = $actor->id;
+            $meta['revenue_split_auto'] = true;
+            $item->workspace_meta = $meta;
+            $item->save();
+        }
+    }
+
+    /**
      * Record equal-split GoalRevenueEntry rows for each team member when payout is completed (idempotent).
      */
     public function recordSplitRevenues(GoalPayout $payout, User $actor): void
@@ -283,8 +321,9 @@ class GoalPayoutSplitService
     {
         $seen = [];
         $members = [];
+        $isVrmSource = $case->isVrmSource();
 
-        $add = function (?User $u) use (&$seen, &$members) {
+        $add = function (?User $u) use (&$seen, &$members, $isVrmSource) {
             if (! $u || ! $u->id || isset($seen[$u->id])) {
                 return;
             }
@@ -301,7 +340,8 @@ class GoalPayoutSplitService
             };
 
             // Only include BM, VRM, and Sales Team (JSM / SM / SSM); exclude MD, Admin, Cluster, etc.
-            if ($role === null) {
+            // For VRM Source cases, split is only for VRM and Sales Team — exclude BM.
+            if ($role === null || ($isVrmSource && $role === 'BM')) {
                 return;
             }
 
@@ -313,21 +353,23 @@ class GoalPayoutSplitService
             ];
         };
 
-        // 1. Branch Manager (stored on case, or payout requester, or branch's BM)
-        $bmId = (int) data_get($case->customer_details, 'branch_manager_id');
-        $bmUser = $bmId > 0 ? User::find($bmId) : null;
-        if (! $bmUser && $item->payoutRequester) {
-            $bmUser = $item->payoutRequester;
+        // 1. Branch Manager (only for non-VRM sources; VRM source splits only between VRM & Sales Team)
+        if (! $isVrmSource) {
+            $bmId = (int) data_get($case->customer_details, 'branch_manager_id');
+            $bmUser = $bmId > 0 ? User::find($bmId) : null;
+            if (! $bmUser && $item->payoutRequester) {
+                $bmUser = $item->payoutRequester;
+            }
+            if (! $bmUser && $case->goal_org_unit_id) {
+                $bmUser = User::query()
+                    ->where('goal_org_unit_id', $case->goal_org_unit_id)
+                    ->where(function ($q) {
+                        $q->where('crm_role_type', 8)->orWhereIn('job_role', ['bm', 'branch_manager']);
+                    })
+                    ->first();
+            }
+            $add($bmUser);
         }
-        if (! $bmUser && $case->goal_org_unit_id) {
-            $bmUser = User::query()
-                ->where('goal_org_unit_id', $case->goal_org_unit_id)
-                ->where(function ($q) {
-                    $q->where('crm_role_type', 8)->orWhereIn('job_role', ['bm', 'branch_manager']);
-                })
-                ->first();
-        }
-        $add($bmUser);
 
         // 2. Case Owner (only if BM / VRM / Sales Team)
         $add($case->owner);

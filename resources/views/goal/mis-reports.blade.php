@@ -6,9 +6,11 @@
     $reports = $dash['mis_register'] ?? [];
     $counts = [
         'all' => count($reports),
-        'operational' => collect($reports)->where('group', 'operational')->count(),
-        'financial' => collect($reports)->where('group', 'financial')->count(),
-        'performance' => collect($reports)->where('group', 'performance')->count(),
+        'branch_cases' => collect($reports)->where('group', 'branch_cases')->count(),
+        'leads_activity' => collect($reports)->where('group', 'leads_activity')->count(),
+        'disbursement_payin' => collect($reports)->where('group', 'disbursement_payin')->count(),
+        'revenue_payouts' => collect($reports)->where('group', 'revenue_payouts')->count(),
+        'targets_performance' => collect($reports)->where('group', 'targets_performance')->count(),
     ];
     $dateFromLabel = !empty($f['date_from']) ? \Carbon\Carbon::parse($f['date_from'])->format('d M Y') : '';
     $dateToLabel = !empty($f['date_to']) ? \Carbon\Carbon::parse($f['date_to'])->format('d M Y') : '';
@@ -573,17 +575,25 @@
             </div>
             <div class="mis-side-group-lbl mt-2 pt-2 border-top">Report Category</div>
             <div class="mis-side-list">
-                <button type="button" class="mis-tab" data-mis-group="operational">
-                    <span class="mis-tab-lbl"><i class="bi bi-graph-up-arrow"></i> Operational</span>
-                    <span class="n">{{ $counts['operational'] }}</span>
+                <button type="button" class="mis-tab" data-mis-group="branch_cases">
+                    <span class="mis-tab-lbl"><i class="bi bi-building-check"></i> Branch &amp; Case MIS</span>
+                    <span class="n">{{ $counts['branch_cases'] }}</span>
                 </button>
-                <button type="button" class="mis-tab" data-mis-group="financial">
-                    <span class="mis-tab-lbl"><i class="bi bi-stack"></i> Financial</span>
-                    <span class="n">{{ $counts['financial'] }}</span>
+                <button type="button" class="mis-tab" data-mis-group="leads_activity">
+                    <span class="mis-tab-lbl"><i class="bi bi-people"></i> Leads &amp; Activity</span>
+                    <span class="n">{{ $counts['leads_activity'] }}</span>
                 </button>
-                <button type="button" class="mis-tab" data-mis-group="performance">
-                    <span class="mis-tab-lbl"><i class="bi bi-bullseye"></i> Performance</span>
-                    <span class="n">{{ $counts['performance'] }}</span>
+                <button type="button" class="mis-tab" data-mis-group="disbursement_payin">
+                    <span class="mis-tab-lbl"><i class="bi bi-cash-stack"></i> Disbursement &amp; Pay-in</span>
+                    <span class="n">{{ $counts['disbursement_payin'] }}</span>
+                </button>
+                <button type="button" class="mis-tab" data-mis-group="revenue_payouts">
+                    <span class="mis-tab-lbl"><i class="bi bi-wallet2"></i> Revenue &amp; Payouts</span>
+                    <span class="n">{{ $counts['revenue_payouts'] }}</span>
+                </button>
+                <button type="button" class="mis-tab" data-mis-group="targets_performance">
+                    <span class="mis-tab-lbl"><i class="bi bi-bullseye"></i> Targets &amp; Performance</span>
+                    <span class="n">{{ $counts['targets_performance'] }}</span>
                 </button>
             </div>
         </aside>

@@ -622,14 +622,17 @@ class GoalDashboardService
     {
         $periodKey = $periodMeta['start']->format('Y-m');
         $q = GoalTarget::query()
-            ->with(['user:id,name', 'orgUnit:id,name'])
+            ->with(['user:id,name,goal_org_unit_id', 'user.orgUnit:id,name', 'orgUnit:id,name'])
             ->where('period', 'like', $periodKey . '%')
             ->whereNotNull('user_id')
             ->orderByDesc('actual')
             ->limit(5);
 
         if ($scopeIds !== []) {
-            $q->whereIn('goal_org_unit_id', $scopeIds);
+            $q->where(function ($w) use ($scopeIds) {
+                $w->whereIn('goal_org_unit_id', $scopeIds)
+                    ->orWhereHas('user', fn ($u) => $u->whereIn('goal_org_unit_id', $scopeIds));
+            });
         }
 
         return $q->get()->map(function (GoalTarget $t) {
@@ -639,7 +642,7 @@ class GoalDashboardService
 
             return [
                 'name' => $t->user?->name ?? 'User',
-                'unit' => $t->orgUnit?->name ?? '—',
+                'unit' => $t->orgUnit?->name ?? $t->user?->orgUnit?->name ?? '—',
                 'effective' => $effective,
                 'actual' => $actual,
                 'percent' => $pct,

@@ -655,6 +655,257 @@
             </div>
         </div>
     </div>
+
+    @php
+        $cd = is_array($case->customer_details) ? $case->customer_details : [];
+        $app = is_array($cd['applicant'] ?? null) ? $cd['applicant'] : [];
+        $co = is_array($cd['co_applicant'] ?? null) ? $cd['co_applicant'] : [];
+        $res = is_array($cd['residence'] ?? null) ? $cd['residence'] : [];
+        $emp = is_array($cd['employment'] ?? null) ? $cd['employment'] : [];
+        $refs = is_array($cd['references'] ?? null) ? $cd['references'] : [];
+        $coll = is_array($case->collateral) ? $case->collateral : [];
+        $existingLoans = $case->relationLoaded('existingLoans')
+            ? $case->existingLoans
+            : (method_exists($case, 'existingLoans') ? $case->existingLoans()->get() : collect());
+        if ($existingLoans->isEmpty() && !empty($cd['existing_loans']) && is_array($cd['existing_loans'])) {
+            $existingLoans = collect($cd['existing_loans']);
+        }
+        $fmtVal = static function ($v): string {
+            if ($v === null || $v === '') return '—';
+            if (is_array($v)) return implode(', ', array_filter(array_map('strval', $v))) ?: '—';
+            return (string) $v;
+        };
+    @endphp
+    <style>
+        .cj-prof-card {
+            background: #ffffff;
+            border: 1px solid #e6edf5;
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, .05);
+            overflow: hidden;
+            margin-top: 1.15rem;
+            padding: 1.15rem 1.25rem;
+        }
+        .cj-prof-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: .75rem;
+            padding: 0 0 .85rem 0;
+            background: #ffffff;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 1rem;
+        }
+        .cj-prof-title {
+            margin: 0;
+            font-size: .92rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: inline-flex;
+            align-items: center;
+            gap: .55rem;
+        }
+        .cj-prof-ico {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            background: #ecfdf5;
+            color: #059669;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: .9rem;
+        }
+        #cjProfileTabs {
+            gap: .35rem;
+        }
+        #cjProfileTabs .nav-link {
+            font-size: .76rem;
+            font-weight: 600;
+            color: #475569;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: .35rem .7rem;
+            display: inline-flex;
+            align-items: center;
+            gap: .35rem;
+            transition: all .15s ease;
+        }
+        #cjProfileTabs .nav-link:hover {
+            color: #059669;
+            border-color: #a7f3d0;
+            background: #f0fdf4;
+        }
+        #cjProfileTabs .nav-link.active {
+            background: #059669;
+            border-color: #059669;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(5, 150, 105, .25);
+        }
+        .cj-prof-body {
+            padding: 0;
+        }
+        .cj-prof-tile {
+            background: #ffffff;
+            border: 1px solid #edf2f7;
+            border-radius: 10px;
+            padding: .6rem .8rem;
+            height: 100%;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, .02);
+        }
+        .cj-prof-lbl {
+            color: #64748b;
+            font-size: .67rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            margin-bottom: 2px;
+        }
+        .cj-prof-val {
+            font-size: .82rem;
+            font-weight: 700;
+            color: #0f172a;
+            word-break: break-word;
+        }
+    </style>
+    <div class="cj-prof-card">
+        <div class="cj-prof-head">
+            <h3 class="cj-prof-title">
+                <span class="cj-prof-ico"><i class="bi bi-person-vcard-fill"></i></span>
+                Customer &amp; Application Profile
+            </h3>
+            <ul class="nav nav-pills" id="cjProfileTabs" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#cjTabApp" type="button"><i class="bi bi-person"></i> Applicant</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#cjTabCo" type="button"><i class="bi bi-people"></i> Co-Applicant</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#cjTabRes" type="button"><i class="bi bi-house"></i> Residence</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#cjTabEmp" type="button"><i class="bi bi-briefcase"></i> Employment</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#cjTabLoans" type="button"><i class="bi bi-bank"></i> Existing Loans ({{ $existingLoans->count() }})</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#cjTabRef" type="button"><i class="bi bi-journal-check"></i> References &amp; Collateral</button></li>
+            </ul>
+        </div>
+        <div class="cj-prof-body tab-content">
+            <div class="tab-pane fade show active" id="cjTabApp">
+                <div class="row g-2">
+                    @foreach([
+                        'Full Name' => $app['name'] ?? $case->customer_name,
+                        'Mobile' => $app['mobile'] ?? $case->mobile,
+                        'Email' => $app['email'] ?? ($cd['email'] ?? null),
+                        'Official Email' => $app['official_email'] ?? null,
+                        'PAN' => $app['pan'] ?? ($cd['pan'] ?? null),
+                        'DOB' => $app['dob'] ?? null,
+                        'Age' => $app['age'] ?? null,
+                        'Marital Status' => $app['marital_status'] ?? null,
+                        'Marriage Date' => $app['marriage_date'] ?? null,
+                        'Education' => $app['education'] ?? ($app['qualification'] ?? null),
+                        'Father Name' => $app['father_name'] ?? null,
+                        'Mother Name' => $app['mother_name'] ?? null,
+                    ] as $lbl => $val)
+                        <div class="col-6 col-md-3"><div class="cj-prof-tile"><div class="cj-prof-lbl">{{ $lbl }}</div><div class="cj-prof-val">{{ $fmtVal($val) }}</div></div></div>
+                    @endforeach
+                </div>
+            </div>
+            <div class="tab-pane fade" id="cjTabCo">
+                @if(!empty(array_filter($co, fn($v) => $v !== null && $v !== '')))
+                    <div class="row g-2">
+                        @foreach([
+                            'Full Name' => $co['name'] ?? null,
+                            'Relationship' => $co['relationship'] ?? null,
+                            'Mobile' => $co['mobile'] ?? null,
+                            'Email' => $co['email'] ?? null,
+                            'Official Email' => $co['official_email'] ?? null,
+                            'PAN' => $co['pan'] ?? null,
+                            'DOB' => $co['dob'] ?? null,
+                            'Age' => $co['age'] ?? null,
+                            'Marital Status' => $co['marital_status'] ?? null,
+                            'Marriage Date' => $co['marriage_date'] ?? null,
+                            'Education' => $co['education'] ?? ($co['qualification'] ?? null),
+                        ] as $lbl => $val)
+                            <div class="col-6 col-md-3"><div class="cj-prof-tile"><div class="cj-prof-lbl">{{ $lbl }}</div><div class="cj-prof-val">{{ $fmtVal($val) }}</div></div></div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-muted py-2">No co-applicant details recorded for this case.</div>
+                @endif
+            </div>
+            <div class="tab-pane fade" id="cjTabRes">
+                @if(!empty(array_filter($res, fn($v) => $v !== null && $v !== '')))
+                    <div class="row g-2">
+                        @foreach($res as $k => $v)
+                            <div class="col-6 col-md-3"><div class="cj-prof-tile"><div class="cj-prof-lbl">{{ ucwords(str_replace('_', ' ', (string) $k)) }}</div><div class="cj-prof-val">{{ $fmtVal($v) }}</div></div></div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-muted py-2">No residence details recorded for this case.</div>
+                @endif
+            </div>
+            <div class="tab-pane fade" id="cjTabEmp">
+                @if(!empty(array_filter($emp, fn($v) => $v !== null && $v !== '')))
+                    <div class="row g-2">
+                        @foreach($emp as $k => $v)
+                            <div class="col-6 col-md-3"><div class="cj-prof-tile"><div class="cj-prof-lbl">{{ ucwords(str_replace('_', ' ', (string) $k)) }}</div><div class="cj-prof-val">{{ $fmtVal($v) }}</div></div></div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="text-muted py-2">No employment details recorded for this case.</div>
+                @endif
+            </div>
+            <div class="tab-pane fade" id="cjTabLoans">
+                @if($existingLoans->isNotEmpty())
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered mb-0" style="font-size:.8rem;">
+                            <thead class="table-light">
+                                <tr><th>Bank / Lender</th><th>Loan Type</th><th>Loan Amount</th><th>EMI</th><th>Tenure / Balance</th></tr>
+                            </thead>
+                            <tbody>
+                                @foreach($existingLoans as $ln)
+                                    @php $lnArr = is_array($ln) ? $ln : $ln->toArray(); @endphp
+                                    <tr>
+                                        <td>{{ $fmtVal($lnArr['bank_name'] ?? $lnArr['lender_name'] ?? $lnArr['lender'] ?? null) }}</td>
+                                        <td>{{ $fmtVal($lnArr['loan_type'] ?? $lnArr['product'] ?? null) }}</td>
+                                        <td>{{ $fmtVal($lnArr['loan_amount'] ?? $lnArr['amount'] ?? null) }}</td>
+                                        <td>{{ $fmtVal($lnArr['emi'] ?? $lnArr['monthly_emi'] ?? null) }}</td>
+                                        <td>{{ $fmtVal($lnArr['balance_tenure'] ?? $lnArr['outstanding'] ?? $lnArr['tenure'] ?? null) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @else
+                    <div class="text-muted py-2">No existing loans recorded for this case.</div>
+                @endif
+            </div>
+            <div class="tab-pane fade" id="cjTabRef">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <div style="font-weight:700;color:#0f172a;margin-bottom:.5rem;font-size:.82rem;">References</div>
+                        @if(!empty(array_filter($refs, fn($v) => $v !== null && $v !== '')))
+                            <div class="row g-2">
+                                @foreach($refs as $k => $v)
+                                    <div class="col-6"><div class="cj-prof-tile"><div class="cj-prof-lbl">{{ ucwords(str_replace('_', ' ', (string) $k)) }}</div><div class="cj-prof-val">{{ $fmtVal($v) }}</div></div></div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="text-muted">No references recorded.</div>
+                        @endif
+                    </div>
+                    <div class="col-md-6">
+                        <div style="font-weight:700;color:#0f172a;margin-bottom:.5rem;font-size:.82rem;">Collateral / Property</div>
+                        @if(!empty(array_filter($coll, fn($v) => $v !== null && $v !== '')))
+                            <div class="row g-2">
+                                @foreach($coll as $k => $v)
+                                    <div class="col-6"><div class="cj-prof-tile"><div class="cj-prof-lbl">{{ ucwords(str_replace('_', ' ', (string) $k)) }}</div><div class="cj-prof-val">{{ $fmtVal($v) }}</div></div></div>
+                                @endforeach
+                            </div>
+                        @else
+                            <div class="text-muted">No collateral details recorded.</div>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
 
 <div class="cj-drawer" id="cjDrawer" hidden>

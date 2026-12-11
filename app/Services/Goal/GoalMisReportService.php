@@ -28,6 +28,8 @@ class GoalMisReportService
         'revenue_ledger' => ['Revenue Ledger', 'financial', 'Revenue generated, received and outstanding.'],
         'payout_ageing' => ['Payout Ageing', 'financial', 'Payout pending, paid and ageing buckets.'],
         'payin_comparison' => ['Pay-in Comparison', 'financial', 'Compare pay-in added at disbursement vs actual pay-in received, variance and net revenue.'],
+        'payin_pending' => ['Pay-in Pending Report', 'financial', 'Disbursed cases with pending or partially received bank pay-in.'],
+        'payout_pending' => ['Payout Pending Report', 'financial', 'Pending, held and partially paid channel/connector payouts.'],
         'branch_mis' => ['Branch MIS', 'performance', 'Complete branch business performance.'],
         'target_vs_achievement' => ['Target vs Achievement', 'performance', 'Targets compared with actuals.'],
         'hierarchy_performance' => ['Hierarchy Performance', 'performance', 'Org hierarchy performance roll-up.'],
@@ -98,6 +100,8 @@ class GoalMisReportService
             'revenue_ledger' => $this->revenueLedger($user, $scopeIds, $range, $filters),
             'payout_ageing' => $this->payoutAgeing($user, $scopeIds, $range, $filters),
             'payin_comparison' => $this->payinComparison($user, $scopeIds, $range, $filters),
+            'payin_pending' => $this->payinPending($user, $scopeIds, $range, $filters),
+            'payout_pending' => $this->payoutPending($user, $scopeIds, $range, $filters),
             'target_vs_achievement' => $this->targetVsAchievement($user, $scopeIds, $range, $filters),
             'hierarchy_performance' => $this->hierarchyPerformance($user, $scopeIds, $range, $filters),
             'lender_performance' => $this->lenderPerformance($user, $scopeIds, $range, $filters),
@@ -164,6 +168,10 @@ class GoalMisReportService
 
         $rows = $cases->map(function (GoalLoanCase $case) use ($misSvc, $misVal, $misNum, &$totalDisb, &$totalPayin, &$totalPayout, &$totalNet, &$byBranch) {
             $m = $misSvc->apply($case, is_array($case->branch_mis) ? $case->branch_mis : []);
+            $cd = is_array($case->customer_details) ? $case->customer_details : [];
+            $refs = is_array($cd['references'] ?? null) ? $cd['references'] : [];
+            $app = is_array($cd['applicant'] ?? null) ? $cd['applicant'] : [];
+            $co = is_array($cd['co_applicant'] ?? null) ? $cd['co_applicant'] : [];
 
             $loginAmt = $misNum($m, ['login_amount', 'login_amt']);
             $sancAmt = $case->sanction_amount !== null ? (float) $case->sanction_amount : $misNum($m, ['sanc_amt', 'sanction_amount']);
@@ -219,12 +227,12 @@ class GoalMisReportService
                 'sm_remark' => $misVal($m, ['sm_remark']),
                 'payout_month' => $misVal($m, ['payout_month']),
                 'subvention' => $misVal($m, ['subvention']),
-                'ref1_name' => $misVal($m, ['ref1_name']),
-                'ref1_contact' => $misVal($m, ['ref1_contact']),
-                'ref2_name' => $misVal($m, ['ref2_name']),
-                'ref2_contact' => $misVal($m, ['ref2_contact']),
-                'dob_applicant' => $misVal($m, ['dob_applicant']),
-                'co_applicant' => $misVal($m, ['co_applicant']),
+                'ref1_name' => $misVal($m, ['ref1_name'], (string) ($refs['ref1_name'] ?? $refs[0]['name'] ?? '—')) ?: '—',
+                'ref1_contact' => $misVal($m, ['ref1_contact'], (string) ($refs['ref1_contact'] ?? $refs['ref1_mobile'] ?? $refs[0]['mobile'] ?? $refs[0]['contact'] ?? '—')) ?: '—',
+                'ref2_name' => $misVal($m, ['ref2_name'], (string) ($refs['ref2_name'] ?? $refs[1]['name'] ?? '—')) ?: '—',
+                'ref2_contact' => $misVal($m, ['ref2_contact'], (string) ($refs['ref2_contact'] ?? $refs['ref2_mobile'] ?? $refs[1]['mobile'] ?? $refs[1]['contact'] ?? '—')) ?: '—',
+                'dob_applicant' => $misVal($m, ['dob_applicant'], (string) ($app['dob'] ?? '—')) ?: '—',
+                'co_applicant' => $misVal($m, ['co_applicant'], (string) ($co['name'] ?? '—')) ?: '—',
                 '_link' => route('goal.cases.show', $case),
             ];
         })->values()->all();
@@ -807,10 +815,12 @@ class GoalMisReportService
 
     protected function payinComparison(User $user, array $scopeIds, array $range, array $filters): array
     {
+        $isBm = ! $user->isSuperAdmin() && ((int) ($user->crm_role_type ?? -1) === 8 || app(GoalDashboardService::class)->resolveRoleKey($user) === 'bm');
         $disbs = GoalDisbursement::query()
             ->with([
                 'loanCase.orgUnit',
                 'loanCase.owner:id,name',
+                'loanCase.lead:id,source,channel_partner',
                 'application',
                 'accountsItem.payinReceipts',
                 'revenueEntry',
@@ -820,7 +830,9 @@ class GoalMisReportService
             ->whereHas('loanCase', fn ($q) => $this->applyCaseScope($q, $user, $scopeIds, $filters))
             ->latest('disbursed_on')
             ->limit(2000)
-            ->get();
+            ->get()
+            ->filter(fn ($d) => ! ($isBm && $d->loanCase && $d->loanCase->isVrmSource()))
+            ->values();
 
         $totalDisb = 0.0;
         $totalDisbPayin = 0.0;
@@ -853,7 +865,9 @@ class GoalMisReportService
             }
 
             $diff = round($actualPayinAmt - $disbPayinAmt, 2);
-            $payoutAmt = (float) ($d->payout?->payable_amount ?? ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
+            $payoutAmt = $case && $case->isNoPayoutSource()
+                ? 0.0
+                : (float) ($d->payout?->expected_amount ?? ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
             $effectiveRevenue = $actualPayinAmt > 0 ? $actualPayinAmt : $disbPayinAmt;
             $netRevenue = round($effectiveRevenue - $payoutAmt, 2);
 
@@ -937,6 +951,248 @@ class GoalMisReportService
                 ['key' => 'payout_amt', 'label' => 'Payout', 'align' => 'right'],
                 ['key' => 'net_revenue', 'label' => 'Net Revenue', 'align' => 'right'],
                 ['key' => 'payin_status', 'label' => 'Pay-in Status', 'badge' => true],
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    protected function payinPending(User $user, array $scopeIds, array $range, array $filters): array
+    {
+        $isBm = ! $user->isSuperAdmin() && ((int) ($user->crm_role_type ?? -1) === 8 || app(GoalDashboardService::class)->resolveRoleKey($user) === 'bm');
+        $disbs = GoalDisbursement::query()
+            ->with(['loanCase.orgUnit', 'loanCase.owner:id,name', 'loanCase.lead:id,source', 'application', 'accountsItem.payinReceipts', 'revenueEntry'])
+            ->whereBetween('disbursed_on', [$range['start'], $range['end']])
+            ->whereHas('loanCase', fn ($q) => $this->applyCaseScope($q, $user, $scopeIds, $filters))
+            ->latest('disbursed_on')
+            ->limit(2000)
+            ->get()
+            ->filter(function ($d) use ($isBm) {
+                if ($isBm && $d->loanCase && $d->loanCase->isVrmSource()) {
+                    return false;
+                }
+                return ($d->accountsItem?->payin_status ?? 'Pending') !== 'Completed';
+            })
+            ->values();
+
+        $bmIds = $disbs->map(fn ($d) => $d->loanCase?->branch_manager_id)->filter()->unique()->values()->all();
+        $bmNames = ! empty($bmIds) ? User::query()->whereIn('id', $bmIds)->pluck('name', 'id')->all() : [];
+        $branchIds = $disbs->map(fn ($d) => $d->loanCase?->goal_org_unit_id)->filter()->unique()->values()->all();
+        $branchBmNames = ! empty($branchIds)
+            ? User::query()->where('crm_role_type', 8)->whereIn('goal_org_unit_id', $branchIds)->pluck('name', 'goal_org_unit_id')->all()
+            : [];
+
+        $totalDisb = 0.0;
+        $totalExpected = 0.0;
+        $totalReceived = 0.0;
+        $totalPending = 0.0;
+        $byBranch = [];
+
+        $rows = $disbs->take(500)->map(function ($d) use (&$totalDisb, &$totalExpected, &$totalReceived, &$totalPending, &$byBranch, $bmNames, $branchBmNames) {
+            $case = $d->loanCase;
+            $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
+            $acc = $d->accountsItem;
+            $branch = $case?->orgUnit?->name ?: '—';
+
+            $disbAmt = (float) ($d->amount ?? 0);
+            $payinPct = (float) ($mis['payin_pct'] ?? $mis['pay_in_pct'] ?? 0);
+            $expected = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? 0);
+            if ($expected <= 0 && $payinPct > 0 && $disbAmt > 0) {
+                $expected = round($disbAmt * ($payinPct / 100), 2);
+            }
+            if ($expected <= 0 && $d->revenueEntry) {
+                $expected = (float) ($d->revenueEntry->amount ?? 0);
+            }
+            if ($expected <= 0 && $acc && (float) ($acc->invoice_taxable_amount ?? 0) > 0) {
+                $expected = (float) $acc->invoice_taxable_amount;
+            }
+
+            $received = (float) ($acc?->payinReceipts?->sum('amount') ?? 0);
+            $pending = max(0.0, round($expected - $received, 2));
+            $age = $d->disbursed_on ? (int) $d->disbursed_on->diffInDays(now()) : 0;
+
+            $totalDisb += $disbAmt;
+            $totalExpected += $expected;
+            $totalReceived += $received;
+            $totalPending += $pending;
+            $byBranch[$branch] = ($byBranch[$branch] ?? 0.0) + $pending;
+
+            return [
+                'case_ref' => $case?->case_no ?: '—',
+                'customer' => $case?->customer_name ?: '—',
+                'branch' => $branch,
+                'branch_manager' => ($case?->branch_manager_id ? ($bmNames[$case->branch_manager_id] ?? null) : null)
+                    ?: ($case?->goal_org_unit_id ? ($branchBmNames[$case->goal_org_unit_id] ?? '—') : '—'),
+                'assigned_to' => $case?->owner?->name ?: '—',
+                'lender' => $d->application?->lender_name ?: ($case?->lender_name ?: '—'),
+                'product' => $case?->product ?: '—',
+                'disb_date' => optional($d->disbursed_on)->format('d M Y') ?: '—',
+                'disb_amt' => $this->money($disbAmt),
+                'disb_payin_amt' => $this->money($expected),
+                'actual_payin_amt' => $this->money($received),
+                'payout_amt' => $this->money($pending),
+                'pending_days' => $age,
+                'payin_status' => $acc?->payin_status ?: 'Pending',
+                '_link' => $case ? route('goal.cases.show', $case) : '#',
+            ];
+        })->values()->all();
+
+        arsort($byBranch);
+        $topBranches = array_slice($byBranch, 0, 10, true);
+
+        return [
+            'kpis' => [
+                ['label' => 'Pending Cases', 'value' => number_format($disbs->count()), 'tone' => 'orange'],
+                ['label' => 'Disbursed Volume', 'value' => $this->money($totalDisb), 'tone' => 'blue'],
+                ['label' => 'Expected Pay-in', 'value' => $this->money($totalExpected), 'tone' => 'purple'],
+                ['label' => 'Received Pay-in', 'value' => $this->money($totalReceived), 'tone' => 'green'],
+                ['label' => 'Pending Pay-in', 'value' => $this->money($totalPending), 'tone' => 'rose'],
+            ],
+            'charts' => [
+                [
+                    'id' => 'payinPendingBranch',
+                    'type' => 'bar',
+                    'title' => 'Pending Pay-in by Branch',
+                    'labels' => array_keys($topBranches),
+                    'datasets' => [[
+                        'label' => 'Pending Pay-in',
+                        'data' => array_values($topBranches),
+                        'backgroundColor' => '#e11d48',
+                    ]],
+                ],
+            ],
+            'columns' => [
+                ['key' => 'case_ref', 'label' => 'Case ID', 'link' => true],
+                ['key' => 'customer', 'label' => 'Customer'],
+                ['key' => 'branch', 'label' => 'Branch'],
+                ['key' => 'branch_manager', 'label' => 'Branch Manager'],
+                ['key' => 'assigned_to', 'label' => 'Assigned To'],
+                ['key' => 'lender', 'label' => 'Bank / Lender'],
+                ['key' => 'product', 'label' => 'Product'],
+                ['key' => 'disb_date', 'label' => 'Disbursed Date'],
+                ['key' => 'disb_amt', 'label' => 'Disbursed Amt'],
+                ['key' => 'disb_payin_amt', 'label' => 'Expected Pay-in'],
+                ['key' => 'actual_payin_amt', 'label' => 'Received Pay-in'],
+                ['key' => 'payout_amt', 'label' => 'Pending Pay-in'],
+                ['key' => 'pending_days', 'label' => 'Ageing'],
+                ['key' => 'payin_status', 'label' => 'Pay-in Status', 'badge' => true],
+            ],
+            'rows' => $rows,
+        ];
+    }
+
+    protected function payoutPending(User $user, array $scopeIds, array $range, array $filters): array
+    {
+        $payouts = GoalPayout::query()
+            ->with(['loanCase.orgUnit', 'loanCase.owner:id,name', 'loanCase.lead:id,channel_partner,source', 'receipts'])
+            ->where('status', '!=', 'Paid')
+            ->whereBetween('created_at', [$range['start'], $range['end']])
+            ->whereHas('loanCase', fn ($q) => $this->applyCaseScope($q, $user, $scopeIds, $filters))
+            ->latest('created_at')
+            ->limit(2000)
+            ->get()
+            ->filter(function ($p) {
+                $case = $p->loanCase;
+                if (! $case || $case->isNoPayoutSource()) {
+                    return false;
+                }
+                $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
+                $payable = (float) ($p->expected_amount ?? 0);
+                if ($payable <= 0) {
+                    $payable = (float) ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0);
+                }
+                $paid = max((float) ($p->received_amount ?? 0), (float) ($p->receipts?->sum('amount') ?? 0));
+                return ($payable - $paid) > 0.01;
+            })
+            ->values();
+
+        $bmIds = $payouts->map(fn ($p) => $p->loanCase?->branch_manager_id)->filter()->unique()->values()->all();
+        $bmNames = ! empty($bmIds) ? User::query()->whereIn('id', $bmIds)->pluck('name', 'id')->all() : [];
+        $branchIds = $payouts->map(fn ($p) => $p->loanCase?->goal_org_unit_id)->filter()->unique()->values()->all();
+        $branchBmNames = ! empty($branchIds)
+            ? User::query()->where('crm_role_type', 8)->whereIn('goal_org_unit_id', $branchIds)->pluck('name', 'goal_org_unit_id')->all()
+            : [];
+
+        $totalPayable = 0.0;
+        $totalPaid = 0.0;
+        $totalPending = 0.0;
+        $byBranch = [];
+
+        $rows = $payouts->take(500)->map(function ($p) use (&$totalPayable, &$totalPaid, &$totalPending, &$byBranch, $bmNames, $branchBmNames) {
+            $case = $p->loanCase;
+            $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
+            $branch = $case?->orgUnit?->name ?: '—';
+            $payable = (float) ($p->expected_amount ?? 0);
+            if ($payable <= 0) {
+                $payable = (float) ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0);
+            }
+            $paid = max((float) ($p->received_amount ?? 0), (float) ($p->receipts?->sum('amount') ?? 0));
+            $pending = max(0.0, round($payable - $paid, 2));
+            $age = $p->created_at ? (int) $p->created_at->diffInDays(now()) : 0;
+
+            $payoutTo = ($case?->lead?->channel_partner
+                ?: ($case?->customer_details['connector']['name'] ?? ($mis['source_name'] ?? '—')));
+
+            $totalPayable += $payable;
+            $totalPaid += $paid;
+            $totalPending += $pending;
+            $byBranch[$branch] = ($byBranch[$branch] ?? 0.0) + $pending;
+
+            return [
+                'case_ref' => $case?->case_no ?: '—',
+                'customer' => $case?->customer_name ?: '—',
+                'payout_to' => $payoutTo,
+                'branch' => $branch,
+                'branch_manager' => ($case?->branch_manager_id ? ($bmNames[$case->branch_manager_id] ?? null) : null)
+                    ?: ($case?->goal_org_unit_id ? ($branchBmNames[$case->goal_org_unit_id] ?? '—') : '—'),
+                'assigned_to' => $case?->owner?->name ?: '—',
+                'lender' => $case?->lender_name ?: '—',
+                'product' => $case?->product ?: '—',
+                'disb_payin_amt' => $this->money($payable),
+                'actual_payin_amt' => $this->money($paid),
+                'payout_amt' => $this->money($pending),
+                'pending_days' => $age,
+                'status' => $p->status ?: 'Pending',
+                '_link' => $case ? route('goal.cases.show', $case) : '#',
+            ];
+        })->values()->all();
+
+        arsort($byBranch);
+        $topBranches = array_slice($byBranch, 0, 10, true);
+
+        return [
+            'kpis' => [
+                ['label' => 'Pending Payouts', 'value' => number_format($payouts->count()), 'tone' => 'orange'],
+                ['label' => 'Total Payable', 'value' => $this->money($totalPayable), 'tone' => 'purple'],
+                ['label' => 'Paid So Far', 'value' => $this->money($totalPaid), 'tone' => 'green'],
+                ['label' => 'Pending Amount', 'value' => $this->money($totalPending), 'tone' => 'rose'],
+            ],
+            'charts' => [
+                [
+                    'id' => 'payoutPendingBranch',
+                    'type' => 'bar',
+                    'title' => 'Pending Payout by Branch',
+                    'labels' => array_keys($topBranches),
+                    'datasets' => [[
+                        'label' => 'Pending Payout',
+                        'data' => array_values($topBranches),
+                        'backgroundColor' => '#d97706',
+                    ]],
+                ],
+            ],
+            'columns' => [
+                ['key' => 'case_ref', 'label' => 'Case ID', 'link' => true],
+                ['key' => 'customer', 'label' => 'Customer'],
+                ['key' => 'payout_to', 'label' => 'Payout To'],
+                ['key' => 'branch', 'label' => 'Branch'],
+                ['key' => 'branch_manager', 'label' => 'Branch Manager'],
+                ['key' => 'assigned_to', 'label' => 'Assigned To'],
+                ['key' => 'lender', 'label' => 'Bank / Lender'],
+                ['key' => 'product', 'label' => 'Product'],
+                ['key' => 'disb_payin_amt', 'label' => 'Payable Amt'],
+                ['key' => 'actual_payin_amt', 'label' => 'Paid Amt'],
+                ['key' => 'payout_amt', 'label' => 'Pending Amt'],
+                ['key' => 'pending_days', 'label' => 'Ageing'],
+                ['key' => 'status', 'label' => 'Status', 'badge' => true],
             ],
             'rows' => $rows,
         ];

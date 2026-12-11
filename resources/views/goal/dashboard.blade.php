@@ -542,7 +542,12 @@ SVG;
     {{-- Welcome + date/analytics --}}
     <div class="row g-3 welcome-row">
         <div class="col-lg-7 col-xl-8">
-            <div class="welcome-card">
+            <div class="welcome-card" style="position:relative;padding:2.1rem 1.2rem .85rem 1.2rem;min-height:0;">
+                <div style="position:absolute;top:.55rem;left:1.2rem;display:inline-flex;align-items:center;gap:.55rem;padding:.18rem .6rem;border-radius:999px;background:rgba(255,255,255,.76);backdrop-filter:blur(4px);border:1px solid rgba(5,150,105,.18);font-size:.7rem;font-weight:700;color:#065f46;z-index:2;">
+                    <span><i class="bi bi-calendar3 me-1"></i><span id="gdHeroDate">{{ now()->format('l, d M Y') }}</span></span>
+                    <span style="opacity:.4;">|</span>
+                    <span><i class="bi bi-clock me-1"></i><span id="gdHeroTime">{{ now()->format('h:i A') }}</span></span>
+                </div>
                 <span class="welcome-icon"><i class="bi bi-bank2"></i></span>
                 <div class="welcome-copy">
                     <h2>{{ $greet }}, {{ $dash['role_label'] }}!</h2>
@@ -559,16 +564,26 @@ SVG;
             </div>
         </div>
         <div class="col-lg-5 col-xl-4">
-            <div class="control-card">
-                <div class="control-meta">
-                    <span><i class="bi bi-calendar3"></i> <span id="gdHeroDate">{{ now()->format('l, d M Y') }}</span></span>
-                    <span class="time"><i class="bi bi-clock"></i> <span id="gdHeroTime">{{ now()->format('h:i A') }}</span></span>
+            <div class="panel is-compact h-100 mb-0">
+                <div class="panel-h">
+                    <div class="panel-title-row">
+                        <span class="panel-ico blue"><i class="bi bi-lightning-charge-fill"></i></span>
+                        <div>
+                            <h5>Quick Actions</h5>
+                            <p class="sub">Shortcuts for {{ $dash['role_label'] }}</p>
+                        </div>
+                    </div>
                 </div>
-                @if($canDash('goal_analytics_guard') || $canDash('mis_reports_guard') || $canDash('revenue_ledger_guard') || $dashRoleType === 0)
-                <a href="{{ route('goal.analytics') }}" class="analytics-cta">
-                    <i class="bi bi-bar-chart-fill"></i> Open Analytics
-                </a>
-                @endif
+                <div class="panel-b" style="padding:.55rem .85rem .75rem;">
+                    <div class="qa-grid" style="gap:.45rem;">
+                        @foreach($dash['actions'] as $action)
+                            <a href="{{ $action[0] }}" class="qa-tile {{ $action[1] }}" style="padding:.5rem .65rem;min-height:0;flex-direction:row;gap:.45rem;justify-content:center;">
+                                <i class="bi {{ $action[2] }}" style="font-size:.9rem;margin:0;"></i>
+                                <span style="font-size:.75rem;">{{ $action[3] }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -777,28 +792,6 @@ SVG;
 
         <div class="col-12 col-xl-4">
             <div class="gd-rail">
-                <div class="panel is-compact">
-                    <div class="panel-h">
-                        <div class="panel-title-row">
-                            <span class="panel-ico blue"><i class="bi bi-lightning-charge-fill"></i></span>
-                            <div>
-                                <h5>Quick Actions</h5>
-                                <p class="sub">Shortcuts for {{ $dash['role_label'] }}</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="panel-b">
-                        <div class="qa-grid">
-                            @foreach($dash['actions'] as $action)
-                                <a href="{{ $action[0] }}" class="qa-tile {{ $action[1] }}">
-                                    <i class="bi {{ $action[2] }}"></i>
-                                    <span>{{ $action[3] }}</span>
-                                </a>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-
                 <div class="panel is-compact">
                     <div class="panel-h">
                         <div class="panel-title-row">
