@@ -149,30 +149,177 @@ class GoalMisReportController extends Controller
         $sheetName = substr(preg_replace('/[^\w\s\-]/', '', $sheetName) ?: 'MIS', 0, 31);
 
         return response()->streamDownload(function () use ($rows, $sheetName) {
+            // Determine max columns across all rows for banner merge & column widths.
+            $maxCols = 2;
+            foreach ($rows as $r) {
+                $maxCols = max($maxCols, count($r));
+            }
+
+            // Build structured rows with style indices:
+            // 0 = default, 1 = title banner, 2 = meta label, 3 = meta value,
+            // 4 = table header (dark green, white bold), 5 = data cell, 6 = data cell alt (zebra)
+            $colWidths = array_fill(0, $maxCols, 14);
             $sheet = '';
+            $merges = [];
+
+            // Identify section headers: row 1 is banner, 'KPI' row is KPI table header,
+            // and the first row after the second blank row is the main report table header.
+            $blankCount = 0;
+            $inKpiTable = false;
+            $inMainTable = false;
+            $mainDataIdx = 0;
+
             foreach ($rows as $rIdx => $cols) {
-                $sheet .= '<row r="'.($rIdx + 1).'">';
-                foreach (array_values($cols) as $cIdx => $val) {
-                    $cell = $this->xlsxCellRef($cIdx, $rIdx + 1);
-                    $safe = htmlspecialchars((string) $val, ENT_QUOTES | ENT_XML1);
-                    $sheet .= '<c r="'.$cell.'" t="inlineStr"><is><t>'.$safe.'</t></is></c>';
+                $rowNum = $rIdx + 1;
+                $vals = array_values($cols);
+
+                if ($vals === []) {
+                    $blankCount++;
+                    $inKpiTable = false;
+                    $inMainTable = false;
+                    $sheet .= '<row r="'.$rowNum.'" ht="10" customHeight="1"/>';
+                    continue;
+                }
+
+                // Row 1: Title banner merged across all columns
+                if ($rIdx === 0) {
+                    $titleText = 'GOAL CORPORATION — '.(string) ($vals[1] ?? $vals[0] ?? $sheetName);
+                    $sheet .= '<row r="1" ht="28" customHeight="1">';
+                    for ($c = 0; $c < $maxCols; $c++) {
+                        $cell = $this->xlsxCellRef($c, 1);
+                        if ($c === 0) {
+                            $safe = htmlspecialchars($titleText, ENT_QUOTES | ENT_XML1);
+                            $sheet .= '<c r="'.$cell.'" s="1" t="inlineStr"><is><t>'.$safe.'</t></is></c>';
+                        } else {
+                            $sheet .= '<c r="'.$cell.'" s="1"/>';
+                        }
+                    }
+                    $sheet .= '</row>';
+                    if ($maxCols > 1) {
+                        $merges[] = 'A1:'.$this->xlsxCellRef($maxCols - 1, 1);
+                    }
+                    continue;
+                }
+
+                // Metadata rows (before first blank line)
+                if ($blankCount === 0) {
+                    $sheet .= '<row r="'.$rowNum.'" ht="20" customHeight="1">';
+                    foreach ($vals as $cIdx => $val) {
+                        $str = (string) $val;
+                        $colWidths[$cIdx] = max($colWidths[$cIdx], min(42, mb_strlen($str) + 4));
+                        $cell = $this->xlsxCellRef($cIdx, $rowNum);
+                        $safe = htmlspecialchars($str, ENT_QUOTES | ENT_XML1);
+                        $style = $cIdx === 0 ? 2 : 3;
+                        $sheet .= '<c r="'.$cell.'" s="'.$style.'" t="inlineStr"><is><t>'.$safe.'</t></is></c>';
+                    }
+                    $sheet .= '</row>';
+                    continue;
+                }
+
+                // KPI section (between 1st and 2nd blank line)
+                if ($blankCount === 1) {
+                    $isHdr = ! $inKpiTable;
+                    $inKpiTable = true;
+                    $ht = $isHdr ? 23 : 20;
+                    $sheet .= '<row r="'.$rowNum.'" ht="'.$ht.'" customHeight="1">';
+                    foreach ($vals as $cIdx => $val) {
+                        $str = (string) $val;
+                        $colWidths[$cIdx] = max($colWidths[$cIdx], min(42, mb_strlen($str) + 4));
+                        $cell = $this->xlsxCellRef($cIdx, $rowNum);
+                        $safe = htmlspecialchars($str, ENT_QUOTES | ENT_XML1);
+                        $style = $isHdr ? 4 : ($cIdx === 0 ? 2 : 5);
+                        $sheet .= '<c r="'.$cell.'" s="'.$style.'" t="inlineStr"><is><t>'.$safe.'</t></is></c>';
+                    }
+                    $sheet .= '</row>';
+                    continue;
+                }
+
+                // Main report table (after 2nd blank line)
+                $isHdr = ! $inMainTable;
+                $inMainTable = true;
+                if (! $isHdr) {
+                    $mainDataIdx++;
+                }
+                $ht = $isHdr ? 24 : 20;
+                $rowStyle = $isHdr ? 4 : (($mainDataIdx % 2 === 0) ? 6 : 5);
+                $sheet .= '<row r="'.$rowNum.'" ht="'.$ht.'" customHeight="1">';
+                foreach ($vals as $cIdx => $val) {
+                    $str = (string) $val;
+                    $colWidths[$cIdx] = max($colWidths[$cIdx], min(42, mb_strlen($str) + 5));
+                    $cell = $this->xlsxCellRef($cIdx, $rowNum);
+                    $safe = htmlspecialchars($str, ENT_QUOTES | ENT_XML1);
+                    $sheet .= '<c r="'.$cell.'" s="'.$rowStyle.'" t="inlineStr"><is><t>'.$safe.'</t></is></c>';
                 }
                 $sheet .= '</row>';
             }
+
+            $colsXml = '<cols>';
+            foreach ($colWidths as $idx => $w) {
+                $colNum = $idx + 1;
+                $colsXml .= '<col min="'.$colNum.'" max="'.$colNum.'" width="'.number_format($w, 1, '.', '').'" customWidth="1"/>';
+            }
+            $colsXml .= '</cols>';
+
+            $mergeXml = '';
+            if ($merges !== []) {
+                $mergeXml = '<mergeCells count="'.count($merges).'">';
+                foreach ($merges as $ref) {
+                    $mergeXml .= '<mergeCell ref="'.$ref.'"/>';
+                }
+                $mergeXml .= '</mergeCells>';
+            }
+
+            $stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                .'<fonts count="4">'
+                .'<font><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
+                .'<font><b/><sz val="13"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+                .'<font><b/><sz val="10"/><color rgb="FF0F172A"/><name val="Calibri"/></font>'
+                .'<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+                .'</fonts>'
+                .'<fills count="5">'
+                .'<fill><patternFill patternType="none"/></fill>'
+                .'<fill><patternFill patternType="gray125"/></fill>'
+                .'<fill><patternFill patternType="solid"><fgColor rgb="FF065F46"/><bgColor indexed="64"/></patternFill></fill>'
+                .'<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/><bgColor indexed="64"/></patternFill></fill>'
+                .'<fill><patternFill patternType="solid"><fgColor rgb="FFF8FAFC"/><bgColor indexed="64"/></patternFill></fill>'
+                .'</fills>'
+                .'<borders count="2">'
+                .'<border><left/><right/><top/><bottom/><diagonal/></border>'
+                .'<border>'
+                .'<left style="thin"><color rgb="FFCBD5E1"/></left>'
+                .'<right style="thin"><color rgb="FFCBD5E1"/></right>'
+                .'<top style="thin"><color rgb="FFCBD5E1"/></top>'
+                .'<bottom style="thin"><color rgb="FFCBD5E1"/></bottom>'
+                .'<diagonal/>'
+                .'</border>'
+                .'</borders>'
+                .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+                .'<cellXfs count="7">'
+                .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+                .'<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>'
+                .'<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>'
+                .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>'
+                .'<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>'
+                .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>'
+                .'<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" horizontal="left"/></xf>'
+                .'</cellXfs>'
+                .'</styleSheet>';
 
             $workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
                 .'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
                 .'<sheets><sheet name="'.htmlspecialchars($sheetName, ENT_QUOTES | ENT_XML1).'" sheetId="1" r:id="rId1"/></sheets></workbook>';
             $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-                .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'
-                .$sheet.'</sheetData></worksheet>';
+                .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                .$colsXml.'<sheetData>'.$sheet.'</sheetData>'.$mergeXml.'</worksheet>';
             $contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
                 .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
                 .'<Default Extension="xml" ContentType="application/xml"/>'
                 .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
                 .'<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+                .'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
                 .'</Types>';
             $rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -181,6 +328,7 @@ class GoalMisReportController extends Controller
             $wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
                 .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+                .'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
                 .'</Relationships>';
 
             $tmp = tempnam(sys_get_temp_dir(), 'mis_xlsx_');
@@ -190,6 +338,7 @@ class GoalMisReportController extends Controller
             $zip->addFromString('_rels/.rels', $rels);
             $zip->addFromString('xl/workbook.xml', $workbook);
             $zip->addFromString('xl/_rels/workbook.xml.rels', $wbRels);
+            $zip->addFromString('xl/styles.xml', $stylesXml);
             $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
             $zip->close();
             readfile($tmp);

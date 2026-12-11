@@ -211,6 +211,8 @@ class GoalTargetController extends Controller
             $filters['goal_org_unit_id'] ?? null
         );
 
+        $bmKpis = $this->bmKpiSummary($actor, $rows);
+
         return view('goal.targets.index', compact(
             'targets',
             'branches',
@@ -221,6 +223,7 @@ class GoalTargetController extends Controller
             'periods',
             'filters',
             'stats',
+            'bmKpis',
             'chart',
             'metricChart',
             'regionChart',
@@ -538,9 +541,43 @@ class GoalTargetController extends Controller
         $branchUnits = $this->scopedBranchUnits($actor);
         $canManage = app(GoalSetTargetsService::class)->canManageTargets($actor);
 
+        $bmKpis = $this->bmKpiSummary($actor, $rows);
+
         return view('goal.targets.summary', compact(
-            'filters', 'stats', 'table', 'periods', 'branchUnits', 'canManage'
+            'filters', 'stats', 'table', 'periods', 'branchUnits', 'canManage', 'bmKpis'
         ));
+    }
+
+    protected function bmKpiSummary(User $actor, $rows): ?array
+    {
+        $roleKey = strtolower(str_replace([' ', '_', '-'], '', (string) ($actor->job_role ?? '')));
+        $isBmActor = ((int) ($actor->crm_role_type ?? -1) === 8) || in_array($roleKey, ['bm', 'branchmanager'], true);
+        if (! $isBmActor) {
+            return null;
+        }
+
+        $branchRows = $rows->filter(fn (GoalTarget $t) => $t->user_id === null && $t->goal_org_unit_id !== null);
+        $empRows = $rows->filter(fn (GoalTarget $t) => $t->user_id !== null);
+        $personalRows = $rows->filter(fn (GoalTarget $t) => (int) $t->user_id === (int) $actor->id);
+
+        $branchTarget = round((float) $branchRows->sum(fn (GoalTarget $t) => $t->effectiveTarget()), 2);
+        $branchOrgActual = round((float) $branchRows->sum(fn (GoalTarget $t) => (float) $t->actual), 2);
+        $branchTeamActual = round((float) $empRows->sum(fn (GoalTarget $t) => (float) $t->actual), 2);
+        $branchAchieved = $branchOrgActual > 0 ? $branchOrgActual : $branchTeamActual;
+        $branchPct = $branchTarget > 0 ? round(($branchAchieved / $branchTarget) * 100, 1) : 0.0;
+
+        $personalTarget = round((float) $personalRows->sum(fn (GoalTarget $t) => $t->effectiveTarget()), 2);
+        $personalAchieved = round((float) $personalRows->sum(fn (GoalTarget $t) => (float) $t->actual), 2);
+        $personalPct = $personalTarget > 0 ? round(($personalAchieved / $personalTarget) * 100, 1) : 0.0;
+
+        return [
+            'branch_target' => $branchTarget,
+            'branch_achieved' => $branchAchieved,
+            'branch_pct' => $branchPct,
+            'personal_target' => $personalTarget,
+            'personal_achieved' => $personalAchieved,
+            'personal_pct' => $personalPct,
+        ];
     }
 
     public function achievement(Request $request)

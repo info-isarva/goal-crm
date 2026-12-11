@@ -28,7 +28,8 @@ class GoalRevenueLedgerService
     public function build(User $user, Request $request, array $scopeIds): array
     {
         $filters = $this->normalizeFilters($request);
-        $base = $this->baseQuery($scopeIds, $filters);
+        $allowedUserIds = $this->allowedUserIdsFor($user);
+        $base = $this->baseQuery($scopeIds, $filters, $allowedUserIds);
         $filtered = $this->applyTabAndCard(clone $base, $filters);
 
         /** @var LengthAwarePaginator $entries */
@@ -173,10 +174,36 @@ class GoalRevenueLedgerService
     }
 
     /**
+     * Global roles (Admin/MD/CEO/Accounts/PMS) see all entries in org scope.
+     * Hierarchy roles (RD/CD/BM/SSM/SM/JSM/VRM) see only their own + downline team's achieved revenue.
+     *
+     * @return array<int>|null
+     */
+    public function allowedUserIdsFor(?User $user): ?array
+    {
+        if (! $user) {
+            return [-1];
+        }
+
+        $roleType = (int) ($user->crm_role_type ?? -1);
+        if (in_array($roleType, [0, 1, 2, 3, 4, 5], true)) {
+            return null;
+        }
+
+        $ids = array_values(array_unique(array_map('intval', $user->goalTeamUserIds())));
+        if (! in_array((int) $user->id, $ids, true)) {
+            $ids[] = (int) $user->id;
+        }
+
+        return $ids;
+    }
+
+    /**
      * @param  array<int>  $scopeIds
      * @param  array<string, mixed>  $filters
+     * @param  array<int>|null  $allowedUserIds
      */
-    public function baseQuery(array $scopeIds, array $filters): Builder
+    public function baseQuery(array $scopeIds, array $filters, ?array $allowedUserIds = null): Builder
     {
         $q = GoalRevenueEntry::query();
         $t = $q->getModel()->getTable();
@@ -185,6 +212,10 @@ class GoalRevenueLedgerService
             $q->whereRaw('1 = 0');
         } elseif ($scopeIds !== []) {
             $q->whereIn($t.'.goal_org_unit_id', $scopeIds);
+        }
+
+        if ($allowedUserIds !== null) {
+            $q->whereIn($t.'.attributed_user_id', $allowedUserIds === [] ? [-1] : $allowedUserIds);
         }
 
         $from = Carbon::parse($filters['date_from'])->startOfDay();

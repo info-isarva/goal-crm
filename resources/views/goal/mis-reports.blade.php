@@ -249,6 +249,89 @@
     .mis-page .mis-tabs{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
     .mis-page .mis-tab{flex:0 0 auto;padding:.4rem .85rem;font-size:.78rem}
 }
+
+/* Schedule Report modal */
+#gaScheduleModal .modal-dialog{max-width:980px}
+.ga-sched-modal{border:0;border-radius:16px;overflow:hidden;box-shadow:0 24px 48px rgba(15,23,42,.18)}
+.ga-sched-head{border-bottom:1px solid #eef2f7;padding:1.05rem 1.25rem;background:#fff;display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ga-sched-head-left{display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1 1 auto}
+.ga-sched-ico{width:44px;height:44px;border-radius:12px;background:var(--theme-primary);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;flex:0 0 auto;box-shadow:0 8px 16px var(--theme-primary-ring)}
+.ga-sched-head .modal-title{margin:0;font-size:1.2rem;font-weight:800;color:#0f172a;line-height:1.2}
+.ga-sched-sub{margin:.28rem 0 0;color:#64748b;font-size:.84rem;line-height:1.35}
+.ga-sched-body{padding:1.1rem 1.25rem;background:#f8fafc;max-height:min(72vh,640px);overflow:auto}
+.ga-sched-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,.78fr);gap:18px;align-items:start}
+.ga-sched-main{background:#fff;border:1px solid #e8edf5;border-radius:14px;padding:1.05rem 1.1rem 1.15rem;box-shadow:0 4px 12px rgba(148,163,184,.06)}
+.ga-sched-field{margin:0 0 .95rem}
+.ga-sched-field-last{margin-bottom:0}
+.ga-sched-field > label,.ga-date-col > label{display:block;font-size:.78rem;font-weight:750;color:#334155;margin:0 0 6px}
+.ga-sched-field .req,.ga-date-col .req{color:#dc2626}
+.ga-sched-field .form-control,.ga-sched-field .form-select,.ga-dp .form-control{width:100%;min-height:42px;height:42px;border-radius:10px;border:1px solid #d1d5db;font-size:.86rem;color:#0f172a;background:#fff;box-sizing:border-box}
+.ga-sched-field .form-control:focus,.ga-sched-field .form-select:focus,.ga-dp .form-control:focus{border-color:var(--theme-primary);box-shadow:0 0 0 3px var(--theme-primary-ring)}
+.ga-freq-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ga-freq-card{margin:0;cursor:pointer;position:relative}
+.ga-freq-card input{position:absolute;opacity:0;pointer-events:none}
+.ga-freq-face{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:64px;padding:.55rem .4rem;border:1.5px solid #e2e8f0;border-radius:12px;background:#fff;font-size:.78rem;font-weight:750;color:#334155;transition:all .15s;position:relative}
+.ga-freq-ico{font-size:1.05rem;color:#64748b}
+.ga-freq-check{display:none;position:absolute;top:6px;right:6px;color:var(--theme-primary);font-size:.9rem}
+.ga-freq-card input:checked + .ga-freq-face{border-color:var(--theme-primary);background:#ecfdf5;color:#0f766e;box-shadow:0 0 0 3px rgba(13,148,136,.12)}
+.ga-freq-card input:checked + .ga-freq-face .ga-freq-check{display:inline}
+.ga-freq-card input:checked + .ga-freq-face .ga-freq-ico{color:var(--theme-primary)}
+.ga-weekday-row{display:flex;flex-wrap:wrap;gap:8px}
+.ga-chip{margin:0;cursor:pointer;position:relative}
+.ga-chip input{position:absolute;opacity:0;pointer-events:none}
+.ga-chip span{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:34px;padding:0 10px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;font-size:.78rem;font-weight:700;color:#475569}
+.ga-chip input:checked + span{border-color:var(--theme-primary);background:#ecfdf5;color:#0f766e}
+.ga-time-wrap{position:relative}
+.ga-time-wrap > i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:.95rem;z-index:1;pointer-events:none}
+.ga-time-wrap .form-select{padding-left:36px}
+.ga-date-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.ga-date-col{min-width:0}
+.ga-date-check{padding-bottom:8px;white-space:nowrap}
+.ga-dp{position:relative}
+.ga-dp .form-control,.ga-dp .flatpickr-input,.ga-dp .form-control.input,.ga-dp input.flatpickr-alt{width:100%;min-height:42px;height:42px;padding-right:38px;cursor:pointer;background:#fff;border-radius:10px;border:1px solid #d1d5db;font-size:.86rem;color:#0f172a;box-sizing:border-box}
+.ga-dp > i{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:#94a3b8;font-size:1rem;pointer-events:none;z-index:2}
+.ga-dp.is-disabled{opacity:.55;pointer-events:none}
+.ga-dp.is-disabled input{background:#f8fafc}
+.ga-check{display:inline-flex;align-items:center;gap:8px;font-size:.82rem;font-weight:650;color:#334155;cursor:pointer;user-select:none;margin:0}
+.ga-check input{width:16px;height:16px;accent-color:var(--theme-primary);margin:0}
+.ga-format-row{display:flex;flex-wrap:nowrap;gap:18px;align-items:center}
+.ga-format-opt{display:inline-flex;align-items:center;gap:8px;margin:0;cursor:pointer;position:relative;font-size:.84rem;font-weight:700;color:#334155}
+.ga-format-opt input{position:absolute;opacity:0;pointer-events:none}
+.ga-format-dot{width:16px;height:16px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;flex:0 0 auto;position:relative}
+.ga-format-opt input:checked ~ .ga-format-dot{border-color:var(--theme-primary);background:var(--theme-primary);box-shadow:inset 0 0 0 3px #fff}
+.ga-format-opt i{font-size:1.05rem;color:#64748b}
+.ga-format-opt input:checked ~ i{color:var(--theme-primary)}
+.ga-format-opt input:checked ~ span{color:#0f766e}
+.ga-recipient-box{border:1px solid #d1d5db;border-radius:10px;padding:8px 10px;min-height:42px;background:#fff;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ga-recipient-box:focus-within{border-color:var(--theme-primary);box-shadow:0 0 0 3px var(--theme-primary-ring)}
+.ga-recipient-tags{display:flex;flex-wrap:wrap;gap:6px}
+.ga-recipient-tag{display:inline-flex;align-items:center;gap:6px;padding:.28rem .6rem;border-radius:999px;background:#ecfdf5;color:#0f766e;font-size:.76rem;font-weight:700;border:1px solid #a7f3d0}
+.ga-recipient-tag button{border:0;background:transparent;color:#0f766e;padding:0;line-height:1;cursor:pointer;font-size:.9rem}
+.ga-recipient-input{border:0;outline:0;flex:1 1 160px;min-width:140px;font-size:.84rem;padding:.2rem;background:transparent}
+.ga-sched-side{display:flex;flex-direction:column;gap:12px;position:sticky;top:0}
+.ga-sched-summary{background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:1rem 1.05rem}
+.ga-sched-summary h6{margin:0 0 .85rem;font-size:.9rem;font-weight:800;color:#065f46}
+.ga-sum-list{margin:0;display:flex;flex-direction:column;gap:10px}
+.ga-sum-list > div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;align-items:start;font-size:.8rem}
+.ga-sum-list dt{margin:0;font-weight:650;color:#64748b}
+.ga-sum-list dd{margin:0;font-weight:750;color:#0f172a;word-break:break-word}
+.ga-sched-info{display:flex;align-items:flex-start;gap:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:.85rem .9rem;color:#1e40af;font-size:.76rem;line-height:1.45}
+.ga-sched-info i{flex:0 0 auto;margin-top:1px}
+.ga-sched-info p{margin:0}
+.ga-sched-foot{border-top:1px solid #eef2f7;padding:.9rem 1.25rem;gap:10px;background:#fff;display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.ga-sched-manage-link{font-size:.8rem;font-weight:700;color:#2563eb;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.ga-sched-manage-link:hover{text-decoration:underline;color:#1d4ed8}
+.ga-sched-cancel{height:42px;border-radius:10px;font-weight:700;padding:0 16px}
+.ga-sched-submit{background:var(--theme-primary);border-color:var(--theme-primary);color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:7px;border-radius:10px;height:42px;padding:0 16px}
+.ga-sched-submit:hover{filter:brightness(1.05);color:#fff;background:var(--theme-primary)}
+#gaScheduleModal .flatpickr-calendar{box-shadow:0 12px 28px rgba(15,23,42,.16);border:1px solid #e2e8f0}
+@media (max-width:991.98px){
+    .ga-sched-grid{grid-template-columns:1fr}
+    .ga-sched-side{position:static}
+    .ga-freq-grid{grid-template-columns:1fr 1fr}
+    .ga-date-row{grid-template-columns:1fr 1fr;gap:10px}
+    .ga-date-check{grid-column:1 / -1;padding-bottom:0}
+}
 </style>
 @endpush
 
@@ -286,99 +369,238 @@
         <div class="alert alert-warning">{{ $dash['load_error'] }}</div>
     @endif
 
-    <form method="get" action="{{ route('goal.mis-reports') }}" class="mis-filters" id="misFiltersForm">
-        <input type="hidden" name="date_from" id="misDateFrom" value="{{ $f['date_from'] ?? '' }}">
-        <input type="hidden" name="date_to" id="misDateTo" value="{{ $f['date_to'] ?? '' }}">
+    <style>
+        .mis-layout {
+            display: grid;
+            grid-template-columns: 240px minmax(0, 1fr);
+            gap: 1.25rem;
+            align-items: start;
+        }
+        .mis-cat-sidebar {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 1rem .85rem;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+            position: sticky;
+            top: 1rem;
+        }
+        .mis-side-group-lbl {
+            font-size: .68rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: #94a3b8;
+            padding: .35rem .65rem .45rem;
+        }
+        .mis-side-list {
+            display: flex;
+            flex-direction: column;
+            gap: .25rem;
+        }
+        .mis-cat-sidebar .mis-tab {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: .5rem;
+            padding: .55rem .75rem;
+            border-radius: 9px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #334155;
+            font-size: .84rem;
+            font-weight: 600;
+            text-align: left;
+            transition: all .15s ease;
+        }
+        .mis-cat-sidebar .mis-tab:hover {
+            background: #f8fafc;
+            color: #0f172a;
+        }
+        .mis-cat-sidebar .mis-tab.active {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+        .mis-cat-sidebar .mis-tab .mis-tab-lbl {
+            display: inline-flex;
+            align-items: center;
+            gap: .55rem;
+        }
+        .mis-cat-sidebar .mis-tab .n {
+            font-size: .74rem;
+            font-weight: 700;
+            padding: .12rem .5rem;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+        }
+        .mis-cat-sidebar .mis-tab.active .n {
+            background: #059669;
+            color: #ffffff;
+        }
+        .mis-layout #misReportGrid {
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 0 !important;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, .04);
+            overflow: visible;
+        }
+        .mis-layout #misReportGrid .mis-card {
+            display: flex !important;
+            flex-direction: row !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: .75rem !important;
+            padding: .5rem .9rem !important;
+            border: 0 !important;
+            border-bottom: 1px solid #f1f5f9 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            transition: background .15s ease;
+        }
+        .mis-layout #misReportGrid .mis-card:first-child {
+            border-radius: 14px 14px 0 0 !important;
+        }
+        .mis-layout #misReportGrid .mis-card:last-child {
+            border-bottom: 0 !important;
+            border-radius: 0 0 14px 14px !important;
+        }
+        .mis-layout #misReportGrid .mis-card:hover {
+            background: #f8fafc !important;
+            transform: none !important;
+        }
+        .mis-layout #misReportGrid .mis-card-top {
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 0 !important;
+            align-items: center !important;
+            gap: .6rem !important;
+        }
+        .mis-layout #misReportGrid .mis-card-ico {
+            width: 30px !important;
+            height: 30px !important;
+            font-size: .85rem !important;
+            border-radius: 8px !important;
+        }
+        .mis-layout #misReportGrid .mis-card-title {
+            font-size: .84rem !important;
+            line-height: 1.2 !important;
+            margin-bottom: 1px !important;
+        }
+        .mis-layout #misReportGrid .mis-card-desc {
+            margin-bottom: 0 !important;
+            font-size: .72rem !important;
+            line-height: 1.25 !important;
+        }
+        .mis-layout #misReportGrid .mis-card[hidden] {
+            display: none !important;
+        }
+        .mis-layout #misReportGrid .mis-info {
+            display: none !important;
+        }
+        .mis-fav-btn {
+            border: 0;
+            background: transparent;
+            color: #cbd5e1;
+            font-size: .88rem;
+            padding: .15rem .25rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: color .15s ease, transform .15s ease;
+            flex-shrink: 0;
+        }
+        .mis-fav-btn:hover {
+            color: #f59e0b;
+            transform: scale(1.1);
+        }
+        .mis-fav-btn.is-fav {
+            color: #f59e0b;
+        }
+        .mis-layout #misReportGrid .mis-card-actions {
+            flex-shrink: 0;
+            margin-top: 0 !important;
+            padding-top: 0 !important;
+            border-top: 0 !important;
+            justify-content: flex-end !important;
+            gap: .35rem !important;
+        }
+        .mis-layout #misReportGrid .mis-card-actions .mis-act {
+            padding: .3rem .6rem !important;
+            font-size: .7rem !important;
+            border-radius: 7px !important;
+        }
+        @media (max-width: 767px) {
+            .mis-layout #misReportGrid .mis-card {
+                flex-direction: column !important;
+                align-items: flex-start !important;
+            }
+        }
+        @media (max-width: 991px) {
+            .mis-layout {
+                grid-template-columns: 1fr;
+            }
+            .mis-cat-sidebar {
+                position: static;
+            }
+        }
+    </style>
 
-        <div class="mis-f-fy">
-            <label>Financial Year</label>
-            <select name="fy" class="form-select">
-                @foreach(($dash['fy_options'] ?? []) as $fy)
-                    <option value="{{ $fy }}" @selected(($f['fy'] ?? '') === $fy)>{{ str_replace('-', ' - ', $fy) }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="mis-f-date">
-            <label>Date Range</label>
-            <div class="mis-date-wrap">
-                <i class="bi bi-calendar3"></i>
-                <input type="text" id="misDateRange" class="form-control" placeholder="Select date range" value="{{ $dateRangeLabel }}" readonly>
+    <div class="mis-layout">
+        <aside class="mis-cat-sidebar" role="tablist" aria-label="Report Categories">
+            <div class="mis-side-group-lbl">General</div>
+            <div class="mis-side-list mb-2">
+                <button type="button" class="mis-tab active" data-mis-group="all">
+                    <span class="mis-tab-lbl"><i class="bi bi-grid-fill"></i> All Reports</span>
+                    <span class="n">{{ $counts['all'] }}</span>
+                </button>
+                <button type="button" class="mis-tab" data-mis-group="favorites">
+                    <span class="mis-tab-lbl"><i class="bi bi-star-fill" style="color:#f59e0b;"></i> Favorites</span>
+                    <span class="n" id="misFavCount">0</span>
+                </button>
+                <button type="button" class="mis-tab" data-mis-group="recent">
+                    <span class="mis-tab-lbl"><i class="bi bi-clock-history" style="color:#0284c7;"></i> Recent</span>
+                    <span class="n" id="misRecentCount">0</span>
+                </button>
             </div>
-        </div>
-        <div class="mis-f-region">
-            <label>Region</label>
-            <select name="region" class="form-select">
-                <option value="">All Regions</option>
-                @foreach(($opts['regions'] ?? []) as $u)
-                    <option value="{{ $u->id }}" @selected((string)($f['region'] ?? '') === (string)$u->id)>{{ $u->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="mis-f-cluster">
-            <label>Cluster</label>
-            <select name="cluster" class="form-select">
-                <option value="">All Clusters</option>
-                @foreach(($opts['clusters'] ?? []) as $u)
-                    <option value="{{ $u->id }}" @selected((string)($f['cluster'] ?? '') === (string)$u->id)>{{ $u->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="mis-f-branch">
-            <label>Branch</label>
-            <select name="branch" class="form-select">
-                <option value="">All Branches</option>
-                @foreach(($opts['branches'] ?? []) as $u)
-                    <option value="{{ $u->id }}" @selected((string)($f['branch'] ?? '') === (string)$u->id)>{{ $u->name }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="mis-f-product">
-            <label>Product</label>
-            <select name="product" class="form-select">
-                <option value="">All Products</option>
-                @foreach(($opts['products'] ?? []) as $p)
-                    <option value="{{ $p }}" @selected(($f['product'] ?? '') === $p)>{{ $p }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="mis-filter-actions">
-            <label aria-hidden="true">&nbsp;</label>
-            <div class="mis-filter-actions-row">
-                <button type="submit" class="mis-btn-apply"><i class="bi bi-funnel-fill"></i> Apply</button>
-                <a href="{{ route('goal.mis-reports') }}" class="mis-btn-reset"><i class="bi bi-arrow-counterclockwise"></i> Reset</a>
+            <div class="mis-side-group-lbl mt-2 pt-2 border-top">Report Category</div>
+            <div class="mis-side-list">
+                <button type="button" class="mis-tab" data-mis-group="operational">
+                    <span class="mis-tab-lbl"><i class="bi bi-graph-up-arrow"></i> Operational</span>
+                    <span class="n">{{ $counts['operational'] }}</span>
+                </button>
+                <button type="button" class="mis-tab" data-mis-group="financial">
+                    <span class="mis-tab-lbl"><i class="bi bi-stack"></i> Financial</span>
+                    <span class="n">{{ $counts['financial'] }}</span>
+                </button>
+                <button type="button" class="mis-tab" data-mis-group="performance">
+                    <span class="mis-tab-lbl"><i class="bi bi-bullseye"></i> Performance</span>
+                    <span class="n">{{ $counts['performance'] }}</span>
+                </button>
             </div>
-        </div>
-    </form>
+        </aside>
 
-    <div class="mis-cat-row">
-        <h2 class="mis-cat-label">Report Categories</h2>
-        <div class="mis-tabs" role="tablist" aria-label="Report Categories">
-            <button type="button" class="mis-tab active" data-mis-group="all">
-                <i class="bi bi-grid-fill"></i> All Reports <span class="n">({{ $counts['all'] }})</span>
-            </button>
-            <button type="button" class="mis-tab" data-mis-group="operational">
-                <i class="bi bi-graph-up-arrow"></i> Operational <span class="n">({{ $counts['operational'] }})</span>
-            </button>
-            <button type="button" class="mis-tab" data-mis-group="financial">
-                <i class="bi bi-stack"></i> Financial <span class="n">({{ $counts['financial'] }})</span>
-            </button>
-            <button type="button" class="mis-tab" data-mis-group="performance">
-                <i class="bi bi-bullseye"></i> Performance <span class="n">({{ $counts['performance'] }})</span>
-            </button>
-        </div>
-    </div>
-
-    <div class="mis-grid" id="misReportGrid">
+        <div class="mis-grid" id="misReportGrid">
         @forelse($reports as $rep)
-            <article class="mis-card" data-group="{{ $rep['group'] ?? 'operational' }}">
+            <article class="mis-card" data-group="{{ $rep['group'] ?? 'operational' }}" data-report-key="{{ $rep['key'] ?? '' }}">
                 <div class="mis-card-top">
-                    <span class="mis-card-ico t-{{ $rep['tone'] ?? 'green' }}">
-                        <i class="bi {{ $rep['icon'] ?? 'bi-file-earmark-text' }}"></i>
-                    </span>
-                    <div class="mis-card-heading">
-                        <h3 class="mis-card-title">{{ $rep['name'] }}</h3>
-                        <p class="mis-card-desc">{{ $rep['description'] ?? '' }}</p>
-                    </div>
+                    <button type="button" class="mis-fav-btn" data-fav-key="{{ $rep['key'] ?? '' }}" title="Add to favorites" aria-label="Toggle favorite">
+                        <i class="bi bi-star"></i>
+                    </button>
+                    <a class="mis-row-link" href="{{ $rep['view'] ?? '#' }}" style="display:flex;align-items:center;gap:.6rem;flex:1;min-width:0;text-decoration:none;color:inherit;">
+                        <span class="mis-card-ico t-{{ $rep['tone'] ?? 'green' }}">
+                            <i class="bi {{ $rep['icon'] ?? 'bi-file-earmark-text' }}"></i>
+                        </span>
+                        <div class="mis-card-heading">
+                            <h3 class="mis-card-title">{{ $rep['name'] }}</h3>
+                            <p class="mis-card-desc">{{ $rep['description'] ?? '' }}</p>
+                        </div>
+                    </a>
                     <button type="button" class="mis-info" title="{{ $rep['description'] ?? '' }}" aria-label="Report info">
                         <i class="bi bi-info-circle"></i>
                     </button>
@@ -406,24 +628,24 @@
                                     <i class="bi bi-file-earmark-excel-fill text-success"></i> Excel
                                 </a>
                             </li>
-                            <li>
-                                <a class="dropdown-item" href="{{ !empty($rep['key']) ? route('goal.mis-reports.export', array_merge($dlQs, ['format' => 'csv'])) : '#' }}">
-                                    <i class="bi bi-filetype-csv text-primary"></i> CSV
-                                </a>
-                            </li>
                         </ul>
                     </div>
-                    <a class="mis-act" href="{{ route('goal.analytics') }}#schedule"
-                       onclick="sessionStorage.setItem('gaOpenSchedule','1');sessionStorage.setItem('gaScheduleType','{{ $rep['key'] ?? 'overview' }}')">
+                    {{-- Hidden for next phase: Schedule Report
+                    <button type="button" class="mis-act js-mis-schedule"
+                            data-report-key="{{ $rep['key'] ?? 'overview' }}"
+                            data-report-title="{{ $rep['title'] ?? '' }}">
                         <i class="bi bi-calendar3"></i> Schedule
-                    </a>
+                    </button>
+                    --}}
                 </div>
             </article>
         @empty
             <div class="mis-empty">No reports available for your permissions.</div>
         @endforelse
+        </div>
     </div>
 </div>
+@include('goal.partials.schedule_report_modal')
 @endsection
 
 @push('scripts')
@@ -455,31 +677,268 @@
 
     const tabs = document.querySelectorAll('.mis-tab');
     const cards = document.querySelectorAll('#misReportGrid .mis-card');
+    const favCountEl = document.getElementById('misFavCount');
+    const recentCountEl = document.getElementById('misRecentCount');
+    const FAV_KEY = 'goal_mis_favorites_v1';
+    const REC_KEY = 'goal_mis_recent_v1';
+
+    function loadList(key) {
+        try {
+            const arr = JSON.parse(localStorage.getItem(key) || '[]');
+            return Array.isArray(arr) ? arr : [];
+        } catch (e) { return []; }
+    }
+    function saveList(key, arr) {
+        try { localStorage.setItem(key, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    let favs = loadList(FAV_KEY);
+    let recents = loadList(REC_KEY);
+    let activeGroup = 'all';
+
+    function syncFavUi() {
+        const validKeys = Array.from(cards).map(c => c.getAttribute('data-report-key')).filter(Boolean);
+        favs = favs.filter(k => validKeys.includes(k));
+        recents = recents.filter(k => validKeys.includes(k));
+        if (favCountEl) favCountEl.textContent = String(favs.length);
+        if (recentCountEl) recentCountEl.textContent = String(recents.length);
+
+        document.querySelectorAll('.mis-fav-btn').forEach(function (btn) {
+            const k = btn.getAttribute('data-fav-key');
+            const isFav = favs.includes(k);
+            btn.classList.toggle('is-fav', isFav);
+            btn.title = isFav ? 'Remove from favorites' : 'Add to favorites';
+            const ico = btn.querySelector('i');
+            if (ico) ico.className = isFav ? 'bi bi-star-fill' : 'bi bi-star';
+        });
+    }
+
+    function applyGroupFilter(group) {
+        activeGroup = group || 'all';
+        let visible = 0;
+        cards.forEach(function (card) {
+            const key = card.getAttribute('data-report-key') || '';
+            const grp = card.getAttribute('data-group') || '';
+            let show = false;
+            if (activeGroup === 'all') show = true;
+            else if (activeGroup === 'favorites') show = favs.includes(key);
+            else if (activeGroup === 'recent') show = recents.includes(key);
+            else show = grp === activeGroup;
+            card.hidden = !show;
+            if (show) visible++;
+        });
+        let empty = document.getElementById('misFilterEmpty');
+        if (visible === 0) {
+            if (!empty) {
+                empty = document.createElement('div');
+                empty.id = 'misFilterEmpty';
+                empty.className = 'mis-empty';
+                document.getElementById('misReportGrid').appendChild(empty);
+            }
+            empty.textContent = activeGroup === 'favorites'
+                ? 'No favorite reports yet. Click the star icon on any report to favorite it.'
+                : (activeGroup === 'recent'
+                    ? 'No recently viewed reports yet.'
+                    : 'No reports in this category.');
+            empty.hidden = false;
+        } else if (empty) {
+            empty.hidden = true;
+        }
+    }
+
+    document.querySelectorAll('.mis-fav-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            const k = btn.getAttribute('data-fav-key');
+            if (!k) return;
+            if (favs.includes(k)) favs = favs.filter(x => x !== k);
+            else favs.unshift(k);
+            saveList(FAV_KEY, favs);
+            syncFavUi();
+            if (activeGroup === 'favorites') applyGroupFilter('favorites');
+        });
+    });
+
+    cards.forEach(function (card) {
+        const key = card.getAttribute('data-report-key');
+        if (!key) return;
+        card.querySelectorAll('.mis-card-actions a.mis-act, a.mis-row-link').forEach(function (link) {
+            link.addEventListener('click', function () {
+                recents = [key].concat(recents.filter(x => x !== key)).slice(0, 10);
+                saveList(REC_KEY, recents);
+            });
+        });
+    });
+
     tabs.forEach(function (tab) {
         tab.addEventListener('click', function () {
             const group = tab.getAttribute('data-mis-group') || 'all';
             tabs.forEach(function (t) { t.classList.toggle('active', t === tab); });
-            let visible = 0;
-            cards.forEach(function (card) {
-                const show = group === 'all' || card.getAttribute('data-group') === group;
-                card.hidden = !show;
-                if (show) visible++;
-            });
-            let empty = document.getElementById('misFilterEmpty');
-            if (visible === 0) {
-                if (!empty) {
-                    empty = document.createElement('div');
-                    empty.id = 'misFilterEmpty';
-                    empty.className = 'mis-empty';
-                    empty.textContent = 'No reports in this category.';
-                    document.getElementById('misReportGrid').appendChild(empty);
-                }
-                empty.hidden = false;
-            } else if (empty) {
-                empty.hidden = true;
-            }
+            applyGroupFilter(group);
         });
     });
+
+    syncFavUi();
+
+    /* ---- Inline Schedule Report Modal ---- */
+    (function initMisScheduleModal() {
+        const modal = document.getElementById('gaScheduleModal');
+        const schedForm = document.getElementById('gaScheduleForm');
+        if (!modal || !schedForm) return;
+
+        const recipients = [];
+        const tagsEl = document.getElementById('srRecipientTags');
+        const inputEl = document.getElementById('srRecipientInput');
+        const hiddenEl = document.getElementById('srRecipients');
+        const boxEl = document.getElementById('srRecipientBox');
+        const noEnd = document.getElementById('srNoEnd');
+        const startHidden = document.getElementById('srStartDate');
+        const endHidden = document.getElementById('srEndDate');
+        const startUi = document.getElementById('srStartDateUi');
+        const endUi = document.getElementById('srEndDateUi');
+        const endDpWrap = endUi ? endUi.closest('.ga-dp') : null;
+        let startFp = null, endFp = null;
+
+        function fmtDisplay(ymd) {
+            if (!ymd) return '—';
+            const p = String(ymd).split('-');
+            return p.length === 3 ? (p[2] + '-' + p[1] + '-' + p[0]) : ymd;
+        }
+        function syncRecipients() {
+            if (hiddenEl) hiddenEl.value = recipients.join(',');
+            if (tagsEl) {
+                tagsEl.innerHTML = recipients.map(function (email, idx) {
+                    return '<span class="ga-recipient-tag">' + email +
+                        '<button type="button" data-idx="' + idx + '" aria-label="Remove">&times;</button></span>';
+                }).join('');
+            }
+            updateSummary();
+        }
+        function addRecipient(raw) {
+            const email = String(raw || '').trim().toLowerCase();
+            if (!email) return;
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { alert('Enter a valid email address.'); return; }
+            if (recipients.indexOf(email) === -1) recipients.push(email);
+            if (inputEl) inputEl.value = '';
+            syncRecipients();
+        }
+        function updateSummary() {
+            const typeSel = document.getElementById('srReportType');
+            const nameEl = document.getElementById('srReportName');
+            const timeSel = document.getElementById('srRunTime');
+            const freq = (schedForm.querySelector('input[name="frequency"]:checked') || {}).value || 'daily';
+            const format = (schedForm.querySelector('input[name="format"]:checked') || {}).value || 'pdf';
+            const set = function (id, val) { const el = document.getElementById(id); if (el) el.textContent = val; };
+            set('srSumType', typeSel && typeSel.selectedIndex >= 0 ? typeSel.options[typeSel.selectedIndex].text : '—');
+            set('srSumName', nameEl && nameEl.value ? nameEl.value : '—');
+            set('srSumFreq', freq.charAt(0).toUpperCase() + freq.slice(1));
+            set('srSumTime', timeSel && timeSel.selectedIndex >= 0 ? timeSel.options[timeSel.selectedIndex].text : '—');
+            set('srSumStart', fmtDisplay(startHidden && startHidden.value));
+            set('srSumEnd', noEnd && noEnd.checked ? 'No End Date' : fmtDisplay(endHidden && endHidden.value));
+            set('srSumFormat', format === 'xlsx' ? 'Excel (XLSX)' : format.toUpperCase());
+            set('srSumRecipients', recipients.length + ' Email(s)');
+        }
+        function toggleFreqExtras() {
+            const freq = (schedForm.querySelector('input[name="frequency"]:checked') || {}).value || 'daily';
+            schedForm.querySelectorAll('.ga-freq-extra').forEach(function (el) {
+                el.hidden = el.getAttribute('data-freq') !== freq;
+            });
+            updateSummary();
+        }
+        function setEndEnabled(enabled) {
+            if (endFp) {
+                endFp.set('clickOpens', !!enabled);
+                if (!enabled) { endFp.close(); endFp.clear(); }
+                if (endFp.altInput) endFp.altInput.disabled = !enabled;
+            }
+            if (endUi) endUi.disabled = !enabled;
+            if (endDpWrap) endDpWrap.classList.toggle('is-disabled', !enabled);
+            if (!enabled && endHidden) endHidden.value = '';
+        }
+        function initDatePickers() {
+            if (!window.flatpickr || !startUi || !endUi) return;
+            if (startFp) { try { startFp.destroy(); } catch (e) {} startFp = null; }
+            if (endFp) { try { endFp.destroy(); } catch (e) {} endFp = null; }
+            startFp = flatpickr(startUi, {
+                dateFormat: 'Y-m-d', altInput: true, altFormat: 'd-m-Y', allowInput: false,
+                defaultDate: startHidden && startHidden.value ? startHidden.value : 'today',
+                disableMobile: true, appendTo: modal,
+                onChange: function (selectedDates, dateStr) {
+                    if (startHidden) startHidden.value = dateStr || '';
+                    if (endFp && selectedDates[0]) endFp.set('minDate', selectedDates[0]);
+                    updateSummary();
+                }
+            });
+            endFp = flatpickr(endUi, {
+                dateFormat: 'Y-m-d', altInput: true, altFormat: 'd-m-Y', allowInput: false,
+                defaultDate: endHidden && endHidden.value ? endHidden.value : null,
+                minDate: startHidden && startHidden.value ? startHidden.value : 'today',
+                disableMobile: true, appendTo: modal,
+                onChange: function (_selectedDates, dateStr) {
+                    if (endHidden) endHidden.value = dateStr || '';
+                    updateSummary();
+                }
+            });
+        }
+
+        document.querySelectorAll('.js-mis-schedule').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const key = btn.getAttribute('data-report-key') || 'overview';
+                const title = btn.getAttribute('data-report-title') || '';
+                const typeSel = document.getElementById('srReportType');
+                const nameEl = document.getElementById('srReportName');
+                if (typeSel && Array.from(typeSel.options).some(function (o) { return o.value === key; })) {
+                    typeSel.value = key;
+                }
+                if (nameEl && title) {
+                    nameEl.value = title + ' Schedule';
+                }
+                if (window.bootstrap && bootstrap.Modal) {
+                    bootstrap.Modal.getOrCreateInstance(modal).show();
+                }
+            });
+        });
+
+        if (tagsEl) {
+            tagsEl.addEventListener('click', function (e) {
+                const btn = e.target.closest('button[data-idx]');
+                if (!btn) return;
+                recipients.splice(Number(btn.getAttribute('data-idx')), 1);
+                syncRecipients();
+            });
+        }
+        if (inputEl) {
+            inputEl.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addRecipient(inputEl.value.replace(/,/g, '')); }
+            });
+            inputEl.addEventListener('blur', function () { if (inputEl.value.trim()) addRecipient(inputEl.value); });
+        }
+        if (boxEl) boxEl.addEventListener('click', function () { if (inputEl) inputEl.focus(); });
+        if (noEnd) noEnd.addEventListener('change', function () { setEndEnabled(!noEnd.checked); updateSummary(); });
+        schedForm.querySelectorAll('input[name="frequency"]').forEach(function (el) { el.addEventListener('change', toggleFreqExtras); });
+        schedForm.querySelectorAll('input, select').forEach(function (el) {
+            el.addEventListener('change', updateSummary);
+            el.addEventListener('input', updateSummary);
+        });
+        modal.addEventListener('shown.bs.modal', function () {
+            initDatePickers();
+            setEndEnabled(!(noEnd && noEnd.checked));
+            toggleFreqExtras();
+            updateSummary();
+        });
+        schedForm.addEventListener('submit', function (e) {
+            if (inputEl && inputEl.value.trim()) addRecipient(inputEl.value);
+            if (!recipients.length) { e.preventDefault(); alert('Add at least one recipient email.'); return; }
+            if (!startHidden || !startHidden.value) { e.preventDefault(); alert('Select a start date.'); return; }
+            if (!(noEnd && noEnd.checked) && (!endHidden || !endHidden.value)) { e.preventDefault(); alert('Select an end date or check No End Date.'); return; }
+            syncRecipients();
+            const btn = document.getElementById('srSubmitBtn');
+            if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Creating…'; }
+        });
+        toggleFreqExtras();
+        syncRecipients();
+    })();
 })();
 </script>
 @endpush

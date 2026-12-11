@@ -117,6 +117,7 @@
     </a>
 </li>
 @endif
+{{-- Hidden for next phase: Scheduled Reports
 @if(! $hideMisScheduledNav && ($can('scheduled_reports_guard') || $isSuper || $canPerfFin))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.scheduled-reports.*') ? 'active' : '' }}" href="{{ route('goal.scheduled-reports.index') }}">
@@ -124,6 +125,7 @@
     </a>
 </li>
 @endif
+--}}
 @elseif($hasAnyGoalModule)
 <li class="nav-item sidebar-section"><span class="sidebar-section-label">Goal Loan CRM</span></li>
 @endif
@@ -270,6 +272,7 @@
 </li>
 @endif
 
+{{-- Moved into MIS Reports -> Branch MIS
 @if($can('branch_mis_guard'))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.branch-mis', 'goal.branch-mis.*') ? 'active' : '' }}" href="{{ route('goal.branch-mis') }}">
@@ -277,6 +280,7 @@
     </a>
 </li>
 @endif
+--}}
 @endif
 
 {{-- 6. Masters --}}

@@ -805,6 +805,7 @@
                     @endif
                 </ul>
             </div>
+            {{-- Hidden for next phase: Schedule Report
             @unless($hideScheduleReports)
             <button type="button" class="ga-btn ga-btn-schedule" data-bs-toggle="modal" data-bs-target="#gaScheduleModal">
                 <i class="bi bi-calendar3"></i>
@@ -812,6 +813,7 @@
                 <span class="btn-short">Schedule</span>
             </button>
             @endunless
+            --}}
         </div>
     </div>
 

@@ -4,7 +4,7 @@
 
 @section('content')
 <style>
-    .dist-wrap { max-width: 100%; width: 100%; }
+    .dist-wrap { max-width: 100%; width: 100%; padding-bottom: 5rem !important; }
     .dist-card {
         border: 1px solid #e2e8f0;
         border-radius: 14px;
@@ -96,6 +96,18 @@
         pointer-events: none;
         font-size: .9rem;
     }
+    .dist-sticky-bar {
+        position: sticky;
+        bottom: 48px;
+        z-index: 1030;
+        background: rgba(255, 255, 255, .97);
+        backdrop-filter: blur(8px);
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        box-shadow: 0 -6px 24px rgba(15, 23, 42, .12);
+        padding: .85rem 1.35rem;
+        margin-top: 1rem;
+    }
 </style>
 
 <div class="container-fluid px-3 px-lg-4 py-3 dist-wrap">
@@ -114,7 +126,7 @@
                 <div class="text-muted small">Complete all Case Workspace details in one form — submits directly to <strong class="text-dark">PMS Review</strong>.</div>
             </div>
         </div>
-        <a href="{{ route('goal.cases.index') }}" class="btn btn-sm btn-outline-secondary px-3 flex-shrink-0" style="border-radius:9px;font-weight:600;height:36px;display:inline-flex;align-items:center;width:auto;">
+        <a href="{{ route('goal.cases.index') }}" class="btn btn-sm px-3 flex-shrink-0" style="border-radius:9px;font-weight:600;height:36px;display:inline-flex;align-items:center;width:auto;background:#059669;color:#ffffff;border:1px solid #059669;box-shadow:0 1px 2px rgba(5,150,105,.2);">
             <i class="bi bi-arrow-left me-1"></i> Back to Cases
         </a>
     </div>
@@ -472,6 +484,10 @@
                             </div>
                             <div class="row g-3">
                                 <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#7c3aed;"></i>Office Address</label>
+                                    <input type="text" name="employment[office_address]" class="form-control" value="{{ old('employment.office_address') }}" placeholder="Enter office address">
+                                </div>
+                                <div class="col-md-6">
                                     <label class="form-label small fw-semibold"><i class="bi bi-person-workspace me-1" style="color:#7c3aed;"></i>Employment Type</label>
                                     <select name="employment[type_applicant]" class="form-select">
                                         <option value="">Select</option>
@@ -481,39 +497,35 @@
                                     </select>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#7c3aed;"></i>Employer / Business Name</label>
-                                    <input type="text" name="employment[employer_applicant]" class="form-control" value="{{ old('employment.employer_applicant') }}" placeholder="Company / business name">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#7c3aed;"></i>Total job experience</label>
+                                    <input type="text" name="employment[total_exp_applicant]" class="form-control" value="{{ old('employment.total_exp_applicant') }}" placeholder="e.g. 8 years">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#7c3aed;"></i>Present company job experience</label>
+                                    <input type="text" name="employment[present_exp_applicant]" class="form-control" value="{{ old('employment.present_exp_applicant') }}" placeholder="e.g. 3 years">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold"><i class="bi bi-award me-1" style="color:#7c3aed;"></i>Designation</label>
                                     <input type="text" name="employment[designation_applicant]" class="form-control" value="{{ old('employment.designation_applicant') }}" placeholder="Designation / role">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#7c3aed;"></i>Industry</label>
+                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#7c3aed;"></i>Industry Type</label>
                                     <input type="text" name="employment[industry_applicant]" class="form-control" value="{{ old('employment.industry_applicant') }}" placeholder="e.g. IT, Manufacturing">
                                 </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#7c3aed;"></i>Total Exp</label>
-                                    <input type="text" name="employment[total_exp_applicant]" class="form-control" value="{{ old('employment.total_exp_applicant') }}" placeholder="Yrs">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#7c3aed;"></i>Present Exp</label>
-                                    <input type="text" name="employment[present_exp_applicant]" class="form-control" value="{{ old('employment.present_exp_applicant') }}" placeholder="Yrs">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#7c3aed;"></i>Monthly (₹)</label>
-                                    <input type="text" name="employment[income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_applicant') }}" placeholder="150000">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#7c3aed;"></i>Rental (₹)</label>
-                                    <input type="text" name="employment[rental_income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_applicant') }}" placeholder="25000">
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#7c3aed;"></i>Employer / Business Name</label>
+                                    <input type="text" name="employment[employer_applicant]" class="form-control" value="{{ old('employment.employer_applicant') }}" placeholder="Company / business name">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#7c3aed;"></i>Office Address</label>
-                                    <input type="text" name="employment[office_address]" class="form-control" value="{{ old('employment.office_address') }}" placeholder="Office address">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#7c3aed;"></i>Monthly / Net Income</label>
+                                    <input type="text" name="employment[income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_applicant') }}" placeholder="e.g. 150000">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#7c3aed;"></i>Employment Note</label>
+                                    <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#7c3aed;"></i>Rental Income</label>
+                                    <input type="text" name="employment[rental_income_applicant]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_applicant') }}" placeholder="e.g. 25000">
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#7c3aed;"></i>Note</label>
                                     <input type="text" name="employment[note_applicant]" class="form-control" value="{{ old('employment.note_applicant') }}" placeholder="Optional employment note">
                                 </div>
                             </div>
@@ -529,6 +541,10 @@
                             </div>
                             <div class="row g-3">
                                 <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#6366f1;"></i>Office Address</label>
+                                    <input type="text" name="employment[office_address_co]" class="form-control" value="{{ old('employment.office_address_co') }}" placeholder="Enter office address">
+                                </div>
+                                <div class="col-md-6">
                                     <label class="form-label small fw-semibold"><i class="bi bi-person-workspace me-1" style="color:#6366f1;"></i>Employment Type</label>
                                     <select name="employment[type_co]" class="form-select">
                                         <option value="">Select</option>
@@ -538,39 +554,35 @@
                                     </select>
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#6366f1;"></i>Employer / Business Name</label>
-                                    <input type="text" name="employment[employer_co]" class="form-control" value="{{ old('employment.employer_co') }}" placeholder="Company / business name">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#6366f1;"></i>Total job experience</label>
+                                    <input type="text" name="employment[total_exp_co]" class="form-control" value="{{ old('employment.total_exp_co') }}" placeholder="e.g. 6 years">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#6366f1;"></i>Present company job experience</label>
+                                    <input type="text" name="employment[present_exp_co]" class="form-control" value="{{ old('employment.present_exp_co') }}" placeholder="e.g. 2 years">
                                 </div>
                                 <div class="col-md-6">
                                     <label class="form-label small fw-semibold"><i class="bi bi-award me-1" style="color:#6366f1;"></i>Designation</label>
                                     <input type="text" name="employment[designation_co]" class="form-control" value="{{ old('employment.designation_co') }}" placeholder="Designation / role">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#6366f1;"></i>Industry</label>
+                                    <label class="form-label small fw-semibold"><i class="bi bi-diagram-3 me-1" style="color:#6366f1;"></i>Industry Type</label>
                                     <input type="text" name="employment[industry_co]" class="form-control" value="{{ old('employment.industry_co') }}" placeholder="e.g. IT, Manufacturing">
                                 </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-range me-1" style="color:#6366f1;"></i>Total Exp</label>
-                                    <input type="text" name="employment[total_exp_co]" class="form-control" value="{{ old('employment.total_exp_co') }}" placeholder="Yrs">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-calendar-check me-1" style="color:#6366f1;"></i>Present Exp</label>
-                                    <input type="text" name="employment[present_exp_co]" class="form-control" value="{{ old('employment.present_exp_co') }}" placeholder="Yrs">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#6366f1;"></i>Monthly (₹)</label>
-                                    <input type="text" name="employment[income_co]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_co') }}" placeholder="100000">
-                                </div>
-                                <div class="col-md-3">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#6366f1;"></i>Rental (₹)</label>
-                                    <input type="text" name="employment[rental_income_co]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_co') }}" placeholder="15000">
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-building me-1" style="color:#6366f1;"></i>Employer / Business Name</label>
+                                    <input type="text" name="employment[employer_co]" class="form-control" value="{{ old('employment.employer_co') }}" placeholder="Company / business name">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-geo-alt me-1" style="color:#6366f1;"></i>Office Address</label>
-                                    <input type="text" name="employment[office_address_co]" class="form-control" value="{{ old('employment.office_address_co') }}" placeholder="Office address">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-currency-rupee me-1" style="color:#6366f1;"></i>Monthly / Net Income</label>
+                                    <input type="text" name="employment[income_co]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.income_co') }}" placeholder="e.g. 100000">
                                 </div>
                                 <div class="col-md-6">
-                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#6366f1;"></i>Employment Note</label>
+                                    <label class="form-label small fw-semibold"><i class="bi bi-cash-coin me-1" style="color:#6366f1;"></i>Rental Income</label>
+                                    <input type="text" name="employment[rental_income_co]" class="form-control js-dist-num" inputmode="decimal" value="{{ old('employment.rental_income_co') }}" placeholder="e.g. 15000">
+                                </div>
+                                <div class="col-md-12">
+                                    <label class="form-label small fw-semibold"><i class="bi bi-sticky me-1" style="color:#6366f1;"></i>Note</label>
                                     <input type="text" name="employment[note_co]" class="form-control" value="{{ old('employment.note_co') }}" placeholder="Optional employment note">
                                 </div>
                             </div>
@@ -789,8 +801,14 @@
                     </div>
                 </div>
             </div>
-            <div class="card-footer bg-white py-3 px-4 border-top d-flex align-items-center justify-content-end gap-2">
-                <a href="{{ route('goal.cases.index') }}" class="btn btn-outline-secondary px-3" style="border-radius:8px;font-weight:600;">Cancel</a>
+        </div>
+
+        <div class="dist-sticky-bar d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="small text-muted d-none d-sm-block">
+                <i class="bi bi-info-circle me-1 text-success"></i>All required fields marked with <span class="text-danger">*</span> must be filled before submitting.
+            </div>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <a href="{{ route('goal.cases.index') }}" class="btn px-3" style="border-radius:8px;font-weight:600;background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;">Cancel</a>
                 <button type="submit" class="btn px-4 text-white" style="background:#059669;border-color:#059669;border-radius:8px;font-weight:600;">
                     <i class="bi bi-send-check me-1"></i> Create &amp; Send to PMS Review
                 </button>

@@ -2,7 +2,7 @@
 
 @php
     $currency = config('app.currency_symbol', '₹');
-    $fmt = fn ($n) => $currency . ' ' . number_format((float) $n, 2, '.', ',');
+    $fmt = fn ($n) => $currency . ' ' . format_indian_number($n, 2);
     $fmtPeriod = function ($p) {
         try {
             return \Carbon\Carbon::createFromFormat('Y-m', (string) $p)->format('M Y');
@@ -95,38 +95,79 @@
     </form>
 
     <div class="gt-kpi-row">
-        <div class="gt-kpi">
-            <span class="gt-kpi-ico is-eff"><i class="bi bi-bullseye"></i></span>
-            <div>
-                <div class="lbl">Effective Target</div>
-                <div class="val">{{ $fmt($stats['total_effective']) }}</div>
-                <div class="meta">Base + opening + adj.</div>
+        @if(!empty($bmKpis))
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-eff"><i class="bi bi-building"></i></span>
+                <div>
+                    <div class="lbl">Branch Target</div>
+                    <div class="val">{{ $fmt($bmKpis['branch_target']) }}</div>
+                    <div class="meta">Branch effective target</div>
+                </div>
             </div>
-        </div>
-        <div class="gt-kpi">
-            <span class="gt-kpi-ico is-ach"><i class="bi bi-graph-up-arrow"></i></span>
-            <div>
-                <div class="lbl">Achieved</div>
-                <div class="val">{{ $fmt($stats['total_actual']) }}</div>
-                <div class="meta">Actual booked</div>
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-ach"><i class="bi bi-graph-up-arrow"></i></span>
+                <div>
+                    <div class="lbl">Branch Achieved</div>
+                    <div class="val d-flex align-items-baseline gap-2 flex-wrap">
+                        <span>{{ $fmt($bmKpis['branch_achieved']) }}</span>
+                        <span class="badge rounded-pill" style="background:#dcfce7;color:#15803d;font-size:.72rem;font-weight:700;">{{ number_format((float) $bmKpis['branch_pct'], 1) }}%</span>
+                    </div>
+                    <div class="meta">Of branch target</div>
+                </div>
             </div>
-        </div>
-        <div class="gt-kpi">
-            <span class="gt-kpi-ico is-pct"><i class="bi bi-percent"></i></span>
-            <div>
-                <div class="lbl">Achievement %</div>
-                <div class="val">{{ number_format((float) $stats['achievement_pct'], 1) }}%</div>
-                <div class="meta">Vs effective target</div>
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-pct"><i class="bi bi-person-badge"></i></span>
+                <div>
+                    <div class="lbl">Personal Target</div>
+                    <div class="val">{{ $fmt($bmKpis['personal_target']) }}</div>
+                    <div class="meta">Your effective target</div>
+                </div>
             </div>
-        </div>
-        <div class="gt-kpi">
-            <span class="gt-kpi-ico is-rem"><i class="bi bi-hourglass-split"></i></span>
-            <div>
-                <div class="lbl">Remaining</div>
-                <div class="val">{{ $fmt($stats['remaining']) }}</div>
-                <div class="meta">Still to achieve</div>
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-rem"><i class="bi bi-trophy"></i></span>
+                <div>
+                    <div class="lbl">Personal Achieved</div>
+                    <div class="val d-flex align-items-baseline gap-2 flex-wrap">
+                        <span>{{ $fmt($bmKpis['personal_achieved']) }}</span>
+                        <span class="badge rounded-pill" style="background:#e0f2fe;color:#0369a1;font-size:.72rem;font-weight:700;">{{ number_format((float) $bmKpis['personal_pct'], 1) }}%</span>
+                    </div>
+                    <div class="meta">Of personal target</div>
+                </div>
             </div>
-        </div>
+        @else
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-eff"><i class="bi bi-bullseye"></i></span>
+                <div>
+                    <div class="lbl">Effective Target</div>
+                    <div class="val">{{ $fmt($stats['total_effective']) }}</div>
+                    <div class="meta">Base + opening + adj.</div>
+                </div>
+            </div>
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-ach"><i class="bi bi-graph-up-arrow"></i></span>
+                <div>
+                    <div class="lbl">Achieved</div>
+                    <div class="val">{{ $fmt($stats['total_actual']) }}</div>
+                    <div class="meta">Actual booked</div>
+                </div>
+            </div>
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-pct"><i class="bi bi-percent"></i></span>
+                <div>
+                    <div class="lbl">Achievement %</div>
+                    <div class="val">{{ number_format((float) $stats['achievement_pct'], 1) }}%</div>
+                    <div class="meta">Vs effective target</div>
+                </div>
+            </div>
+            <div class="gt-kpi">
+                <span class="gt-kpi-ico is-rem"><i class="bi bi-hourglass-split"></i></span>
+                <div>
+                    <div class="lbl">Remaining</div>
+                    <div class="val">{{ $fmt($stats['remaining']) }}</div>
+                    <div class="meta">Still to achieve</div>
+                </div>
+            </div>
+        @endif
     </div>
 
     <div class="gt-card">

@@ -30,6 +30,11 @@ class GoalMisController extends Controller
 
     public function branchMis(Request $request)
     {
+        return redirect()->route('goal.mis-reports.show', ['report' => 'branch_mis']);
+    }
+
+    public function branchMisLegacy(Request $request)
+    {
         $this->requireGoalPermission('branch_mis_guard');
 
         $filters = $this->validatedBranchFilters($request);

@@ -7,6 +7,35 @@ if (! function_exists('format_amount')) {
     }
 }
 
+if (! function_exists('format_indian_number')) {
+    /**
+     * Indian digit grouping (e.g. 1250000 => "12,50,000", 1250000.5 => "12,50,000.50").
+     * Pure string math: no DB access, safe to call from any view.
+     */
+    function format_indian_number($amount, int $decimals = 2): string
+    {
+        if ($amount === null || $amount === '') {
+            return number_format(0, $decimals, '.', '');
+        }
+
+        $n = round((float) $amount, $decimals);
+        $negative = $n < 0;
+        $fixed = number_format(abs($n), $decimals, '.', '');
+        $parts = explode('.', $fixed, 2);
+        $int = $parts[0];
+        $dec = $parts[1] ?? '';
+
+        if (strlen($int) > 3) {
+            $last3 = substr($int, -3);
+            $rest = substr($int, 0, -3);
+            $rest = preg_replace('/\B(?=(\d{2})+(?!\d))/', ',', $rest);
+            $int = $rest.','.$last3;
+        }
+
+        return ($negative ? '-' : '').$int.($decimals > 0 ? '.'.$dec : '');
+    }
+}
+
 if (! function_exists('format_smart_number')) {
     /**
      * Format a number without trailing .00; keep 2 decimals when a fraction exists.

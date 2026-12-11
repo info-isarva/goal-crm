@@ -1356,7 +1356,20 @@ class GoalAnalyticsMisService
         ], fn ($v) => $v !== null && $v !== '');
 
         $all = [
-            // Operational (5)
+            [
+                'key' => 'completed_cases',
+                'name' => 'Completed Cases Report',
+                'group' => 'operational',
+                'category' => 'Operational',
+                'description' => 'Complete Branch MIS commercial sheet for completed loan cases.',
+                'icon' => 'bi-patch-check-fill',
+                'tone' => 'green',
+                'period' => $period,
+                'scope' => 'Completed cases',
+                'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'completed_cases'])),
+                'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'completed_cases', 'format' => 'xlsx'])),
+            ],
+            // Operational (6)
             [
                 'key' => 'lead_performance',
                 'name' => 'Lead Performance',
@@ -1461,6 +1474,19 @@ class GoalAnalyticsMisService
                 'scope' => 'Outstanding & paid',
                 'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'payout_ageing'])),
                 'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'payout_ageing', 'format' => 'xlsx'])),
+            ],
+            [
+                'key' => 'payin_comparison',
+                'name' => 'Pay-in Comparison',
+                'group' => 'financial',
+                'category' => 'Financial',
+                'description' => 'Compare pay-in added at disbursement vs actual pay-in received, difference and net revenue.',
+                'icon' => 'bi-arrow-left-right',
+                'tone' => 'teal',
+                'period' => $period,
+                'scope' => 'Disbursed vs Actual Pay-in',
+                'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'payin_comparison'])),
+                'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'payin_comparison', 'format' => 'xlsx'])),
             ],
             // Performance (4)
             [

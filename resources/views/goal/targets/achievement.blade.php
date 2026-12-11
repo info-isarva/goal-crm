@@ -2,7 +2,7 @@
 
 @php
     $currency = config('app.currency_symbol', '₹');
-    $fmt = fn ($n) => $currency . ' ' . number_format((float) $n, 2, '.', ',');
+    $fmt = fn ($n) => $currency . ' ' . format_indian_number($n, 2);
     $fmtPeriod = function ($p) {
         try {
             return \Carbon\Carbon::createFromFormat('Y-m', (string) $p)->format('M Y');

@@ -2,7 +2,7 @@
 
 @php
     $currency = config('app.currency_symbol', '₹');
-    $fmt = fn ($n) => $currency . ' ' . number_format((float) $n, 2, '.', ',');
+    $fmt = fn ($n) => $currency . ' ' . format_indian_number($n, 2);
     $openAddModal = $errors->any() && old('_form') === 'create';
     $openEditModal = $errors->any() && old('_form') === 'edit';
 
@@ -890,46 +890,91 @@
     </form>
 
     <div class="kpi-grid">
-        <button type="button" class="kpi-card tone-green is-clickable" data-kpi="effective" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
-            <span class="kpi-ico" aria-hidden="true"><i class="bi bi-bullseye"></i></span>
-            <div class="kpi-body">
-                <div class="kpi-label">Effective Target</div>
-                <div class="kpi-value">{{ $fmt($stats['total_effective']) }}</div>
-                <div class="kpi-meta">Base {{ $fmt($stats['total_base']) }} + Opening {{ $fmt($stats['total_opening']) }}</div>
-                <div class="kpi-hint"><i class="bi bi-info-circle"></i> View breakdown</div>
-            </div>
-        </button>
-        <button type="button" class="kpi-card tone-sky is-clickable" data-kpi="achieved" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
-            <span class="kpi-ico" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
-            <div class="kpi-body">
-                <div class="kpi-label">Achieved</div>
-                <div class="kpi-value">{{ $fmt($stats['total_actual']) }}</div>
-                <div class="kpi-meta">{{ number_format($stats['count']) }} target{{ $stats['count'] === 1 ? '' : 's' }} in view</div>
-                <div class="kpi-hint"><i class="bi bi-info-circle"></i> View details</div>
-            </div>
-        </button>
-        <button type="button" class="kpi-card tone-violet is-clickable" data-kpi="pct" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
-            <span class="kpi-ico" aria-hidden="true"><i class="bi bi-trophy"></i></span>
-            <div class="kpi-body">
-                <div class="kpi-label">Achievement %</div>
-                <div class="kpi-value">{{ number_format((float) $stats['achievement_pct'], 1) }}%</div>
-                <div class="kpi-meta">Achieved ÷ Effective target</div>
-                <div class="kpi-hint"><i class="bi bi-info-circle"></i> Hierarchy breakdown</div>
-            </div>
-        </button>
-        <button type="button" class="kpi-card tone-amber is-clickable" id="gtShortfallKpi" data-kpi="shortfall" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
-            <span class="kpi-ico" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></span>
-            <div class="kpi-body">
-                <div class="kpi-label">Closing Shortfall</div>
-                <div class="kpi-value">{{ $fmt($stats['total_closing']) }}</div>
-                @if(($stats['surplus'] ?? 0) > 0)
-                    <div class="kpi-meta">Surplus {{ $fmt($stats['surplus']) }} · period remaining only</div>
-                @else
-                    <div class="kpi-meta">Remaining for selected period</div>
-                @endif
-                <div class="kpi-hint"><i class="bi bi-info-circle"></i> Shortfall detail</div>
-            </div>
-        </button>
+        @if(!empty($bmKpis))
+            <button type="button" class="kpi-card tone-green is-clickable" data-kpi="effective" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-building"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Branch Target</div>
+                    <div class="kpi-value">{{ $fmt($bmKpis['branch_target']) }}</div>
+                    <div class="kpi-meta">Branch effective target</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> View breakdown</div>
+                </div>
+            </button>
+            <button type="button" class="kpi-card tone-sky is-clickable" data-kpi="achieved" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Branch Achieved</div>
+                    <div class="kpi-value d-flex align-items-baseline gap-2 flex-wrap">
+                        <span>{{ $fmt($bmKpis['branch_achieved']) }}</span>
+                        <span class="badge rounded-pill" style="background:#dcfce7;color:#15803d;font-size:.74rem;font-weight:700;">{{ number_format((float) $bmKpis['branch_pct'], 1) }}%</span>
+                    </div>
+                    <div class="kpi-meta">Of branch target</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> View details</div>
+                </div>
+            </button>
+            <button type="button" class="kpi-card tone-violet is-clickable" data-kpi="pct" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-person-badge"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Personal Target</div>
+                    <div class="kpi-value">{{ $fmt($bmKpis['personal_target']) }}</div>
+                    <div class="kpi-meta">Your effective target</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> Hierarchy breakdown</div>
+                </div>
+            </button>
+            <button type="button" class="kpi-card tone-amber is-clickable" id="gtShortfallKpi" data-kpi="shortfall" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-trophy"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Personal Achieved</div>
+                    <div class="kpi-value d-flex align-items-baseline gap-2 flex-wrap">
+                        <span>{{ $fmt($bmKpis['personal_achieved']) }}</span>
+                        <span class="badge rounded-pill" style="background:#e0f2fe;color:#0369a1;font-size:.74rem;font-weight:700;">{{ number_format((float) $bmKpis['personal_pct'], 1) }}%</span>
+                    </div>
+                    <div class="kpi-meta">Of personal target</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> View details</div>
+                </div>
+            </button>
+        @else
+            <button type="button" class="kpi-card tone-green is-clickable" data-kpi="effective" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-bullseye"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Effective Target</div>
+                    <div class="kpi-value">{{ $fmt($stats['total_effective']) }}</div>
+                    <div class="kpi-meta">Base {{ $fmt($stats['total_base']) }} + Opening {{ $fmt($stats['total_opening']) }}</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> View breakdown</div>
+                </div>
+            </button>
+            <button type="button" class="kpi-card tone-sky is-clickable" data-kpi="achieved" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-cash-stack"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Achieved</div>
+                    <div class="kpi-value">{{ $fmt($stats['total_actual']) }}</div>
+                    <div class="kpi-meta">{{ number_format($stats['count']) }} target{{ $stats['count'] === 1 ? '' : 's' }} in view</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> View details</div>
+                </div>
+            </button>
+            <button type="button" class="kpi-card tone-violet is-clickable" data-kpi="pct" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-trophy"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Achievement %</div>
+                    <div class="kpi-value">{{ number_format((float) $stats['achievement_pct'], 1) }}%</div>
+                    <div class="kpi-meta">Achieved ÷ Effective target</div>
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> Hierarchy breakdown</div>
+                </div>
+            </button>
+            <button type="button" class="kpi-card tone-amber is-clickable" id="gtShortfallKpi" data-kpi="shortfall" data-bs-toggle="modal" data-bs-target="#gtKpiModal">
+                <span class="kpi-ico" aria-hidden="true"><i class="bi bi-exclamation-triangle"></i></span>
+                <div class="kpi-body">
+                    <div class="kpi-label">Closing Shortfall</div>
+                    <div class="kpi-value">{{ $fmt($stats['total_closing']) }}</div>
+                    @if(($stats['surplus'] ?? 0) > 0)
+                        <div class="kpi-meta">Surplus {{ $fmt($stats['surplus']) }} · period remaining only</div>
+                    @else
+                        <div class="kpi-meta">Remaining for selected period</div>
+                    @endif
+                    <div class="kpi-hint"><i class="bi bi-info-circle"></i> Shortfall detail</div>
+                </div>
+            </button>
+        @endif
     </div>
 
     @php
@@ -945,7 +990,7 @@
             if ($abs >= 1000) {
                 return $currency . ' ' . rtrim(rtrim(number_format($n / 1000, 1, '.', ''), '0'), '.') . 'K';
             }
-            return $currency . ' ' . number_format($n, 0, '.', ',');
+            return $currency . ' ' . format_indian_number($n, 0);
         };
         $regionPalette = ['#15803d', '#22d3ee', '#eab308', '#16a34a', '#0ea5e9', '#a78bfa', '#f59e0b', '#64748b'];
         $regionTotal = (float) ($regionChart['total_actual'] ?? 0);

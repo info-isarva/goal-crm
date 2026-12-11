@@ -23,9 +23,11 @@ class GoalMisReportService
         'visit_followup' => ['Visit & Follow-up Report', 'operational', 'Visits, calls and follow-up activity.'],
         'exception_report' => ['Exception Report', 'operational', 'Items needing management attention.'],
         'case_summary' => ['Case Summary Report', 'operational', 'Consolidated case lifecycle view.'],
+        'completed_cases' => ['Completed Cases Report', 'operational', 'Complete Branch MIS commercial sheet for completed loan cases.'],
         'disbursement_summary' => ['Disbursement Summary', 'financial', 'Actual disbursement transactions.'],
         'revenue_ledger' => ['Revenue Ledger', 'financial', 'Revenue generated, received and outstanding.'],
         'payout_ageing' => ['Payout Ageing', 'financial', 'Payout pending, paid and ageing buckets.'],
+        'payin_comparison' => ['Pay-in Comparison', 'financial', 'Compare pay-in added at disbursement vs actual pay-in received, variance and net revenue.'],
         'branch_mis' => ['Branch MIS', 'performance', 'Complete branch business performance.'],
         'target_vs_achievement' => ['Target vs Achievement', 'performance', 'Targets compared with actuals.'],
         'hierarchy_performance' => ['Hierarchy Performance', 'performance', 'Org hierarchy performance roll-up.'],
@@ -64,7 +66,9 @@ class GoalMisReportService
             return array_intersect_key(self::REPORTS, array_flip(self::SALES_REPORT_KEYS));
         }
 
-        return self::REPORTS;
+        $reports = self::REPORTS;
+
+        return $reports;
     }
 
     public function userCanAccessReport(User $user, string $reportKey): bool
@@ -84,6 +88,7 @@ class GoalMisReportService
 
         $payload = match ($reportKey) {
             'branch_mis' => $this->branchMis($user, $scopeIds, $range, $filters),
+            'completed_cases' => $this->branchMis($user, $scopeIds, $range, $filters, true),
             'lead_performance' => $this->leadPerformance($user, $scopeIds, $range, $filters),
             'loan_processing' => $this->loanProcessing($user, $scopeIds, $range, $filters),
             'visit_followup' => $this->visitFollowup($user, $scopeIds, $range, $filters),
@@ -92,6 +97,7 @@ class GoalMisReportService
             'disbursement_summary' => $this->disbursementSummary($user, $scopeIds, $range, $filters),
             'revenue_ledger' => $this->revenueLedger($user, $scopeIds, $range, $filters),
             'payout_ageing' => $this->payoutAgeing($user, $scopeIds, $range, $filters),
+            'payin_comparison' => $this->payinComparison($user, $scopeIds, $range, $filters),
             'target_vs_achievement' => $this->targetVsAchievement($user, $scopeIds, $range, $filters),
             'hierarchy_performance' => $this->hierarchyPerformance($user, $scopeIds, $range, $filters),
             'lender_performance' => $this->lenderPerformance($user, $scopeIds, $range, $filters),
@@ -114,116 +120,185 @@ class GoalMisReportService
         ], $payload);
     }
 
-    protected function branchMis(User $user, array $scopeIds, array $range, array $filters): array
+    protected function branchMis(User $user, array $scopeIds, array $range, array $filters, bool $completedOnly = false): array
     {
-        $leads = $this->leadsBase($user, $scopeIds, $filters)
-            ->whereBetween('created_at', [$range['start'], $range['end']])->get(['id', 'goal_org_unit_id', 'status', 'assigned_to']);
-        $cases = $this->casesBase($user, $scopeIds, $filters)
-            ->whereBetween('created_at', [$range['start'], $range['end']])
-            ->with(['orgUnit:id,name', 'disbursements'])
+        $query = $this->casesBase($user, $scopeIds, $filters)
+            ->whereBetween('created_at', [$range['start'], $range['end']]);
+        if ($completedOnly) {
+            $query->journeyCompleted();
+        }
+        $cases = $query
+            ->with(['orgUnit:id,name', 'owner:id,name', 'disbursements', 'lead:id,source,channel_partner'])
+            ->latest('id')
+            ->limit(1000)
             ->get();
 
-        $branchIds = $cases->pluck('goal_org_unit_id')->merge($leads->pluck('goal_org_unit_id'))->filter()->unique()->values();
-        $branches = GoalOrgUnit::query()->whereIn('id', $branchIds)->get(['id', 'name'])->keyBy('id');
+        $misSvc = app(\App\Services\Goal\GoalBranchMisService::class);
+        $misVal = static function (array $m, array $keys, string $default = '—'): string {
+            foreach ($keys as $k) {
+                $v = $m[$k] ?? null;
+                if ($v !== null && trim((string) $v) !== '') {
+                    return trim((string) $v);
+                }
+            }
+            return $default;
+        };
+        $misNum = static function (array $m, array $keys): float {
+            foreach ($keys as $k) {
+                $v = $m[$k] ?? null;
+                if ($v !== null && $v !== '') {
+                    $clean = str_replace([',', '₹', ' '], '', (string) $v);
+                    if (is_numeric($clean)) {
+                        return (float) $clean;
+                    }
+                }
+            }
+            return 0.0;
+        };
 
-        $rows = [];
-        $trendMonths = collect();
-        for ($i = 5; $i >= 0; $i--) {
-            $m = $range['end']->copy()->startOfMonth()->subMonths($i);
-            $trendMonths->push($m->format('M'));
-        }
+        $totalDisb = 0.0;
+        $totalPayin = 0.0;
+        $totalPayout = 0.0;
+        $totalNet = 0.0;
+        $byBranch = [];
 
-        $leadTrend = [];
-        $caseTrend = [];
-        $disbTrend = [];
-        foreach ($trendMonths as $idx => $label) {
-            $mStart = $range['end']->copy()->startOfMonth()->subMonths(5 - $idx)->startOfMonth();
-            $mEnd = $mStart->copy()->endOfMonth();
-            $leadTrend[] = $this->leadsBase($user, $scopeIds, $filters)->whereBetween('created_at', [$mStart, $mEnd])->count();
-            $caseTrend[] = $this->casesBase($user, $scopeIds, $filters)->whereBetween('created_at', [$mStart, $mEnd])->count();
-            $disbTrend[] = (float) GoalDisbursement::query()
-                ->where('status', 'Verified')
-                ->whereBetween('disbursed_on', [$mStart, $mEnd])
-                ->whereHas('loanCase', function ($q) use ($user, $scopeIds, $filters) {
-                    $this->applyCaseScope($q, $user, $scopeIds, $filters);
-                })->sum('amount');
-        }
+        $rows = $cases->map(function (GoalLoanCase $case) use ($misSvc, $misVal, $misNum, &$totalDisb, &$totalPayin, &$totalPayout, &$totalNet, &$byBranch) {
+            $m = $misSvc->apply($case, is_array($case->branch_mis) ? $case->branch_mis : []);
 
-        foreach ($branches as $bid => $branch) {
-            $bLeads = $leads->where('goal_org_unit_id', $bid);
-            $bCases = $cases->where('goal_org_unit_id', $bid);
-            $disbursedCases = $bCases->where('status', 'Disbursed');
-            $disbAmt = $disbursedCases->sum(function ($c) {
-                return (float) $c->disbursements->where('status', 'Verified')->sum('amount');
-            });
-            $login = $bCases->whereIn('status', ['Bank Login', 'Bank Query', 'Processing', 'Sanctioned', 'Disbursed', 'PMS'])->count();
-            $sanc = $bCases->whereIn('status', ['Sanctioned', 'Disbursed', 'PMS'])->count();
-            $rows[] = [
-                'branch' => $branch->name,
-                'leads' => $bLeads->count(),
-                'allocated' => $bLeads->whereNotNull('assigned_to')->count(),
-                'cases' => $bCases->count(),
-                'bank_login' => $login,
-                'sanctioned' => $sanc,
-                'disbursed' => $disbursedCases->count(),
-                'disbursed_amount' => $this->money($disbAmt),
-                'disbursed_amount_raw' => $disbAmt,
-                'conversion' => $bLeads->count() > 0
-                    ? round(($disbursedCases->count() / $bLeads->count()) * 100, 1).'%'
-                    : '0%',
+            $loginAmt = $misNum($m, ['login_amount', 'login_amt']);
+            $sancAmt = $case->sanction_amount !== null ? (float) $case->sanction_amount : $misNum($m, ['sanc_amt', 'sanction_amount']);
+            $disbAmt = $misNum($m, ['disb_amount', 'disb_amt']);
+            $payinAmt = $misNum($m, ['payin_amt', 'pay_in_amt']);
+            $payoutAmt = $misNum($m, ['payout_amount', 'payout_amt']);
+            $netAmt = $misNum($m, ['net_revenue']);
+            $insAmt = $misNum($m, ['insurance_amt']);
+            $dsaAmt = $misNum($m, ['dsa_payout_amount']);
+            $loc = $case->orgUnit?->name ?: $misVal($m, ['location']);
+
+            $totalDisb += $disbAmt;
+            $totalPayin += $payinAmt;
+            $totalPayout += $payoutAmt;
+            $totalNet += $netAmt;
+            $byBranch[$loc] = ($byBranch[$loc] ?? 0.0) + $disbAmt;
+
+            return [
+                'ref_number' => $case->case_no ?: '—',
+                'lan_number' => $misVal($m, ['lan_number', 'lan', 'lan_no']),
+                'customer_name' => $case->customer_name ?: '—',
+                'customer_contact' => $case->mobile ?: '—',
+                'month' => $misVal($m, ['month']),
+                'login_date' => $misVal($m, ['login_date']),
+                'login_amount' => $loginAmt > 0 ? $this->money($loginAmt) : '—',
+                'sanction_dt' => optional($case->sanction_date)->format('d-M-Y') ?: $misVal($m, ['sanction_dt', 'sanction_date']),
+                'sanc_amt' => $sancAmt > 0 ? $this->money($sancAmt) : '—',
+                'disb_date' => $misVal($m, ['disb_date']),
+                'disb_amt' => $disbAmt > 0 ? $this->money($disbAmt) : '—',
+                'code' => $misVal($m, ['code']),
+                'product' => $case->product ?: '—',
+                'sub_product' => $misVal($m, ['sub_product']),
+                'status' => $case->status ?: '—',
+                'otc_pdd' => $misVal($m, ['otc_pdd_status', 'otc_pdd']),
+                'location' => $loc,
+                'source' => $misVal($m, ['source']),
+                'source_name' => $misVal($m, ['source_name']),
+                'gsm_name' => $misVal($m, ['gsm_name'], $case->owner?->name ?: '—'),
+                'bank_name' => $misVal($m, ['bank_name'], $case->lender_name ?: '—'),
+                'bank_branch' => $misVal($m, ['bank_branch']),
+                'banker_name' => $misVal($m, ['banker_name']),
+                'banker_contact' => $misVal($m, ['banker_contact']),
+                'banker_mail' => $misVal($m, ['banker_mail', 'banker_email']),
+                'insurance_amt' => $insAmt > 0 ? $this->money($insAmt) : '—',
+                'pf_collected_pct' => $misVal($m, ['pf_collected_pct']),
+                'dsa_payout_pct' => $misVal($m, ['dsa_payout_pct']),
+                'dsa_payout_amount' => $dsaAmt > 0 ? $this->money($dsaAmt) : '—',
+                'payin_pct' => $misVal($m, ['payin_pct', 'pay_in_pct']),
+                'disb_payin_amt' => $payinAmt > 0 ? $this->money($payinAmt) : '—',
+                'payout_pct' => $misVal($m, ['payout_pct']),
+                'payout_amt' => $payoutAmt > 0 ? $this->money($payoutAmt) : '—',
+                'net_revenue' => $netAmt > 0 ? $this->money($netAmt) : '—',
+                'sm_remark' => $misVal($m, ['sm_remark']),
+                'payout_month' => $misVal($m, ['payout_month']),
+                'subvention' => $misVal($m, ['subvention']),
+                'ref1_name' => $misVal($m, ['ref1_name']),
+                'ref1_contact' => $misVal($m, ['ref1_contact']),
+                'ref2_name' => $misVal($m, ['ref2_name']),
+                'ref2_contact' => $misVal($m, ['ref2_contact']),
+                'dob_applicant' => $misVal($m, ['dob_applicant']),
+                'co_applicant' => $misVal($m, ['co_applicant']),
+                '_link' => route('goal.cases.show', $case),
             ];
-        }
-        usort($rows, fn ($a, $b) => $b['disbursed_amount_raw'] <=> $a['disbursed_amount_raw']);
+        })->values()->all();
 
-        $totalLeads = $leads->count();
-        $totalCases = $cases->count();
-        $totalDisb = $cases->where('status', 'Disbursed')->count();
-        $conv = $totalLeads > 0 ? round(($totalDisb / $totalLeads) * 100, 1) : 0;
+        arsort($byBranch);
+        $topBranches = array_slice($byBranch, 0, 10, true);
 
         return [
             'kpis' => [
-                ['label' => 'Total Leads', 'value' => number_format($totalLeads), 'tone' => 'blue'],
-                ['label' => 'Cases', 'value' => number_format($totalCases), 'tone' => 'indigo'],
-                ['label' => 'Disbursed', 'value' => number_format($totalDisb), 'tone' => 'green'],
-                ['label' => 'Conversion', 'value' => $conv.'%', 'tone' => 'teal'],
+                ['label' => $completedOnly ? 'Completed Cases' : 'Total Cases', 'value' => number_format($cases->count()), 'tone' => 'blue'],
+                ['label' => 'Total Disbursed', 'value' => $this->money($totalDisb), 'tone' => 'green'],
+                ['label' => 'Total Pay-in', 'value' => $this->money($totalPayin), 'tone' => 'purple'],
+                ['label' => 'Total Payout', 'value' => $this->money($totalPayout), 'tone' => 'orange'],
+                ['label' => 'Net Revenue', 'value' => $this->money($totalNet), 'tone' => 'teal'],
             ],
             'charts' => [
                 [
-                    'id' => 'misTrend',
-                    'type' => 'line',
-                    'title' => 'Monthly business trend',
-                    'labels' => $trendMonths->values()->all(),
-                    'datasets' => [
-                        ['label' => 'Leads', 'data' => $leadTrend, 'borderColor' => '#2563eb', 'backgroundColor' => 'rgba(37,99,235,.15)', 'tension' => .35, 'fill' => true],
-                        ['label' => 'Cases', 'data' => $caseTrend, 'borderColor' => '#7c3aed', 'backgroundColor' => 'transparent', 'tension' => .35],
-                        ['label' => 'Disbursed Amt', 'data' => $disbTrend, 'borderColor' => '#0d9488', 'backgroundColor' => 'transparent', 'tension' => .35],
-                    ],
-                ],
-                [
                     'id' => 'misBranchBars',
                     'type' => 'bar',
-                    'title' => 'Branch-wise disbursement',
-                    'labels' => array_column(array_slice($rows, 0, 8), 'branch'),
+                    'title' => 'Branch-wise Disbursement',
+                    'labels' => array_keys($topBranches),
                     'datasets' => [[
                         'label' => 'Disbursed Amount',
-                        'data' => array_column(array_slice($rows, 0, 8), 'disbursed_amount_raw'),
-                        'backgroundColor' => '#0d9488',
+                        'data' => array_values($topBranches),
+                        'backgroundColor' => '#059669',
                     ]],
                 ],
             ],
             'columns' => [
-                ['key' => 'branch', 'label' => 'Branch'],
-                ['key' => 'leads', 'label' => 'Leads'],
-                ['key' => 'allocated', 'label' => 'Allocated'],
-                ['key' => 'cases', 'label' => 'Cases'],
-                ['key' => 'bank_login', 'label' => 'Bank Login'],
-                ['key' => 'sanctioned', 'label' => 'Sanctioned'],
-                ['key' => 'disbursed', 'label' => 'Disbursed'],
-                ['key' => 'disbursed_amount', 'label' => 'Disbursed Amount'],
-                ['key' => 'conversion', 'label' => 'Conversion %'],
+                ['key' => 'ref_number', 'label' => 'Ref Number', 'link' => true],
+                ['key' => 'lan_number', 'label' => 'LAN Number'],
+                ['key' => 'customer_name', 'label' => 'Customer Name'],
+                ['key' => 'customer_contact', 'label' => 'Customer Contact'],
+                ['key' => 'month', 'label' => 'Month'],
+                ['key' => 'login_date', 'label' => 'Login Date'],
+                ['key' => 'login_amount', 'label' => 'Login Amount'],
+                ['key' => 'sanction_dt', 'label' => 'Sanction Dt'],
+                ['key' => 'sanc_amt', 'label' => 'Sanc Amt'],
+                ['key' => 'disb_date', 'label' => 'Disb Date'],
+                ['key' => 'disb_amt', 'label' => 'Disb Amt'],
+                ['key' => 'code', 'label' => 'Code'],
+                ['key' => 'product', 'label' => 'Product'],
+                ['key' => 'sub_product', 'label' => 'Sub Product'],
+                ['key' => 'status', 'label' => 'Status', 'badge' => true],
+                ['key' => 'otc_pdd', 'label' => 'OTC / PDD'],
+                ['key' => 'location', 'label' => 'Location'],
+                ['key' => 'source', 'label' => 'Source'],
+                ['key' => 'source_name', 'label' => 'Source Name'],
+                ['key' => 'gsm_name', 'label' => 'GSM / Owner'],
+                ['key' => 'bank_name', 'label' => 'Bank Name'],
+                ['key' => 'bank_branch', 'label' => 'Bank Branch'],
+                ['key' => 'banker_name', 'label' => 'Banker Name'],
+                ['key' => 'banker_contact', 'label' => 'Banker Contact'],
+                ['key' => 'banker_mail', 'label' => 'Banker Mail'],
+                ['key' => 'insurance_amt', 'label' => 'Insurance Amt'],
+                ['key' => 'pf_collected_pct', 'label' => 'PF Collected %'],
+                ['key' => 'dsa_payout_pct', 'label' => 'DSA Payout %'],
+                ['key' => 'dsa_payout_amount', 'label' => 'DSA Payout Amt'],
+                ['key' => 'payin_pct', 'label' => 'Pay-in %'],
+                ['key' => 'disb_payin_amt', 'label' => 'Pay-in Amt'],
+                ['key' => 'payout_pct', 'label' => 'Payout %'],
+                ['key' => 'payout_amt', 'label' => 'Payout Amt'],
+                ['key' => 'net_revenue', 'label' => 'Net Revenue'],
+                ['key' => 'sm_remark', 'label' => 'SM Remark'],
+                ['key' => 'payout_month', 'label' => 'Payout Month'],
+                ['key' => 'subvention', 'label' => 'Subvention'],
+                ['key' => 'ref1_name', 'label' => 'Ref1 Name'],
+                ['key' => 'ref1_contact', 'label' => 'Ref1 Contact'],
+                ['key' => 'ref2_name', 'label' => 'Ref2 Name'],
+                ['key' => 'ref2_contact', 'label' => 'Ref2 Contact'],
+                ['key' => 'dob_applicant', 'label' => 'DOB Applicant'],
+                ['key' => 'co_applicant', 'label' => 'Co-Applicant'],
             ],
             'rows' => $rows,
-            'search_keys' => ['branch'],
         ];
     }
 
@@ -730,10 +805,147 @@ class GoalMisReportService
         ];
     }
 
+    protected function payinComparison(User $user, array $scopeIds, array $range, array $filters): array
+    {
+        $disbs = GoalDisbursement::query()
+            ->with([
+                'loanCase.orgUnit',
+                'loanCase.owner:id,name',
+                'application',
+                'accountsItem.payinReceipts',
+                'revenueEntry',
+                'payout',
+            ])
+            ->whereBetween('disbursed_on', [$range['start'], $range['end']])
+            ->whereHas('loanCase', fn ($q) => $this->applyCaseScope($q, $user, $scopeIds, $filters))
+            ->latest('disbursed_on')
+            ->limit(2000)
+            ->get();
+
+        $totalDisb = 0.0;
+        $totalDisbPayin = 0.0;
+        $totalActualPayin = 0.0;
+        $totalPayout = 0.0;
+        $totalNetRev = 0.0;
+        $branchDisbPayin = [];
+        $branchActualPayin = [];
+
+        $rows = $disbs->take(500)->map(function ($d) use (&$totalDisb, &$totalDisbPayin, &$totalActualPayin, &$totalPayout, &$totalNetRev, &$branchDisbPayin, &$branchActualPayin) {
+            $case = $d->loanCase;
+            $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
+            $acc = $d->accountsItem;
+            $branch = $case?->orgUnit?->name ?: '—';
+
+            $disbAmt = (float) ($d->amount ?? 0);
+            $disbPayinPct = (float) ($mis['payin_pct'] ?? $mis['pay_in_pct'] ?? 0);
+            $disbPayinAmt = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? 0);
+            if ($disbPayinAmt <= 0 && $disbPayinPct > 0 && $disbAmt > 0) {
+                $disbPayinAmt = round($disbAmt * ($disbPayinPct / 100), 2);
+            }
+            if ($disbPayinAmt <= 0 && $d->revenueEntry) {
+                $disbPayinAmt = (float) ($d->revenueEntry->amount ?? 0);
+            }
+
+            $actualPayinPct = $acc?->payin_pct_verified !== null ? (float) $acc->payin_pct_verified : null;
+            $actualPayinAmt = (float) ($acc?->payinReceipts?->sum('amount') ?? 0);
+            if ($actualPayinAmt <= 0 && $acc && $acc->payin_status === 'Completed' && (float) ($acc->invoice_taxable_amount ?? 0) > 0) {
+                $actualPayinAmt = (float) $acc->invoice_taxable_amount;
+            }
+
+            $diff = round($actualPayinAmt - $disbPayinAmt, 2);
+            $payoutAmt = (float) ($d->payout?->payable_amount ?? ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
+            $effectiveRevenue = $actualPayinAmt > 0 ? $actualPayinAmt : $disbPayinAmt;
+            $netRevenue = round($effectiveRevenue - $payoutAmt, 2);
+
+            $totalDisb += $disbAmt;
+            $totalDisbPayin += $disbPayinAmt;
+            $totalActualPayin += $actualPayinAmt;
+            $totalPayout += $payoutAmt;
+            $totalNetRev += $netRevenue;
+
+            $branchDisbPayin[$branch] = ($branchDisbPayin[$branch] ?? 0.0) + $disbPayinAmt;
+            $branchActualPayin[$branch] = ($branchActualPayin[$branch] ?? 0.0) + $actualPayinAmt;
+
+            $diffFormatted = ($diff > 0 ? '+' : ($diff < 0 ? '-' : '')).$this->money(abs($diff));
+
+            return [
+                'case_ref' => $case?->case_no ?: '—',
+                'customer' => $case?->customer_name ?: '—',
+                'branch' => $branch,
+                'lender' => $d->application?->lender_name ?: ($case?->lender_name ?: '—'),
+                'product' => $case?->product ?: '—',
+                'disb_date' => optional($d->disbursed_on)->format('d M Y') ?: '—',
+                'disb_amt' => $this->money($disbAmt),
+                'disb_payin_pct' => $disbPayinPct > 0 ? number_format($disbPayinPct, 2).'%' : '—',
+                'disb_payin_amt' => $this->money($disbPayinAmt),
+                'actual_payin_pct' => $actualPayinPct !== null ? number_format($actualPayinPct, 2).'%' : '—',
+                'actual_payin_amt' => $this->money($actualPayinAmt),
+                'difference' => $diffFormatted,
+                'payout_amt' => $this->money($payoutAmt),
+                'net_revenue' => $this->money($netRevenue),
+                'payin_status' => $acc?->payin_status ?: 'Pending',
+                '_link' => $case ? route('goal.cases.show', $case) : '#',
+            ];
+        })->values()->all();
+
+        $totalDiff = round($totalActualPayin - $totalDisbPayin, 2);
+        $totalDiffLabel = ($totalDiff > 0 ? '+' : ($totalDiff < 0 ? '-' : '')).$this->money(abs($totalDiff));
+
+        $branchLabels = array_slice(array_keys($branchDisbPayin), 0, 12);
+
+        return [
+            'kpis' => [
+                ['label' => 'Disbursed Volume', 'value' => $this->money($totalDisb), 'tone' => 'blue'],
+                ['label' => 'Disbursed Pay-in', 'value' => $this->money($totalDisbPayin), 'tone' => 'purple'],
+                ['label' => 'Actual Pay-in', 'value' => $this->money($totalActualPayin), 'tone' => 'green'],
+                ['label' => 'Difference', 'value' => $totalDiffLabel, 'tone' => $totalDiff >= 0 ? 'teal' : 'rose'],
+                ['label' => 'Net Revenue', 'value' => $this->money($totalNetRev), 'tone' => 'orange'],
+            ],
+            'charts' => [
+                [
+                    'id' => 'payinCompBranch',
+                    'title' => 'Disbursed vs Actual Pay-in by Branch',
+                    'type' => 'bar',
+                    'labels' => $branchLabels,
+                    'datasets' => [
+                        [
+                            'label' => 'Disbursed Pay-in',
+                            'data' => array_map(fn ($b) => round($branchDisbPayin[$b] ?? 0, 2), $branchLabels),
+                            'color' => '#6366f1',
+                        ],
+                        [
+                            'label' => 'Actual Pay-in',
+                            'data' => array_map(fn ($b) => round($branchActualPayin[$b] ?? 0, 2), $branchLabels),
+                            'color' => '#059669',
+                        ],
+                    ],
+                ],
+            ],
+            'columns' => [
+                ['key' => 'case_ref', 'label' => 'Case ID', 'link' => true],
+                ['key' => 'customer', 'label' => 'Customer'],
+                ['key' => 'branch', 'label' => 'Branch'],
+                ['key' => 'lender', 'label' => 'Bank / Lender'],
+                ['key' => 'product', 'label' => 'Product'],
+                ['key' => 'disb_date', 'label' => 'Disbursed Date'],
+                ['key' => 'disb_amt', 'label' => 'Disbursed Amt', 'align' => 'right'],
+                ['key' => 'disb_payin_pct', 'label' => 'Disb. Pay-in %', 'align' => 'right'],
+                ['key' => 'disb_payin_amt', 'label' => 'Disb. Pay-in Amt', 'align' => 'right'],
+                ['key' => 'actual_payin_pct', 'label' => 'Actual Pay-in %', 'align' => 'right'],
+                ['key' => 'actual_payin_amt', 'label' => 'Actual Pay-in Amt', 'align' => 'right'],
+                ['key' => 'difference', 'label' => 'Difference', 'align' => 'right'],
+                ['key' => 'payout_amt', 'label' => 'Payout', 'align' => 'right'],
+                ['key' => 'net_revenue', 'label' => 'Net Revenue', 'align' => 'right'],
+                ['key' => 'payin_status', 'label' => 'Pay-in Status', 'badge' => true],
+            ],
+            'rows' => $rows,
+        ];
+    }
+
     protected function payoutAgeing(User $user, array $scopeIds, array $range, array $filters): array
     {
         $payouts = GoalPayout::query()
-            ->with(['loanCase.orgUnit', 'receipts'])
+            ->with(['loanCase.orgUnit', 'loanCase.owner:id,name', 'loanCase.lead:id,channel_partner', 'loanCase.accountsItems.payinReceipts', 'receipts'])
             ->whereHas('loanCase', fn ($q) => $this->applyCaseScope($q, $user, $scopeIds, $filters))
             ->whereBetween('created_at', [$range['start'], $range['end']])
             ->latest()
@@ -764,18 +976,38 @@ class GoalMisReportService
             }
             $received = (float) $p->received_amount;
             $expected = (float) $p->expected_amount;
+            $case = $p->loanCase;
+            $cd = is_array($case?->customer_details) ? $case->customer_details : [];
+            $payee = trim((string) data_get($cd, 'connector.name', ''))
+                ?: trim((string) ($case?->lead?->channel_partner ?? ''))
+                ?: trim((string) ($case?->owner?->name ?? ''))
+                ?: '—';
+
+            $acc = $case?->accountsItems?->sortByDesc('id')->first();
+            $revenue = (float) ($acc?->payinReceipts?->sum('amount') ?? 0);
+            if ($revenue <= 0) {
+                $revenue = (float) ($acc?->invoice_taxable_amount ?? 0);
+            }
+            if ($revenue <= 0 && $acc) {
+                $revenue = round((float) $acc->bank_loan_amount * ((float) $acc->payin_pct_verified / 100), 2);
+            }
+            $netRevenue = max(0, $revenue - $received);
 
             return [
                 'payout_id' => 'PO-'.$p->id,
-                'case_ref' => $p->loanCase?->case_no ?: '—',
-                'branch' => $p->loanCase?->orgUnit?->name ?: '—',
+                'case_ref' => $case?->case_no ?: '—',
+                'customer' => $case?->customer_name ?: '—',
+                'payee' => $payee,
+                'branch' => $case?->orgUnit?->name ?: '—',
+                'revenue' => $this->money($revenue),
                 'expected' => $this->money($expected),
                 'received' => $this->money($received),
                 'pending' => $this->money(max(0, $expected - $received)),
+                'net_revenue' => $this->money($netRevenue),
                 'ageing' => $p->status === 'Paid' ? 0 : $age,
                 'status' => $p->status,
                 'hold_reason' => $p->exception_reason ?: '—',
-                '_link' => $p->loanCase ? route('goal.cases.show', $p->loanCase) : '#',
+                '_link' => $case ? route('goal.cases.show', $case) : '#',
             ];
         })->values()->all();
 
@@ -794,16 +1026,20 @@ class GoalMisReportService
             'columns' => [
                 ['key' => 'payout_id', 'label' => 'Payout ID'],
                 ['key' => 'case_ref', 'label' => 'Case Reference'],
+                ['key' => 'customer', 'label' => 'Customer'],
+                ['key' => 'payee', 'label' => 'Payout To'],
                 ['key' => 'branch', 'label' => 'Branch'],
+                ['key' => 'revenue', 'label' => 'Revenue (Pay-in)'],
                 ['key' => 'expected', 'label' => 'Payout Amount'],
-                ['key' => 'received', 'label' => 'Received'],
+                ['key' => 'received', 'label' => 'Payout Done'],
                 ['key' => 'pending', 'label' => 'Pending'],
+                ['key' => 'net_revenue', 'label' => 'Net Revenue'],
                 ['key' => 'ageing', 'label' => 'Ageing Days'],
                 ['key' => 'status', 'label' => 'Status'],
                 ['key' => 'hold_reason', 'label' => 'Hold Reason'],
             ],
             'rows' => $rows,
-            'search_keys' => ['payout_id', 'case_ref', 'branch', 'status'],
+            'search_keys' => ['payout_id', 'case_ref', 'customer', 'payee', 'branch', 'status'],
             'link_key' => '_link',
         ];
     }
@@ -812,17 +1048,41 @@ class GoalMisReportService
     {
         $period = $range['end']->format('Y-m');
         $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
-        $isSales = in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin();
+        $isGlobal = $user->isSuperAdmin() || in_array((int) ($user->crm_role_type ?? -1), [0, 1, 2, 3, 4, 5], true);
+        $isSales = in_array($roleKey, ['sm', 'jsm', 'ssm', 'vrm'], true) && ! $isGlobal;
+        $teamIds = array_values(array_unique(array_map('intval', $user->goalTeamUserIds())));
+        if (! in_array((int) $user->id, $teamIds, true)) {
+            $teamIds[] = (int) $user->id;
+        }
+
+        $applyScope = function ($q) use ($scopeIds, $isGlobal, $isSales, $teamIds, $user) {
+            if ($scopeIds === [-1]) {
+                $q->whereRaw('1 = 0');
+
+                return;
+            }
+            if ($isGlobal) {
+                return;
+            }
+            if ($isSales) {
+                $q->whereIn('user_id', $teamIds ?: [(int) $user->id]);
+
+                return;
+            }
+            // RD / CD / BM: own + downline employee targets, plus org-unit targets in their org scope.
+            $q->where(function ($qq) use ($scopeIds, $teamIds) {
+                $qq->whereIn('user_id', $teamIds ?: [-1]);
+                if ($scopeIds !== []) {
+                    $qq->orWhere(function ($orgQ) use ($scopeIds) {
+                        $orgQ->whereNull('user_id')->whereIn('goal_org_unit_id', $scopeIds);
+                    });
+                }
+            });
+        };
 
         $targets = GoalTarget::query()
-            ->with(['user:id,name', 'orgUnit:id,name'])
-            ->when($scopeIds === [-1], fn ($q) => $q->whereRaw('1 = 0'))
-            ->when($isSales, fn ($q) => $q->where('user_id', (int) $user->id))
-            ->when(! $isSales && $scopeIds !== [] && $scopeIds !== [-1], function ($q) use ($scopeIds) {
-                $q->where(function ($qq) use ($scopeIds) {
-                    $qq->whereIn('goal_org_unit_id', $scopeIds)->orWhereNull('goal_org_unit_id');
-                });
-            })
+            ->with(['user:id,name,goal_org_unit_id', 'user.orgUnit:id,name', 'orgUnit:id,name'])
+            ->tap($applyScope)
             ->where(function ($q) use ($period, $range) {
                 $q->where('period', 'like', $period.'%')
                     ->orWhereBetween('created_at', [$range['start'], $range['end']]);
@@ -832,10 +1092,8 @@ class GoalMisReportService
 
         if ($targets->isEmpty()) {
             $targets = GoalTarget::query()
-                ->with(['user:id,name', 'orgUnit:id,name'])
-                ->when($scopeIds === [-1], fn ($q) => $q->whereRaw('1 = 0'))
-                ->when($isSales, fn ($q) => $q->where('user_id', (int) $user->id))
-                ->when(! $isSales && $scopeIds !== [] && $scopeIds !== [-1], fn ($q) => $q->whereIn('goal_org_unit_id', $scopeIds))
+                ->with(['user:id,name,goal_org_unit_id', 'user.orgUnit:id,name', 'orgUnit:id,name'])
+                ->tap($applyScope)
                 ->latest()
                 ->limit(200)
                 ->get();
@@ -849,7 +1107,7 @@ class GoalMisReportService
             return [
                 'owner' => $t->user?->name ?: ($t->orgUnit?->name ?: '—'),
                 'metric' => ucfirst((string) $t->metric),
-                'branch' => $t->orgUnit?->name ?: '—',
+                'branch' => $t->orgUnit?->name ?: ($t->user?->orgUnit?->name ?: '—'),
                 'period' => $t->period,
                 'target' => $this->money($assigned),
                 'achieved' => $this->money($actual),
@@ -857,6 +1115,8 @@ class GoalMisReportService
                 'achievement' => $pct.'%',
                 'status' => $t->status,
                 '_pct' => $pct,
+                '_target' => round($assigned, 2),
+                '_achieved' => round($actual, 2),
             ];
         })->values()->all();
 
@@ -876,8 +1136,8 @@ class GoalMisReportService
             ],
             'charts' => [
                 ['id' => 'tgtBars', 'type' => 'bar', 'title' => 'Target vs Achievement', 'labels' => array_column(array_slice($rows, 0, 8), 'owner'), 'datasets' => [
-                    ['label' => 'Target', 'data' => array_map(fn ($r) => (float) str_replace([',', '₹', ' '], '', $r['target']), array_slice($rows, 0, 8)), 'backgroundColor' => '#94a3b8'],
-                    ['label' => 'Achieved', 'data' => array_map(fn ($r) => (float) str_replace([',', '₹', ' '], '', $r['achieved']), array_slice($rows, 0, 8)), 'backgroundColor' => '#0d9488'],
+                    ['label' => 'Target', 'data' => array_column(array_slice($rows, 0, 8), '_target'), 'backgroundColor' => '#94a3b8'],
+                    ['label' => 'Achieved', 'data' => array_column(array_slice($rows, 0, 8), '_achieved'), 'backgroundColor' => '#0d9488'],
                 ]],
             ],
             'columns' => [
@@ -1048,7 +1308,7 @@ class GoalMisReportService
 
     protected function leadsBase(User $user, array $scopeIds, array $filters)
     {
-        $q = GoalLoanLead::query()->inLoanLeadsRegister();
+        $q = GoalLoanLead::query()->excludeCampaignDialingContacts();
         if ($scopeIds === [-1]) {
             return $q->whereRaw('1 = 0');
         }
