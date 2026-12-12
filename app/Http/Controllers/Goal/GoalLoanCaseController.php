@@ -161,12 +161,10 @@ class GoalLoanCaseController extends Controller
             $trendPct = 100.0;
         }
 
-        $pendingApprovalStatuses = ['Pending BM', 'Pending Cluster', 'Submitted'];
-        $applyPendingApprovalFilter = function ($query) use ($pendingApprovalStatuses) {
-            $query->where(function ($q) use ($pendingApprovalStatuses) {
-                $q->whereIn('bm_reco->approval_status', $pendingApprovalStatuses)
-                    ->orWhereIn('bm_reco->status', $pendingApprovalStatuses);
-            });
+        // BM: only their own Pending BM / Submitted cases.
+        // Cluster+: all Pending BM / Cluster / Submitted in org scope.
+        $applyPendingApprovalFilter = function ($query) {
+            $this->applyPendingReviewScope($query);
         };
         // Case Rejected OR BM reco rejected — PMS outcomes belong under PMS Review.
         $applyRejectedFilter = function ($query) {
@@ -218,6 +216,14 @@ class GoalLoanCaseController extends Controller
         } elseif ($tab === 'in_process') {
             $baseQuery->where('status', 'Processing');
         } elseif ($tab === 'pending_approval') {
+            $pendingReviewRoles = ['bm', 'cluster', 'rd', 'md', 'ceo'];
+            $pendingReviewRoleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey(auth()->user());
+            $canPendingReview = auth()->user()->isSuperAdmin()
+                || in_array($pendingReviewRoleKey, $pendingReviewRoles, true)
+                || in_array((int) (auth()->user()->crm_role_type ?? -1), [0, 4, 5, 6, 7, 8], true);
+            if (! $canPendingReview) {
+                return redirect()->route('goal.cases.index', ['tab' => 'all']);
+            }
             $applyPendingApprovalFilter($baseQuery);
         } elseif ($tab === 'bank_query') {
             $baseQuery->where('status', 'Bank Query');
@@ -291,7 +297,7 @@ class GoalLoanCaseController extends Controller
             'all' => ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $tabCounts['all']],
             'mine' => ['label' => 'My Cases', 'icon' => 'bi-person', 'count' => $tabCounts['mine']],
             'in_process' => ['label' => 'Processing', 'icon' => 'bi-hourglass-split', 'count' => $tabCounts['in_process']],
-            'pending_approval' => ['label' => 'Pending Approval', 'icon' => 'bi-clipboard-check', 'count' => $tabCounts['pending_approval']],
+            'pending_approval' => ['label' => 'Pending Review', 'icon' => 'bi-clipboard-check', 'count' => $tabCounts['pending_approval']],
             'bank_query' => ['label' => 'Bank Query', 'icon' => 'bi-bank', 'count' => $tabCounts['bank_query']],
             'sanctioned' => ['label' => 'Sanctioned', 'icon' => 'bi-check-circle', 'count' => $tabCounts['sanctioned']],
             'disbursed' => ['label' => 'Disbursed', 'icon' => 'bi-coin', 'count' => $tabCounts['disbursed']],
@@ -399,6 +405,12 @@ class GoalLoanCaseController extends Controller
         $hideBranchFilter = (int) ($authUser?->crm_role_type ?? -1) === 8
             || in_array($authJob, ['bm', 'branch_manager'], true);
 
+        // Pending Review tab: BM, Cluster Head, RD, MD/CEO, Super Admin
+        $authRoleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($authUser);
+        $showPendingReviewTab = $authUser->isSuperAdmin()
+            || in_array($authRoleKey, ['bm', 'cluster', 'rd', 'md', 'ceo'], true)
+            || in_array((int) ($authUser->crm_role_type ?? -1), [0, 4, 5, 6, 7, 8], true);
+
         return view('goal.cases.index', compact(
             'cases',
             'kpis',
@@ -417,7 +429,8 @@ class GoalLoanCaseController extends Controller
             'workspaceTab',
             'moduleKpis',
             'caseModuleStats',
-            'hideBranchFilter'
+            'hideBranchFilter',
+            'showPendingReviewTab'
         ));
     }
 
@@ -456,10 +469,7 @@ class GoalLoanCaseController extends Controller
             if ($tab === 'in_process') {
                 $baseQuery->where('status', 'Processing');
             } elseif ($tab === 'pending_approval') {
-                $baseQuery->where(function ($q) {
-                    $q->whereIn('bm_reco->approval_status', ['Pending BM', 'Pending Cluster', 'Submitted'])
-                        ->orWhereIn('bm_reco->status', ['Pending BM', 'Pending Cluster', 'Submitted']);
-                });
+                $this->applyPendingReviewScope($baseQuery);
             } elseif ($tab === 'bank_query') {
                 $baseQuery->where('status', 'Bank Query');
             } elseif ($tab === 'sanctioned') {
@@ -645,6 +655,68 @@ class GoalLoanCaseController extends Controller
         $bm = $this->defaultBmForBranch($case->goal_org_unit_id, $this->scopedOrgIds());
 
         return $bm?->id ? (int) $bm->id : null;
+    }
+
+    /**
+     * Pending Review list/KPI scope.
+     * BM sees only Pending BM / Submitted cases assigned to them.
+     * Cluster+ sees all Pending BM / Cluster / Submitted in org scope.
+     */
+    protected function applyPendingReviewScope($query, ?User $user = null): void
+    {
+        $user = $user ?: auth()->user();
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        $isBm = $roleKey === 'bm'
+            || (int) ($user->crm_role_type ?? -1) === 8
+            || in_array(strtolower(trim((string) ($user->job_role ?? ''))), ['bm', 'branch_manager'], true);
+
+        $statuses = $isBm
+            ? ['Pending BM', 'Submitted']
+            : ['Pending BM', 'Pending Cluster', 'Submitted'];
+
+        $query->where(function ($q) use ($statuses) {
+            $q->whereIn('bm_reco->approval_status', $statuses)
+                ->orWhereIn('bm_reco->status', $statuses);
+        });
+
+        if (! $isBm) {
+            return;
+        }
+
+        $bmId = (int) $user->id;
+        $branchId = (int) ($user->goal_org_unit_id ?? 0);
+        $query->where(function ($q) use ($bmId, $branchId) {
+            $q->where('customer_details->branch_manager_id', $bmId)
+                ->orWhere('customer_details->branch_manager_id', (string) $bmId)
+                ->orWhere(function ($fallback) use ($bmId) {
+                    $fallback->where(function ($emptyBm) {
+                        $emptyBm->whereNull('customer_details->branch_manager_id')
+                            ->orWhere('customer_details->branch_manager_id', '')
+                            ->orWhere('customer_details->branch_manager_id', 0)
+                            ->orWhere('customer_details->branch_manager_id', '0');
+                    })->whereHas('owner', fn ($o) => $o->where('reports_to_user_id', $bmId));
+                });
+
+            if ($branchId > 0) {
+                $q->orWhere(function ($branchBm) use ($bmId, $branchId) {
+                    $branchBm->where('goal_org_unit_id', $branchId)
+                        ->where(function ($emptyBm) {
+                            $emptyBm->whereNull('customer_details->branch_manager_id')
+                                ->orWhere('customer_details->branch_manager_id', '')
+                                ->orWhere('customer_details->branch_manager_id', 0)
+                                ->orWhere('customer_details->branch_manager_id', '0');
+                        })
+                        ->where(function ($noOwnerBm) use ($bmId) {
+                            $noOwnerBm->whereDoesntHave('owner')
+                                ->orWhereHas('owner', fn ($o) => $o->where(function ($r) use ($bmId) {
+                                    $r->whereNull('reports_to_user_id')
+                                        ->orWhere('reports_to_user_id', 0)
+                                        ->orWhere('reports_to_user_id', $bmId);
+                                }));
+                        });
+                });
+            }
+        });
     }
 
     /**

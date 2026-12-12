@@ -1079,10 +1079,13 @@
     <div class="lc-folder">
     @unless($isModuleHub)
         @php
-            $cardTabs = in_array($tab ?? '', ['pms_review', 'accounts_review'], true) ? [] : [
+            $cardTabs = in_array($tab ?? '', ['pms_review', 'accounts_review'], true) ? [] : array_filter([
                 'all' => $tabs['all'] ?? ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $kpis['total'] ?? 0],
+                'pending_approval' => ($showPendingReviewTab ?? false)
+                    ? ($tabs['pending_approval'] ?? ['label' => 'Pending Review', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pending_approval'] ?? 0])
+                    : null,
                 'rejected' => $tabs['rejected'] ?? ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['rejected'] ?? 0],
-            ];
+            ]);
             $cardTabActive = match ($tab ?? 'all') {
                 'pending_approval' => 'pending_approval',
                 'pms_review' => 'pms_review',
@@ -1114,7 +1117,7 @@
                         @if($isModuleHub)
                             {{ ($moduleView['title'] ?? 'Module').' Queue' }}
                         @elseif(($tab ?? '') === 'pending_approval')
-                            Pending Approval
+                            Pending Review
                         @elseif(($tab ?? '') === 'pms_review')
                             PMS Review
                         @elseif(($tab ?? '') === 'accounts_review')
@@ -1351,7 +1354,7 @@
                     <div class="illus"><i class="bi {{ ($tab ?? '') === 'pending_approval' ? 'bi-clipboard-check' : ((($tab ?? '') === 'rejected') ? 'bi-x-circle' : ($moduleView['icon'] ?? 'bi-briefcase')) }}"></i></div>
                     <div>
                         @if(($tab ?? '') === 'pending_approval')
-                            No pending approval cases.
+                            No pending review cases.
                         @elseif(($tab ?? '') === 'rejected')
                             No rejected cases.
                         @else
