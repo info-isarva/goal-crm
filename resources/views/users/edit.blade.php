@@ -474,6 +474,12 @@
     display: inline-flex; align-items: center; gap: 6px;
 }
 .user-create-page .btn-cancel:hover { background: #f0fdf4; color: #0f766e; }
+.user-create-page .btn-delete-user {
+    height: 44px; border-radius: 10px; border: 1px solid #fecaca; background: #fff; color: #b91c1c;
+    padding: 0 16px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+}
+.user-create-page .btn-delete-user:hover { background: #fef2f2; color: #991b1b; }
 </style>
 @endpush
 
@@ -807,6 +813,15 @@
         <div class="form-actions-fixed-inner">
             <button type="submit" class="btn-create" form="editUserForm"><i class="bi bi-check2-circle"></i> Update User</button>
             <a href="{{ route('users.index') }}" class="btn-cancel"><i class="bi bi-x-lg"></i> Cancel</a>
+            @if(auth()->user()->isSuperAdmin() && (int) $user->crm_role_type !== 0 && (int) $user->id !== (int) auth()->id())
+                <form id="deleteUserForm" action="{{ route('users.destroy', $user->id) }}" method="POST" class="ms-auto m-0">
+                    @csrf
+                    @method('DELETE')
+                    <button type="button" class="btn-delete-user delete-user-btn" data-user-name="{{ $user->name }}">
+                        <i class="bi bi-trash"></i> Delete User
+                    </button>
+                </form>
+            @endif
         </div>
     </div>
 </div>
@@ -1096,6 +1111,30 @@
             Swal.fire({ icon: 'error', title: 'Error', text: @json($errors->first()), confirmButtonColor: '#009B80' });
         }
     @endif
+
+    var deleteBtn = document.querySelector('.delete-user-btn');
+    if (deleteBtn && typeof attachDeleteHandlers === 'function') {
+        attachDeleteHandlers([deleteBtn], 'data-user-name');
+    } else if (deleteBtn) {
+        deleteBtn.addEventListener('click', function () {
+            var name = deleteBtn.getAttribute('data-user-name') || 'this user';
+            var form = deleteBtn.closest('form');
+            if (!form) return;
+            if (window.Swal) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Delete user?',
+                    text: 'Delete "' + name + '"? This cannot be undone.',
+                    showCancelButton: true,
+                    confirmButtonColor: '#dc2626',
+                    cancelButtonColor: '#94a3b8',
+                    confirmButtonText: 'Delete'
+                }).then(function (r) { if (r.isConfirmed) form.submit(); });
+            } else if (window.confirm('Delete "' + name + '"? This cannot be undone.')) {
+                form.submit();
+            }
+        });
+    }
 })();
 </script>
 @endpush

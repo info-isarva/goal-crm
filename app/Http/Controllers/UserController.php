@@ -1212,11 +1212,15 @@ class UserController extends Controller
             (int) $validated['crm_role_type'],
             $validated['goal_org_unit_id'] ?? null
         );
-        $this->assertUniqueLeadershipSeat(
-            (int) $validated['crm_role_type'],
-            $validated['goal_org_unit_id'] ?? null,
-            (int) $user->id
-        );
+        // Inactive users do not occupy the leadership seat — allow deactivate even when
+        // another active BM / Cluster Head / RD already exists on the same unit.
+        if ((int) ($validated['status'] ?? $user->status) === 1) {
+            $this->assertUniqueLeadershipSeat(
+                (int) $validated['crm_role_type'],
+                $validated['goal_org_unit_id'] ?? null,
+                (int) $user->id
+            );
+        }
 
         $pageRights = $this->filterAssignableGuards($validated['crm_page_right'] ?? []);
         // Preserve target rights the actor cannot assign (outside their permission set)
@@ -1284,8 +1288,8 @@ class UserController extends Controller
 
     public function destroy($id)
     {
-        if (!auth()->user()->hasCrmPermission('delete_crm_user_guard')) {
-            abort(403, 'Unauthorized action.');
+        if (! $this->isSuperAdmin()) {
+            abort(403, 'Only Super Admin can delete users.');
         }
         $user = User::findOrFail($id);
         if ((int) $user->crm_role_type === 0) {

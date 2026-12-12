@@ -4,7 +4,7 @@
     $branchOptions = $branchOptions ?? collect();
     $isGoalTenant = $isGoalTenant ?? \App\Services\Goal\GoalDashboardService::userUsesGoalDashboard(auth()->user());
     $canEdit = auth()->user()->hasCrmPermission('edit_crm_user_guard');
-    $canDelete = auth()->user()->hasCrmPermission('delete_crm_user_guard');
+    $canDelete = auth()->user()->isSuperAdmin();
     $canCreate = auth()->user()->hasCrmPermission('create_crm_user_guard')
         && (auth()->user()->isSuperAdmin() || empty($maxUsers) || ($userCount ?? 0) < $maxUsers);
 
