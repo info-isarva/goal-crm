@@ -28,8 +28,8 @@ class GoalWorkflow
         'Bank Query' => ['Processing', 'Bank Query', 'Closed'],
         'Processing' => ['Sanctioned', 'Rejected', 'Bank Query', 'Closed'],
         'Sanctioned' => ['Disbursed', 'Closed'],
-        'Disbursed' => ['PMS'],
-        'PMS' => [],
+        'Disbursed' => ['PMS', 'Closed'],
+        'PMS' => ['Closed'],
         'Rejected' => ['Closed'],
         'Closed' => [],
     ];

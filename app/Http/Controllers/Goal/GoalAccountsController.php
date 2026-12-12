@@ -455,7 +455,7 @@ class GoalAccountsController extends Controller
         }
 
         $misExisting = is_array($item->loanCase?->branch_mis) ? $item->loanCase->branch_mis : [];
-        $maxPayinPct = (! $request->boolean('no_payout_split') && isset($misExisting['payin_pct']) && (float) $misExisting['payin_pct'] > 0)
+        $maxPayinPct = (isset($misExisting['payin_pct']) && (float) $misExisting['payin_pct'] > 0)
             ? (float) $misExisting['payin_pct']
             : 100.0;
 
@@ -464,29 +464,9 @@ class GoalAccountsController extends Controller
             'referral_pct' => 'nullable|numeric|min:0|max:100',
             'referral_note' => 'nullable|string|max:2000',
             'tally_reference_no' => 'nullable|string|max:120',
-            'member_shares' => 'nullable|array',
-            'member_shares.*' => 'nullable|numeric|min:0|max:100',
         ], [
             'payout_pct.max' => 'Payout % cannot exceed Pay-in % ('.rtrim(rtrim(number_format($maxPayinPct, 2), '0'), '.').'%).',
         ]);
-
-        $refPctVal = isset($data['referral_pct']) && $data['referral_pct'] !== '' ? (float) $data['referral_pct'] : 0.0;
-        $memberSharesClean = [];
-        $memberSum = 0.0;
-        if (! empty($data['member_shares']) && is_array($data['member_shares'])) {
-            foreach ($data['member_shares'] as $uid => $pctVal) {
-                if ($pctVal !== null && $pctVal !== '') {
-                    $p = round((float) $pctVal, 2);
-                    $memberSharesClean[(string) (int) $uid] = $p;
-                    $memberSum += $p;
-                }
-            }
-        }
-        if (round($refPctVal + $memberSum, 2) > 100.0) {
-            return back()->withErrors([
-                'member_shares' => 'Total percentage (Connector + Team shares) cannot exceed 100%.',
-            ])->withInput();
-        }
 
         $payoutPct = round((float) $data['payout_pct'], 4);
         $baseLoan = (float) ($item->disbursement?->amount ?? $item->loanCase?->sanctioned_amount ?? $item->loanCase?->loan_amount ?? 0);
@@ -529,7 +509,7 @@ class GoalAccountsController extends Controller
             ]);
         }
 
-        if (! $request->boolean('no_payout_split') && $payoutPct !== null) {
+        if ($payoutPct !== null) {
             $item->referral_pct = round($payoutPct, 2);
         } elseif (array_key_exists('referral_pct', $data)) {
             $item->referral_pct = ($data['referral_pct'] !== null && $data['referral_pct'] !== '')
@@ -540,26 +520,15 @@ class GoalAccountsController extends Controller
             $item->referral_note = trim((string) ($data['referral_note'] ?? '')) ?: null;
         }
         $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
-        if (array_key_exists('member_shares', $data)) {
-            $meta['member_shares'] = $memberSharesClean;
-        }
         if (array_key_exists('tally_reference_no', $data)) {
             $meta['tally_reference_no'] = trim((string) ($data['tally_reference_no'] ?? '')) ?: null;
         }
         $item->workspace_meta = $meta;
         $item->save();
 
-        if ($request->boolean('no_payout_split') && $item->payinCompleted()) {
-            $mis = is_array($item->loanCase?->branch_mis) ? $item->loanCase->branch_mis : [];
-            $payinBase = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0);
-            if ($payinBase > 0) {
-                app(\App\Services\Goal\GoalPayoutSplitService::class)->recordNoPayoutTeamRevenues($item, auth()->user(), $payinBase);
-            }
-        }
-
         return redirect()
             ->route('goal.accounts.show', $item)
-            ->with('success', $request->boolean('no_payout_split') ? 'Team revenue split saved.' : 'Payout details updated.');
+            ->with('success', 'Payout details updated.');
     }
 
     public function storePayinReceipt(Request $request, GoalAccountsItem $item)

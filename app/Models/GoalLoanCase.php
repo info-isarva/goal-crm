@@ -312,20 +312,35 @@ class GoalLoanCase extends Model
 
     public function scopeJourneyActive($query)
     {
-        return $query->where(function ($q) {
-            $q->whereDoesntHave('accountsItems', fn ($a) => $a->where('payout_request_status', 'Released'))
-                ->whereDoesntHave('payouts', fn ($p) => $p->where('status', 'Paid'))
-                ->whereNot(function ($dq) {
-                    $dq->whereHas('accountsItems', fn ($a) => $a->where('payin_status', 'Completed'))
-                        ->where(function ($src) {
-                            $src->whereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%direct%'")
-                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%direct%'")
-                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%vrm%'")
-                                ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%vrm%'")
-                                ->orWhereHas('lead', fn ($l) => $l->whereRaw("LOWER(COALESCE(source, '')) LIKE '%direct%'")->orWhereRaw("LOWER(COALESCE(source, '')) LIKE '%vrm%'"));
-                        });
-                });
-        });
+        return $query->where('status', '!=', 'Closed')
+            ->where(function ($q) {
+                $q->whereDoesntHave('accountsItems', fn ($a) => $a->where('payout_request_status', 'Released'))
+                    ->whereDoesntHave('payouts', fn ($p) => $p->where('status', 'Paid'))
+                    ->whereNot(function ($dq) {
+                        $dq->whereHas('accountsItems', fn ($a) => $a->where('payin_status', 'Completed'))
+                            ->where(function ($src) {
+                                $src->whereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%direct%'")
+                                    ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%direct%'")
+                                    ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.case_source')), '')) LIKE '%vrm%'")
+                                    ->orWhereRaw("LOWER(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(customer_details, '$.lead_source')), '')) LIKE '%vrm%'")
+                                    ->orWhereHas('lead', fn ($l) => $l->whereRaw("LOWER(COALESCE(source, '')) LIKE '%direct%'")->orWhereRaw("LOWER(COALESCE(source, '')) LIKE '%vrm%'"));
+                            });
+                    });
+            });
+    }
+
+    /** True when payout is Paid or Accounts released — case must not be Closed / Lost. */
+    public function isPayoutSettled(): bool
+    {
+        if ($this->payoutIsPaid()) {
+            return true;
+        }
+
+        $item = $this->relationLoaded('accountsItems')
+            ? $this->accountsItems->sortByDesc('id')->first()
+            : $this->latestAccountsItem();
+
+        return $item && $item->payoutRequestReleased();
     }
 
     public function accountsItems()

@@ -136,7 +136,12 @@ class GoalLoanCaseController extends Controller
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
         $this->restrictCasesToAssigneeIfSales($baseQuery);
-        $baseQuery->journeyActive();
+        // Closed tab lists status=Closed; all other tabs stay on the active journey.
+        if ($tab === 'closed') {
+            $baseQuery->where('status', 'Closed');
+        } else {
+            $baseQuery->journeyActive();
+        }
 
         // KPI counts (org-scoped + sales owner scope — ignore tab/filters)
         $kpiBase = GoalLoanCase::query();
@@ -145,6 +150,13 @@ class GoalLoanCaseController extends Controller
         }
         $this->restrictCasesToAssigneeIfSales($kpiBase);
         $kpiBase->journeyActive();
+
+        $closedKpiBase = GoalLoanCase::query();
+        if ($scope !== []) {
+            $closedKpiBase->whereIn('goal_org_unit_id', $scope);
+        }
+        $this->restrictCasesToAssigneeIfSales($closedKpiBase);
+        $closedKpiCount = (clone $closedKpiBase)->where('status', 'Closed')->count();
         $now = now();
         $currentPeriod = (clone $kpiBase)
             ->where('created_at', '>=', $now->copy()->subDays(30))
@@ -207,11 +219,14 @@ class GoalLoanCaseController extends Controller
             'pms_approved' => (clone $kpiBase)->whereHas('pmsItems', fn ($p) => $p->where('status', 'Verified'))->count(),
             'pms_rejected' => (clone $kpiBase)->whereHas('pmsItems', fn ($p) => $p->where('status', 'Rejected'))->count(),
             'rejected' => $rejectedKpi->count(),
+            'closed' => $closedKpiCount,
             'total_trend_pct' => $trendPct,
         ];
 
         // Tabs still scope the loaded set; search/branch/status/product/date filter client-side.
-        if ($tab === 'mine') {
+        if ($tab === 'closed') {
+            // Already scoped to status=Closed above (outside journeyActive).
+        } elseif ($tab === 'mine') {
             $baseQuery->where('owner_id', auth()->id());
         } elseif ($tab === 'in_process') {
             $baseQuery->where('status', 'Processing');
@@ -292,6 +307,7 @@ class GoalLoanCaseController extends Controller
             'disbursed' => (int) ($kpis['disbursed'] ?? 0),
             'pms_review' => (int) ($kpis['pms_review'] ?? 0),
             'rejected' => (int) ($kpis['rejected'] ?? 0),
+            'closed' => (int) ($kpis['closed'] ?? 0),
         ];
         $tabs = [
             'all' => ['label' => 'All Cases', 'icon' => 'bi-layers', 'count' => $tabCounts['all']],
@@ -303,6 +319,7 @@ class GoalLoanCaseController extends Controller
             'disbursed' => ['label' => 'Disbursed', 'icon' => 'bi-coin', 'count' => $tabCounts['disbursed']],
             'pms_review' => ['label' => 'PMS Review', 'icon' => 'bi-shield-check', 'count' => $tabCounts['pms_review']],
             'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $tabCounts['rejected']],
+            'closed' => ['label' => 'Closed / Lost', 'icon' => 'bi-slash-circle', 'count' => $tabCounts['closed']],
         ];
 
         // Module hubs: focused KPIs + per-row progress (still opens case workspace tabs)
@@ -461,10 +478,16 @@ class GoalLoanCaseController extends Controller
             $baseQuery->whereIn('goal_org_unit_id', $scope);
         }
         $this->restrictCasesToAssigneeIfSales($baseQuery);
-        $baseQuery->journeyActive();
+        if ($tab === 'closed') {
+            $baseQuery->where('status', 'Closed');
+        } else {
+            $baseQuery->journeyActive();
+        }
 
         if ($tab === 'mine') {
             $baseQuery->where('owner_id', auth()->id());
+        } elseif ($tab === 'closed') {
+            // Already scoped above.
         } elseif (! $request->filled('status')) {
             if ($tab === 'in_process') {
                 $baseQuery->where('status', 'Processing');
@@ -1821,7 +1844,9 @@ class GoalLoanCaseController extends Controller
             app(\App\Services\Goal\GoalBranchMisService::class)->apply($case, [])
         );
 
-        $next = GoalWorkflow::CASE_TRANSITIONS[$case->status] ?? [];
+        $nextAll = GoalWorkflow::CASE_TRANSITIONS[$case->status] ?? [];
+        // Close / Lost has its own action — keep it out of Advance Status.
+        $next = array_values(array_filter($nextAll, fn ($st) => $st !== 'Closed'));
         $user = auth()->user();
         $workspaceLocked = GoalWorkflow::isWorkspaceLocked($case->status);
         $canOverrideLock = $user->hasCrmPermission('manage_permissions_guard');
@@ -1838,8 +1863,13 @@ class GoalLoanCaseController extends Controller
                 || $this->userCanEditCaseBanking($case, $user)
                 || $canOverrideLock
             );
-        // Status transitions (e.g. Disbursed → PMS, Rejected → Closed) stay available.
+        // Status transitions (e.g. Disbursed → PMS) stay available; Closed uses dedicated Close / Lost.
         $canAdvanceStatus = $user->hasCrmPermission('edit_case_workspace_guard') && $next !== [];
+        $case->loadMissing(['accountsItems', 'payouts']);
+        $canCloseCase = $user->hasCrmPermission('edit_case_workspace_guard')
+            && (string) $case->status !== 'Closed'
+            && GoalWorkflow::canCase((string) $case->status, 'Closed')
+            && ! $case->isPayoutSettled();
         $canDisburse = ($user->hasCrmPermission('record_disbursement_guard') || $canEditBanking)
             && in_array($case->status, ['Sanctioned', 'Disbursed'], true);
         $canReassign = $user->hasCrmPermission('bm_allocation_guard')
@@ -2091,6 +2121,7 @@ class GoalLoanCaseController extends Controller
             'recoStatus',
             'recoReviewStage',
             'canAdvanceStatus',
+            'canCloseCase',
             'workspaceLocked',
             'canDisburse',
             'canReassign',
@@ -3348,12 +3379,30 @@ class GoalLoanCaseController extends Controller
             'bank_query_due' => 'nullable|date',
             'sanction_amount' => 'nullable|numeric|min:0',
             'sanction_date' => 'nullable|date',
-            'rejection_reason' => 'nullable|string|max:255',
+            'rejection_reason' => 'nullable|string|max:500',
             'amount' => 'nullable|numeric|min:0',
             'disbursed_on' => 'nullable|date',
             'bank_reference' => 'nullable|string|max:100',
             'evidence_note' => 'nullable|string|max:255',
         ]);
+
+        if ($data['to_status'] === 'Closed') {
+            $case->loadMissing(['accountsItems', 'payouts']);
+            if ((string) $case->status === 'Closed') {
+                return $this->ajaxFail(['to_status' => 'Case is already closed.'], 'overview');
+            }
+            if ($case->isPayoutSettled()) {
+                return $this->ajaxFail([
+                    'to_status' => 'Cannot close a case after payout is Paid or Released. It belongs in Completed Cases.',
+                ], 'overview');
+            }
+            if (! GoalWorkflow::canCase((string) $case->status, 'Closed')) {
+                return $this->ajaxFail(['to_status' => 'This case cannot be closed from its current status.'], 'overview');
+            }
+            if (! filled(trim((string) ($data['rejection_reason'] ?? '')))) {
+                return $this->ajaxFail(['rejection_reason' => 'Closure reason is required.'], 'overview');
+            }
+        }
 
         if ($data['to_status'] === 'Disbursed') {
             $this->requireGoalPermission('record_disbursement_guard');
@@ -3450,12 +3499,25 @@ class GoalLoanCaseController extends Controller
         $case->status = $data['to_status'];
         $case->save();
 
-        GoalCaseAudit::record($case, 'status', 'Case status changed', auth()->user(), [
+        $auditMeta = [
             'from' => $fromStatus,
             'to' => $data['to_status'],
-        ]);
+        ];
+        if (in_array($data['to_status'], ['Closed', 'Rejected'], true) && filled($data['rejection_reason'] ?? null)) {
+            $auditMeta['reason'] = (string) $data['rejection_reason'];
+        }
+        GoalCaseAudit::record(
+            $case,
+            'status',
+            $data['to_status'] === 'Closed' ? 'Case closed / lost' : 'Case status changed',
+            auth()->user(),
+            $auditMeta
+        );
 
-        return $this->ajaxOk('Case status updated.', 'overview');
+        return $this->ajaxOk(
+            $data['to_status'] === 'Closed' ? 'Case closed / lost.' : 'Case status updated.',
+            'overview'
+        );
     }
 
     public function storeTask(Request $request, GoalLoanCase $case)

@@ -397,6 +397,21 @@
 .lc-page .lc-case-tab.is-rejected.active .count{
     background:#dc2626;color:#fff;
 }
+.lc-page .lc-case-tab.is-closed{
+    border-color:#cbd5e1;background:#f8fafc;color:#475569;
+}
+.lc-page .lc-case-tab.is-closed:hover{
+    color:#334155;background:#f1f5f9;
+}
+.lc-page .lc-case-tab.is-closed .count{
+    background:#e2e8f0;color:#475569;
+}
+.lc-page .lc-case-tab.is-closed.active{
+    color:#334155;background:#fff;border-color:#cbd5e1;
+}
+.lc-page .lc-case-tab.is-closed.active .count{
+    background:#64748b;color:#fff;
+}
 .lc-page .updated-cell{
     display:inline-flex;align-items:center;gap:6px;color:#64748b;font-weight:600;font-size:.82rem;
 }
@@ -600,7 +615,9 @@
 @section('content')
 @php
     $statusLabel = function ($status) {
-        return (string) $status;
+        $status = (string) $status;
+
+        return $status === 'Closed' ? 'Closed / Lost' : $status;
     };
     /** Case workflow status: PMS review stays current until verification, then Accounts. */
     $displayCaseStatus = function ($case) {
@@ -1085,11 +1102,13 @@
                     ? ($tabs['pending_approval'] ?? ['label' => 'Pending Review', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pending_approval'] ?? 0])
                     : null,
                 'rejected' => $tabs['rejected'] ?? ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['rejected'] ?? 0],
+                'closed' => $tabs['closed'] ?? ['label' => 'Closed / Lost', 'icon' => 'bi-slash-circle', 'count' => $kpis['closed'] ?? 0],
             ]);
             $cardTabActive = match ($tab ?? 'all') {
                 'pending_approval' => 'pending_approval',
                 'pms_review' => 'pms_review',
                 'rejected' => 'rejected',
+                'closed' => 'closed',
                 'all' => 'all',
                 default => null,
             };
@@ -1097,7 +1116,7 @@
         <div class="lc-case-tabs" role="tablist" aria-label="Case list views">
             @foreach($cardTabs as $key => $meta)
                 <a href="{{ route('goal.cases.index', $tabQuery($key)) }}"
-                   class="lc-case-tab {{ $key === 'rejected' ? 'is-rejected' : '' }} {{ $cardTabActive === $key ? 'active' : '' }}"
+                   class="lc-case-tab {{ $key === 'rejected' ? 'is-rejected' : '' }} {{ $key === 'closed' ? 'is-closed' : '' }} {{ $cardTabActive === $key ? 'active' : '' }}"
                    role="tab"
                    aria-selected="{{ $cardTabActive === $key ? 'true' : 'false' }}">
                     <i class="bi {{ $meta['icon'] ?? 'bi-circle' }}" aria-hidden="true"></i>
@@ -1124,6 +1143,8 @@
                             Accounts Review
                         @elseif(($tab ?? '') === 'rejected')
                             Rejected
+                        @elseif(($tab ?? '') === 'closed')
+                            Closed / Lost
                         @else
                             Case List
                         @endif
@@ -1357,6 +1378,8 @@
                             No pending review cases.
                         @elseif(($tab ?? '') === 'rejected')
                             No rejected cases.
+                        @elseif(($tab ?? '') === 'closed')
+                            No closed / lost cases.
                         @else
                             No cases found.
                         @endif
@@ -1366,6 +1389,8 @@
                             Cases appear here after a recommendation is submitted for BM or Cluster review.
                         @elseif(($tab ?? '') === 'rejected')
                             Case rejections and recommendation rejections appear here.
+                        @elseif(($tab ?? '') === 'closed')
+                            Cases closed at any stage with a reason appear here.
                         @else
                             Create a case from a lead, or open Create Case.
                         @endif

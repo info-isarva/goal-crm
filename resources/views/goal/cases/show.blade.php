@@ -49,6 +49,7 @@
     $bankingEditors = $bankingEditors ?? collect();
     $bankingShareCandidates = $bankingShareCandidates ?? collect();
     $canAdvanceStatus = $canAdvanceStatus ?? false;
+    $canCloseCase = $canCloseCase ?? false;
     $workspaceLocked = $workspaceLocked ?? false;
     $canDisburse = $canDisburse ?? false;
     $canReassign = $canReassign ?? false;
@@ -185,6 +186,63 @@
     display:inline-flex;align-items:center;gap:7px;box-shadow:0 1px 2px rgba(15,23,42,.04);
 }
 .cw-page .btn-ghost i{color:var(--cw-primary);font-size:.95rem}
+.cw-page .btn-close-lost-trigger{
+    height:40px;padding:0 14px;border-radius:10px;font-weight:700;font-size:.84rem;white-space:nowrap;cursor:pointer;
+    border:1px solid #fecaca;background:#fff;color:#b91c1c;
+    display:inline-flex;align-items:center;gap:7px;box-shadow:0 1px 2px rgba(15,23,42,.04);
+}
+.cw-page .btn-close-lost-trigger:hover{background:#fef2f2;color:#991b1b;border-color:#fca5a5}
+.cw-page .btn-close-lost-trigger i{font-size:.95rem}
+
+#cwCloseLostModal .modal-content{
+    border:0;border-radius:16px;overflow:hidden;box-shadow:0 20px 48px rgba(15,23,42,.18);
+}
+#cwCloseLostModal .modal-header{
+    display:flex;align-items:center;gap:12px;padding:1rem 1.15rem;border-bottom:1px solid #fee2e2;background:#fff;
+}
+#cwCloseLostModal .cw-close-modal-icon{
+    width:40px;height:40px;border-radius:12px;flex-shrink:0;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:#fef2f2;color:#dc2626;font-size:1.1rem;
+}
+#cwCloseLostModal .modal-title{margin:0;font-size:1.05rem;font-weight:700;color:#0f172a}
+#cwCloseLostModal .modal-close{
+    margin-left:auto;width:34px;height:34px;border:0;border-radius:10px;background:#f1f5f9;color:#64748b;
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+}
+#cwCloseLostModal .modal-close:hover{background:#e2e8f0;color:#0f172a}
+#cwCloseLostModal .modal-body{padding:1.1rem 1.15rem 1rem;background:#fff}
+#cwCloseLostModal .cw-close-warn{
+    display:flex;align-items:flex-start;gap:10px;margin:0 0 1rem;padding:.75rem .9rem;
+    border-radius:12px;border:1px solid #fecaca;background:#fef2f2;color:#7f1d1d;
+    font-size:.82rem;line-height:1.45;
+}
+#cwCloseLostModal .cw-close-warn i{color:#dc2626;font-size:1rem;margin-top:.1rem;flex-shrink:0}
+#cwCloseLostModal .cw-close-warn strong{color:#991b1b;font-weight:700}
+#cwCloseLostModal .form-label{font-size:.82rem;font-weight:700;color:#334155;margin-bottom:.35rem}
+#cwCloseLostModal .form-control{
+    border-radius:10px;border:1px solid #dbe3f0;font-size:.9rem;font-weight:500;min-height:100px;resize:vertical;
+}
+#cwCloseLostModal .form-control:focus{
+    border-color:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.18);
+}
+#cwCloseLostModal .modal-footer{
+    display:flex;justify-content:flex-end;align-items:center;gap:10px;
+    padding:.9rem 1.15rem;border-top:1px solid #eef2f7;background:#f8fafc;
+}
+#cwCloseLostModal .btn-close-cancel{
+    height:42px;padding:0 16px;border-radius:10px;font-weight:700;font-size:.84rem;cursor:pointer;
+    border:1px solid #dbe3f0;background:#fff;color:#334155;
+    display:inline-flex;align-items:center;gap:6px;
+}
+#cwCloseLostModal .btn-close-cancel:hover{background:#f8fafc;border-color:#cbd5e1}
+#cwCloseLostModal .btn-close-confirm{
+    height:42px;padding:0 18px;border-radius:10px;font-weight:700;font-size:.84rem;cursor:pointer;border:0;color:#fff;
+    background:linear-gradient(135deg,#ef4444,#b91c1c);
+    display:inline-flex;align-items:center;gap:7px;
+    box-shadow:0 8px 16px rgba(185,28,28,.28);
+}
+#cwCloseLostModal .btn-close-confirm:hover{filter:brightness(1.05);color:#fff}
 .cw-page .btn-primary-cw{
     height:40px;padding:0 16px;border-radius:10px;font-weight:700;font-size:.84rem;border:0;color:#fff;white-space:nowrap;
     background:var(--cw-purple);display:inline-flex;align-items:center;gap:7px;
@@ -1768,6 +1826,18 @@
                 </div>
             </div>
         </div>
+        <div class="cw-actions">
+            @if(!empty($canCloseCase))
+                <button type="button" class="btn-close-lost-trigger" data-bs-toggle="modal" data-bs-target="#cwCloseLostModal">
+                    <i class="bi bi-slash-circle"></i> Close / Lost
+                </button>
+            @endif
+            @if(!empty($canAdvanceStatus) && !empty($next))
+                <button type="button" class="btn-primary-cw" data-bs-toggle="modal" data-bs-target="#cwAdvanceStatusModal">
+                    <i class="bi bi-arrow-right-circle"></i> Advance Status
+                </button>
+            @endif
+        </div>
     </div>
 
     {{-- Case summary + progress (single card) --}}
@@ -2863,6 +2933,41 @@
                 <div class="modal-footer">
                     <button type="button" class="btn-ghost" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn-primary-cw">Apply Transition</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+
+    @if(!empty($canCloseCase))
+    <div class="modal fade" id="cwCloseLostModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form method="POST" action="{{ route('goal.cases.transition', $case) }}" class="modal-content js-cw-ajax-save" data-no-loader data-ajax-reload="1">
+                @csrf
+                <input type="hidden" name="to_status" value="Closed">
+                <div class="modal-header">
+                    <span class="cw-close-modal-icon" aria-hidden="true"><i class="bi bi-slash-circle"></i></span>
+                    <h5 class="modal-title">Close / Lost Case</h5>
+                    <button type="button" class="modal-close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+                </div>
+                <div class="modal-body">
+                    <div class="cw-close-warn">
+                        <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                        <div>
+                            This will close case <strong>{{ $case->case_no }}</strong> at its current stage
+                            <strong>({{ $displayCaseStatus ?? $case->status }})</strong>.
+                            The case moves to the Closed / Lost list and the workspace locks.
+                            This cannot be undone from here.
+                        </div>
+                    </div>
+                    <label class="form-label" for="cwCloseLostReason">Closure reason <span class="text-danger">*</span></label>
+                    <textarea name="rejection_reason" id="cwCloseLostReason" class="form-control" rows="4" required maxlength="500" placeholder="Why is this case closed / lost?"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-close-cancel" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-close-confirm">
+                        <i class="bi bi-slash-circle"></i> Confirm Close / Lost
+                    </button>
                 </div>
             </form>
         </div>
