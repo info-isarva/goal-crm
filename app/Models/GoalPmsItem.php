@@ -47,6 +47,15 @@ class GoalPmsItem extends Model
         'Closed',
     ];
 
+    /** Default PMS Review list — open cycle only (Verified leaves this list). */
+    public const OPEN_LIST_STATUSES = [
+        'Pending',
+        'Pending Verification',
+        'In Progress',
+        'Awaiting Bank Reply',
+        'On Hold',
+    ];
+
     protected $table = 'goal_pms_items';
 
     protected $fillable = [

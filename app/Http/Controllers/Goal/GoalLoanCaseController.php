@@ -118,6 +118,7 @@ class GoalLoanCaseController extends Controller
 
         $scope = $this->scopedOrgIds();
         $tab = $request->input('tab', 'all');
+        $pmsOutcome = 'open';
 
         if ($tab === 'pms_review') {
             $this->requireGoalPermission('pms_review_guard');
@@ -191,23 +192,48 @@ class GoalLoanCaseController extends Controller
                     });
             });
         };
-        // PMS Review: open cycle + Verified / Rejected / Closed outcomes.
-        $applyPmsReviewFilter = function ($query) {
-            $query->where(function ($q) {
-                $q->where('status', 'PMS')
-                    ->orWhereHas(
-                        'pmsItems',
-                        fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::CASE_LIST_PMS_STATUSES)
-                    );
-            });
+        // PMS Review outcomes: open (default) | approved | rejected.
+        // Verified cases leave the default open list.
+        $pmsOutcome = strtolower(trim((string) $request->input('pms_outcome', 'open')));
+        if (! in_array($pmsOutcome, ['open', 'approved', 'rejected'], true)) {
+            $pmsOutcome = 'open';
+        }
+        $applyPmsOpenFilter = function ($query) {
+            $query->whereHas(
+                'pmsItems',
+                fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::OPEN_LIST_STATUSES)
+            );
+        };
+        $applyPmsApprovedFilter = function ($query) {
+            $query->whereHas('pmsItems', fn ($pms) => $pms->where('status', 'Verified'))
+                ->whereDoesntHave(
+                    'pmsItems',
+                    fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::OPEN_LIST_STATUSES)
+                );
+        };
+        $applyPmsRejectedFilter = function ($query) {
+            $query->whereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
+        };
+        $applyPmsReviewFilter = function ($query) use ($pmsOutcome, $applyPmsOpenFilter, $applyPmsApprovedFilter, $applyPmsRejectedFilter) {
+            if ($pmsOutcome === 'approved') {
+                $applyPmsApprovedFilter($query);
+            } elseif ($pmsOutcome === 'rejected') {
+                $applyPmsRejectedFilter($query);
+            } else {
+                $applyPmsOpenFilter($query);
+            }
         };
 
         $pendingApprovalKpi = clone $kpiBase;
         $applyPendingApprovalFilter($pendingApprovalKpi);
         $rejectedKpi = clone $kpiBase;
         $applyRejectedFilter($rejectedKpi);
-        $pmsReviewKpi = clone $kpiBase;
-        $applyPmsReviewFilter($pmsReviewKpi);
+        $pmsOpenKpi = clone $kpiBase;
+        $applyPmsOpenFilter($pmsOpenKpi);
+        $pmsApprovedKpi = clone $kpiBase;
+        $applyPmsApprovedFilter($pmsApprovedKpi);
+        $pmsRejectedKpi = clone $kpiBase;
+        $applyPmsRejectedFilter($pmsRejectedKpi);
 
         $kpis = [
             'total' => (clone $kpiBase)->count(),
@@ -215,9 +241,9 @@ class GoalLoanCaseController extends Controller
             'pending_approval' => $pendingApprovalKpi->count(),
             'sanctioned' => (clone $kpiBase)->where('status', 'Sanctioned')->count(),
             'disbursed' => (clone $kpiBase)->where('status', 'Disbursed')->count(),
-            'pms_review' => $pmsReviewKpi->count(),
-            'pms_approved' => (clone $kpiBase)->whereHas('pmsItems', fn ($p) => $p->where('status', 'Verified'))->count(),
-            'pms_rejected' => (clone $kpiBase)->whereHas('pmsItems', fn ($p) => $p->where('status', 'Rejected'))->count(),
+            'pms_review' => $pmsOpenKpi->count(),
+            'pms_approved' => $pmsApprovedKpi->count(),
+            'pms_rejected' => $pmsRejectedKpi->count(),
             'rejected' => $rejectedKpi->count(),
             'closed' => $closedKpiCount,
             'total_trend_pct' => $trendPct,
@@ -447,7 +473,8 @@ class GoalLoanCaseController extends Controller
             'moduleKpis',
             'caseModuleStats',
             'hideBranchFilter',
-            'showPendingReviewTab'
+            'showPendingReviewTab',
+            'pmsOutcome'
         ));
     }
 
@@ -500,13 +527,21 @@ class GoalLoanCaseController extends Controller
             } elseif ($tab === 'disbursed') {
                 $baseQuery->where('status', 'Disbursed');
             } elseif ($tab === 'pms_review') {
-                $baseQuery->where(function ($q) {
-                    $q->where('status', 'PMS')
-                        ->orWhereHas(
+                $pmsOutcomeExport = strtolower(trim((string) $request->input('pms_outcome', 'open')));
+                if ($pmsOutcomeExport === 'approved') {
+                    $baseQuery->whereHas('pmsItems', fn ($pms) => $pms->where('status', 'Verified'))
+                        ->whereDoesntHave(
                             'pmsItems',
-                            fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::CASE_LIST_PMS_STATUSES)
+                            fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::OPEN_LIST_STATUSES)
                         );
-                });
+                } elseif ($pmsOutcomeExport === 'rejected') {
+                    $baseQuery->whereHas('pmsItems', fn ($pms) => $pms->where('status', 'Rejected'));
+                } else {
+                    $baseQuery->whereHas(
+                        'pmsItems',
+                        fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::OPEN_LIST_STATUSES)
+                    );
+                }
             } elseif ($tab === 'rejected') {
                 $baseQuery->where(function ($q) {
                     $q->where('status', 'Rejected')

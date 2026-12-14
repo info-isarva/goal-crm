@@ -30,13 +30,11 @@ class GoalCaseReviewCountService
         }
         $base->journeyActive();
 
-        $pmsReview = (clone $base)->where(function ($q) {
-            $q->where('status', 'PMS')
-                ->orWhereHas(
-                    'pmsItems',
-                    fn ($pms) => $pms->whereIn('status', GoalPmsItem::CASE_LIST_PMS_STATUSES)
-                );
-        })->count();
+        // Sidebar badge = open PMS cycle only (Verified cases leave this queue).
+        $pmsReview = (clone $base)->whereHas(
+            'pmsItems',
+            fn ($pms) => $pms->whereIn('status', GoalPmsItem::OPEN_LIST_STATUSES)
+        )->count();
 
         $accountsReview = (clone $base)->whereHas('accountsItems')->count();
 

@@ -945,26 +945,27 @@
                 </div>
             </div>
         @elseif($tab === 'pms_review')
+            @php $pmsOutcome = $pmsOutcome ?? 'open'; @endphp
             <div class="col-6 col-md-4">
-                <div class="stat-tile tone-amber is-active">
+                <a class="stat-tile tone-amber {{ $pmsOutcome === 'open' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', array_merge($tabQuery('pms_review'), ['pms_outcome' => 'open'])) }}">
                     <span class="stat-icon"><i class="bi bi-shield-check"></i></span>
                     <div class="stat-meta"><p class="stat-label">PMS Review</p><span class="stat-chip">Open cycle</span></div>
                     <div class="stat-value">{{ number_format($kpis['pms_review'] ?? 0) }}</div>
-                </div>
+                </a>
             </div>
             <div class="col-6 col-md-4">
-                <div class="stat-tile tone-green">
+                <a class="stat-tile tone-green {{ $pmsOutcome === 'approved' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', array_merge($tabQuery('pms_review'), ['pms_outcome' => 'approved'])) }}">
                     <span class="stat-icon"><i class="bi bi-check2-circle"></i></span>
                     <div class="stat-meta"><p class="stat-label">Approved</p><span class="stat-chip">PMS Verified</span></div>
                     <div class="stat-value">{{ number_format($kpis['pms_approved'] ?? 0) }}</div>
-                </div>
+                </a>
             </div>
             <div class="col-6 col-md-4">
-                <div class="stat-tile tone-red">
+                <a class="stat-tile tone-red {{ $pmsOutcome === 'rejected' ? 'is-active' : '' }}" href="{{ route('goal.cases.index', array_merge($tabQuery('pms_review'), ['pms_outcome' => 'rejected'])) }}">
                     <span class="stat-icon"><i class="bi bi-x-circle"></i></span>
                     <div class="stat-meta"><p class="stat-label">Rejected</p><span class="stat-chip">PMS Rejected</span></div>
                     <div class="stat-value">{{ number_format($kpis['pms_rejected'] ?? 0) }}</div>
-                </div>
+                </a>
             </div>
         @elseif($tab === 'accounts_review')
             <div class="col-12 col-md-4 col-lg-3">
@@ -1156,7 +1157,13 @@
                         @elseif(($tab ?? '') === 'pending_approval')
                             — recommendations awaiting BM or Cluster review
                         @elseif(($tab ?? '') === 'pms_review')
-                            — PMS in progress, approved, or rejected
+                            @if(($pmsOutcome ?? 'open') === 'approved')
+                                — PMS verified (moved out of open cycle)
+                            @elseif(($pmsOutcome ?? 'open') === 'rejected')
+                                — PMS rejected
+                            @else
+                                — open PMS cycle only (verified cases leave this list)
+                            @endif
                         @elseif(($tab ?? '') === 'rejected')
                             — case rejected or recommendation rejected
                         @endif

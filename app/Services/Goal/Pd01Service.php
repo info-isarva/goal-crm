@@ -94,6 +94,8 @@ class Pd01Service
             $payoutRate = (float) config('goal.payout_rate', 0.00875);
             $revenueAmount = round(((float) $disbursement->amount) * $revenueRate, 2);
 
+            // Provisional estimate only — stays pending until PMS is Verified.
+            // Revenue target "Achieved" uses pay-in / revenue-split amounts, not this estimate.
             if (! $disbursement->revenueEntry) {
                 GoalRevenueEntry::create([
                     'goal_loan_case_id' => $case->id,
@@ -102,11 +104,11 @@ class Pd01Service
                     'attributed_user_id' => $case->owner_id,
                     'goal_org_unit_id' => $case->goal_org_unit_id,
                     'entry_type' => GoalRevenueEntry::TYPE_RECOGNIZED,
-                    'status' => GoalRevenueEntry::STATUS_POSTED,
-                    'posted_at' => now(),
+                    'status' => GoalRevenueEntry::STATUS_PENDING,
+                    'posted_at' => null,
                     'created_by' => $actor->id,
                     'note' => 'REV-01 at verified disbursement',
-                    'reason' => 'Revenue credited on verified disbursement',
+                    'reason' => 'Provisional revenue estimate — pending PMS verification',
                 ]);
             }
 
@@ -156,12 +158,8 @@ class Pd01Service
                 ]);
             }
 
-            $this->syncTargetActuals(
-                $case,
-                (float) $disbursement->amount,
-                $revenueAmount,
-                optional($disbursement->disbursed_on)->format('Y-m') ?: now()->format('Y-m')
-            );
+            // Do NOT credit GoalTarget.actual here — case is still entering PMS / Accounts.
+            // Revenue Achieved is posted from taxable pay-in revenue split; disbursement Achieved on PMS Verified.
 
             GoalCaseAudit::record($case, 'disbursement', 'Disbursement verified', $actor, [
                 'to' => (string) $disbursement->amount,
@@ -258,6 +256,36 @@ class Pd01Service
             $payout->status = ($pmsOk && $accountsOk && $payinOk && $bmReleasedOk) ? 'Eligible' : 'On Hold';
             $payout->save();
         }
+    }
+
+    /**
+     * After PMS Verified: post provisional REV-01 to the ledger and credit disbursement targets only.
+     * Revenue Achieved stays tied to Accounts pay-in / revenue-split (excludes REV-01 estimates).
+     */
+    public function recognizeRevenueAfterPmsVerified(GoalPmsItem $item, User $actor): void
+    {
+        $case = $item->loanCase;
+        $disbursement = $item->disbursement;
+        if (! $case || ! $disbursement) {
+            return;
+        }
+
+        $entry = GoalRevenueEntry::query()
+            ->where('goal_disbursement_id', $disbursement->id)
+            ->where('note', 'like', 'REV-01%')
+            ->latest('id')
+            ->first();
+
+        if ($entry && (string) $entry->status === GoalRevenueEntry::STATUS_PENDING) {
+            $entry->status = GoalRevenueEntry::STATUS_POSTED;
+            $entry->posted_at = now();
+            $entry->reason = 'Provisional revenue estimate posted after PMS verification';
+            $entry->save();
+        }
+
+        $period = optional($disbursement->disbursed_on)->format('Y-m') ?: now()->format('Y-m');
+        // Revenue amount 0 — do not inflate Achieved from the 0.35% estimate; pay-in split will credit revenue.
+        $this->syncTargetActuals($case, (float) $disbursement->amount, 0.0, $period);
     }
 
     /**

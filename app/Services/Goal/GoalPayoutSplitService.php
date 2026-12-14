@@ -480,6 +480,10 @@ class GoalPayoutSplitService
             $entries = GoalRevenueEntry::query()
                 ->where('attributed_user_id', $uid)
                 ->whereIn('status', [GoalRevenueEntry::STATUS_POSTED, GoalRevenueEntry::STATUS_APPROVED])
+                // Exclude provisional REV-01 estimates — Achieved counts taxable pay-in / team splits only.
+                ->where(function ($q) {
+                    $q->whereNull('note')->orWhere('note', 'not like', 'REV-01%');
+                })
                 ->get();
 
             foreach ($entries as $entry) {
@@ -543,6 +547,9 @@ class GoalPayoutSplitService
             $entries = GoalRevenueEntry::query()
                 ->whereIn('goal_org_unit_id', $scopeOrgIds)
                 ->whereIn('status', [GoalRevenueEntry::STATUS_POSTED, GoalRevenueEntry::STATUS_APPROVED])
+                ->where(function ($q) {
+                    $q->whereNull('note')->orWhere('note', 'not like', 'REV-01%');
+                })
                 ->get();
 
             foreach ($entries as $entry) {

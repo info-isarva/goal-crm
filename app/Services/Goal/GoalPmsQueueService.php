@@ -378,6 +378,9 @@ class GoalPmsQueueService
             $case = $item->loanCase;
             if ($case && $result === 'Verified') {
                 $pd01->refreshPayoutEligibility($case);
+                // Post provisional REV-01 to ledger after PMS approval (still excluded from revenue Achieved;
+                // revenue Achieved comes from Accounts pay-in / revenue split).
+                $pd01->recognizeRevenueAfterPmsVerified($item->fresh(), $actor);
             }
 
             $activity = match ($result) {
