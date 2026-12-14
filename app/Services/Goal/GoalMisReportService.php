@@ -1302,12 +1302,8 @@ class GoalMisReportService
 
     protected function targetVsAchievement(User $user, array $scopeIds, array $range, array $filters): array
     {
-        // Keep Achieved aligned with posted revenue ledger before rendering.
-        try {
-            app(GoalPayoutSplitService::class)->recomputeRevenueTargetActuals();
-        } catch (\Throwable) {
-            // Report still renders from stored actuals.
-        }
+        // Achieved comes from stored GoalTarget.actual (updated when splits post / sync command).
+        // Do not recompute on every MIS page load — that can blank the report under load.
 
         $startYm = $range['start']->format('Y-m');
         $endYm = $range['end']->format('Y-m');
