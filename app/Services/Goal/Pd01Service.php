@@ -274,25 +274,44 @@ class Pd01Service
             }
         }
 
-        $targets = GoalTarget::query()
-            ->where('period', $period)
-            ->where('status', 'Approved')
-            ->where(function ($q) use ($case, $orgIds) {
-                $q->where(function ($inner) use ($case) {
-                    if ($case->owner_id) {
-                        $inner->where('user_id', $case->owner_id)->whereNull('goal_org_unit_id');
-                    } else {
-                        $inner->whereRaw('0 = 1');
-                    }
-                })->orWhere(function ($inner) use ($orgIds) {
-                    if ($orgIds !== []) {
-                        $inner->whereIn('goal_org_unit_id', $orgIds)->whereNull('user_id');
-                    } else {
-                        $inner->whereRaw('0 = 1');
-                    }
-                });
-            })
-            ->get();
+        $periodCandidates = [$period];
+        try {
+            $cursor = \Carbon\Carbon::createFromFormat('Y-m', $period)->startOfMonth();
+            $periodCandidates[] = $cursor->copy()->addMonthNoOverflow()->format('Y-m');
+            $periodCandidates[] = $cursor->copy()->subMonthNoOverflow()->format('Y-m');
+        } catch (\Throwable) {
+            // keep exact period only
+        }
+        $periodCandidates = array_values(array_unique($periodCandidates));
+
+        $ownerScope = function ($q) use ($case, $orgIds) {
+            $q->where(function ($inner) use ($case) {
+                if ($case->owner_id) {
+                    $inner->where('user_id', $case->owner_id)->whereNull('goal_org_unit_id');
+                } else {
+                    $inner->whereRaw('0 = 1');
+                }
+            })->orWhere(function ($inner) use ($orgIds) {
+                if ($orgIds !== []) {
+                    $inner->whereIn('goal_org_unit_id', $orgIds)->whereNull('user_id');
+                } else {
+                    $inner->whereRaw('0 = 1');
+                }
+            });
+        };
+
+        $targets = collect();
+        foreach ($periodCandidates as $p) {
+            $found = GoalTarget::query()
+                ->where('period', $p)
+                ->whereIn('status', [GoalTarget::STATUS_APPROVED, GoalTarget::STATUS_LOCKED])
+                ->where($ownerScope)
+                ->get();
+            if ($found->isNotEmpty()) {
+                $targets = $found;
+                break;
+            }
+        }
 
         foreach ($targets as $target) {
             $add = match ($target->metric) {
@@ -306,6 +325,15 @@ class Pd01Service
             $target->actual = round((float) $target->actual + $add, 2);
             $target->recalculateClosingShortfall();
             $target->save();
+        }
+
+        // Keep revenue actuals aligned with posted ledger entries (avoids period-mismatch zeros in MIS).
+        if ($case->owner_id || $orgIds !== []) {
+            app(GoalPayoutSplitService::class)->recomputeRevenueTargetActuals(
+                $case->owner_id ? [(int) $case->owner_id] : [],
+                $orgIds,
+                $period
+            );
         }
     }
 

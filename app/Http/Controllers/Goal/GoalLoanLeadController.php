@@ -140,7 +140,6 @@ class GoalLoanLeadController extends Controller
             ->active()
             ->get(['id', 'name', 'creates_lead', 'maps_to_lead_type']);
 
-        // Create Lead for all Loan Leads users except VRM (VRM creates from VRM Calling).
         $canCreate = $this->userCanCreateLead();
         $canManage = auth()->user()->hasCrmPermission('view_leads_guard');
         $canAllocate = auth()->user()->hasCrmPermission('bm_allocation_guard');
@@ -295,11 +294,26 @@ class GoalLoanLeadController extends Controller
             );
         }
 
+        $returnToVrm = $request->input('return_to') === 'vrm';
+
         if ($request->boolean('save_and_new')) {
+            if ($returnToVrm) {
+                return redirect()
+                    ->route('goal.vrm.index', ['create_lead' => 1])
+                    ->with('success', 'Lead created.')
+                    ->with('reopen_create_lead', true);
+            }
+
             return redirect()
                 ->route('goal.leads.index', ['create' => 1])
                 ->with('success', 'Lead created.')
                 ->with('reopen_create_lead', true);
+        }
+
+        if ($returnToVrm) {
+            return redirect()
+                ->route('goal.vrm.index')
+                ->with('success', 'Lead created.');
         }
 
         return redirect()
@@ -911,8 +925,9 @@ class GoalLoanLeadController extends Controller
     }
 
     /**
-     * Create Lead on Loan Leads — all roles that can open this page, except VRM.
-     * VRM creates leads from VRM Calling / dispositions.
+     * Standalone Create Lead (Lead Register / Create Lead modal).
+     * VRM: only when create_lead_guard or channel_lead_guard is explicitly granted
+     * (default VRM package has neither — they create leads via Log Call dispositions).
      */
     protected function userCanCreateLead(): bool
     {
@@ -921,11 +936,13 @@ class GoalLoanLeadController extends Controller
             return false;
         }
 
-        $roleKey = app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($user);
-        if ($roleKey === 'vrm'
-            || (int) ($user->crm_role_type ?? -1) === 9
-            || strtolower((string) ($user->job_role ?? '')) === 'vrm') {
-            return false;
+        $isVrm = (int) ($user->crm_role_type ?? -1) === 9
+            || strtolower((string) ($user->job_role ?? '')) === 'vrm'
+            || app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($user) === 'vrm';
+
+        if ($isVrm) {
+            return $user->hasCrmPermission('create_lead_guard')
+                || $user->hasCrmPermission('channel_lead_guard');
         }
 
         return $user->isSuperAdmin()

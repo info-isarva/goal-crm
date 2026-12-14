@@ -184,12 +184,23 @@ class GoalRevenueSplitController extends Controller
         $item->save();
 
         $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
-        $payinAmt = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0);
+        $payinAmt = (float) (
+            $item->payinReceipts()->sum('amount')
+            ?: $item->invoice_taxable_amount
+            ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0)
+        );
         $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: 0);
         $netPool = max(0.0, round($payinAmt - $payoutPaid, 2));
 
         if ($netPool > 0) {
             $this->splitService->recordNoPayoutTeamRevenues($item, $user, $netPool);
+        } else {
+            // Still refresh target actuals from any existing posted split entries.
+            $this->splitService->recomputeRevenueTargetActuals(
+                [],
+                $case->goal_org_unit_id ? [(int) $case->goal_org_unit_id] : [],
+                now()->format('Y-m')
+            );
         }
 
         return redirect()

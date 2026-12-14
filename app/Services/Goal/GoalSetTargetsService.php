@@ -223,7 +223,7 @@ class GoalSetTargetsService
 
     public function defaultPeriod(): string
     {
-        return now()->startOfMonth()->addMonth()->format('Y-m');
+        return now()->startOfMonth()->format('Y-m');
     }
 
     public function previousPeriod(string $period): string

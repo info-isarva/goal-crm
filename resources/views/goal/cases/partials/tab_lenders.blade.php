@@ -27,7 +27,7 @@
         <span class="cw-reco-bank-approved-ico" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
         <div class="min-w-0 flex-1">
             <div class="cw-reco-bank-approved-heading">
-                Approved BM Recommendation
+                Approved Recommendation
                 <span class="cw-reco-status is-approved">Approved</span>
             </div>
             <div class="cw-reco-bank-approved-sub">

@@ -2385,8 +2385,8 @@ body.sidebar-collapsed .goal-set-targets-footer {
 
     function inputHtml(n, cls, value, disabled, label) {
         const raw = Number(value || 0);
-        // Keep plain number in the field (no commas) so typing stays stable
-        const shown = Number.isFinite(raw) ? String(raw) : '0';
+        // Display with Indian comma grouping; sanitizeDecimal strips commas for math/submit
+        const shown = Number.isFinite(raw) ? fmt(raw) : '0';
         return `<span class="st-input-wrap ${disabled ? 'is-disabled' : ''}">
             <span class="cur" aria-hidden="true">₹</span>
             <input type="text" class="st-input-num ${cls}" inputmode="decimal" autocomplete="off"
@@ -3440,6 +3440,13 @@ body.sidebar-collapsed .goal-set-targets-footer {
         flash(msg, 'warn');
     }
 
+    function onTargetFocus(e) {
+        const el = e.target;
+        if (!el.classList.contains('st-set') && !el.classList.contains('st-owner')) return;
+        // Strip commas while editing; state/submit always use numeric values
+        sanitizeDecimal(el);
+    }
+
     function onTargetInput(e) {
         const el = e.target;
         if (!el.classList.contains('st-set') && !el.classList.contains('st-owner')) return;
@@ -3464,7 +3471,7 @@ body.sidebar-collapsed .goal-set-targets-footer {
                 if (Number(node.owner_target || 0) > maxOwner) {
                     node.owner_target = maxOwner;
                     document.querySelectorAll(`input.st-owner[data-id="${id}"]`).forEach((ownerInput) => {
-                        if (document.activeElement !== ownerInput) ownerInput.value = String(maxOwner);
+                        if (document.activeElement !== ownerInput) ownerInput.value = fmt(maxOwner);
                     });
                 }
             }
@@ -3496,7 +3503,7 @@ body.sidebar-collapsed .goal-set-targets-footer {
         if (!el.classList.contains('st-set') && !el.classList.contains('st-owner')) return;
         const num = sanitizeDecimal(el);
         if (num === null) return;
-        el.value = String(num);
+        el.value = fmt(num);
     }
 
     function positionActionMenu(toggle, menu) {
@@ -3614,10 +3621,12 @@ body.sidebar-collapsed .goal-set-targets-footer {
     }
 
     $('stTreeBody').addEventListener('input', onTargetInput);
+    $('stTreeBody').addEventListener('focus', onTargetFocus, true);
     $('stTreeBody').addEventListener('blur', onTargetBlur, true);
     const stMobileListEl = $('stMobileList');
     if (stMobileListEl) {
         stMobileListEl.addEventListener('input', onTargetInput);
+        stMobileListEl.addEventListener('focus', onTargetFocus, true);
         stMobileListEl.addEventListener('blur', onTargetBlur, true);
     }
 

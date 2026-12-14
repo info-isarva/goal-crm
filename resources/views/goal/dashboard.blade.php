@@ -149,6 +149,16 @@
     text-decoration:none;color:var(--kpi-link);position:relative;z-index:2;
 }
 .gd-page .metric-link:hover{color:#0f3fb8;text-decoration:none}
+.gd-page .metric-card.is-static{
+    cursor:default;text-decoration:none;color:inherit;
+}
+.gd-page .metric-card.is-static:hover{
+    transform:none;box-shadow:0 3px 10px rgba(23,32,51,.05);
+}
+.gd-page .metric-card.is-static .metric-link{display:none}
+.gd-page .metric-card.is-static .metric-label{
+    white-space:normal;overflow:visible;text-overflow:unset;max-width:78%;line-height:1.2;
+}
 /* Soft decorative wave — bottom-right corner only (reference) */
 .gd-page .metric-wave{
     position:absolute;
@@ -223,8 +233,18 @@
 .gd-page .target-amounts{text-align:right}
 .gd-page .target-amounts .ach{font-size:1.05rem;font-weight:800;color:#0f172a}
 .gd-page .target-amounts .rem{font-size:.86rem;font-weight:700;color:#c2410c;margin-top:.2rem}
-.gd-page .prog{height:10px;background:#eef2f7;border-radius:999px;overflow:hidden}
-.gd-page .prog>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7c3aed 0%,var(--theme-primary) 100%)}
+.gd-page .prog{height:10px;background:#eef2f7;border-radius:999px;overflow:hidden;display:flex}
+.gd-page .prog>span{display:block;height:100%;min-width:0}
+.gd-page .prog>.seg-ach{background:linear-gradient(90deg,#16a34a 0%,#22c55e 100%)}
+.gd-page .prog>.seg-pend{background:linear-gradient(90deg,#fb923c 0%,#c2410c 100%)}
+.gd-page .prog>.seg-ach:first-child{border-radius:999px 0 0 999px}
+.gd-page .prog>.seg-pend:last-child{border-radius:0 999px 999px 0}
+.gd-page .prog>span:only-child{border-radius:999px}
+.gd-page .prog-legend{display:flex;flex-wrap:wrap;gap:.55rem 1rem;margin-top:.35rem}
+.gd-page .prog-legend span{display:inline-flex;align-items:center;gap:.35rem;font-size:.68rem;font-weight:600;color:#64748b}
+.gd-page .prog-legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.gd-page .prog-legend .lg-ach{background:#16a34a}
+.gd-page .prog-legend .lg-pend{background:#c2410c}
 .gd-page .snap-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem;margin-top:auto}
 .gd-page .snap-stat{
     background:#f8fafc;border:1px solid #eef2f7;border-radius:12px;padding:.7rem .65rem;
@@ -234,18 +254,70 @@
     width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
     color:#fff;font-size:.78rem;flex-shrink:0;
 }
-.gd-page .snap-stat .ico.g{background:#16a34a}.gd-page .snap-stat .ico.b{background:var(--theme-primary)}.gd-page .snap-stat .ico.p{background:#7c3aed}
+.gd-page .snap-stat .ico.g{background:#16a34a}.gd-page .snap-stat .ico.b{background:var(--theme-primary)}.gd-page .snap-stat .ico.p{background:#7c3aed}.gd-page .snap-stat .ico.o{background:#c2410c}
 .gd-page .snap-stat .n{font-size:.88rem;font-weight:800;color:#0f172a;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gd-page .snap-stat .l{font-size:.68rem;font-weight:600;color:#64748b;margin-top:.1rem}
+/* Revenue target — compact hero + metric pills */
+.gd-page .rt-card{display:flex;flex-direction:column;gap:.7rem}
+.gd-page .rt-hero{
+    display:grid;grid-template-columns:76px minmax(0,1fr);gap:.75rem;align-items:center;
+}
+.gd-page .rt-ring{
+    --rt-pct:0;
+    width:76px;height:76px;border-radius:50%;flex-shrink:0;
+    background:conic-gradient(#16a34a 0 calc(var(--rt-pct) * 1%), #fdba74 calc(var(--rt-pct) * 1%) 100%);
+    display:grid;place-items:center;position:relative;
+}
+.gd-page .rt-ring::before{
+    content:"";position:absolute;inset:9px;border-radius:50%;background:#fff;
+    box-shadow:inset 0 0 0 1px #f1f5f9;
+}
+.gd-page .rt-ring-core{
+    position:relative;z-index:1;text-align:center;line-height:1.05;
+}
+.gd-page .rt-ring-core strong{display:block;font-size:.95rem;font-weight:800;color:#0f172a;letter-spacing:-.02em}
+.gd-page .rt-ring-core span{display:block;font-size:.58rem;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:.12rem}
+.gd-page .rt-hero-copy{min-width:0}
+.gd-page .rt-hero-copy .rt-label{font-size:.68rem;font-weight:700;color:#64748b;margin:0 0 .2rem}
+.gd-page .rt-hero-copy .rt-ach{font-size:1.05rem;font-weight:800;color:#0f172a;line-height:1.15;margin:0}
+.gd-page .rt-hero-copy .rt-left{font-size:.75rem;font-weight:700;color:#c2410c;margin:.2rem 0 0}
+.gd-page .rt-metrics{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;
+}
+.gd-page .rt-metric{
+    background:#f8fafc;border:1px solid #eef2f7;border-radius:10px;padding:.45rem .4rem .4rem;text-align:center;min-width:0;
+}
+.gd-page .rt-metric .v{
+    font-size:.72rem;font-weight:800;color:#0f172a;line-height:1.15;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.gd-page .rt-metric .k{font-size:.58rem;font-weight:700;color:#64748b;margin-top:.18rem;letter-spacing:.01em}
+.gd-page .rt-metric.is-ach .v{color:#15803d}
+.gd-page .rt-metric.is-pend .v{color:#c2410c}
+.gd-page .rt-metric.is-tgt .v{color:#6d28d9}
+@media (max-width: 380px){
+    .gd-page .rt-hero{grid-template-columns:64px minmax(0,1fr);gap:.55rem}
+    .gd-page .rt-ring{width:64px;height:64px}
+    .gd-page .rt-ring::before{inset:8px}
+    .gd-page .rt-ring-core strong{font-size:.82rem}
+    .gd-page .rt-metrics{gap:.3rem}
+    .gd-page .rt-metric .v{font-size:.66rem}
+}
 
-/* Right rail — Quick Actions then Verification SLA */
+/* Right rail — Quick Actions then target */
 .gd-page .gd-rail{position:sticky;top:1rem;display:flex;flex-direction:column;gap:.85rem}
-.gd-page .gd-rail .target-pct{font-size:1.65rem}
-.gd-page .gd-rail .target-pct span{font-size:.78rem}
-.gd-page .gd-rail .target-amounts .ach{font-size:.95rem}
-.gd-page .gd-rail .target-amounts .rem{font-size:.78rem}
-.gd-page .gd-rail .snap-stats{grid-template-columns:1fr;gap:.45rem}
-.gd-page .gd-rail .snap-stat{padding:.55rem .6rem}
+.gd-page .gd-rail .panel.is-compact .panel-h{padding:.65rem .8rem .5rem}
+.gd-page .gd-rail .panel.is-compact .panel-b{padding:.55rem .75rem .7rem}
+.gd-page .gd-rail .target-block{gap:.55rem}
+.gd-page .gd-rail .target-pct{font-size:1.25rem}
+.gd-page .gd-rail .target-pct span{font-size:.68rem;margin-left:.2rem}
+.gd-page .gd-rail .target-amounts .ach{font-size:.82rem}
+.gd-page .gd-rail .target-amounts .rem{font-size:.68rem;margin-top:.1rem}
+.gd-page .gd-rail .snap-stats{grid-template-columns:1fr;gap:.3rem}
+.gd-page .gd-rail .snap-stat{padding:.35rem .45rem;border-radius:8px;gap:.4rem}
+.gd-page .gd-rail .snap-stat .ico{width:22px;height:22px;font-size:.65rem}
+.gd-page .gd-rail .snap-stat .n{font-size:.74rem}
+.gd-page .gd-rail .snap-stat .l{font-size:.6rem;margin-top:0}
 .gd-page .qa-grid{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;align-content:start;
 }
@@ -484,6 +556,8 @@
                 ? ['href' => route('goal.pms.index', ['tab' => 'verified']), 'icon' => 'bi-check2-circle', 'label' => 'Verified'] : null,
         ]))
         : array_values(array_filter([
+            $canDash('vrm_calling_guard')
+                ? ['href' => route('goal.vrm.index', ['tab' => 'calls']), 'icon' => 'bi-telephone-forward', 'label' => 'Call Logs'] : null,
             ($canDash('view_leads_guard') || $canDash('create_lead_guard') || $canDash('channel_lead_guard') || $canDash('vrm_calling_guard'))
                 ? ['href' => route('goal.leads.index'), 'icon' => 'bi-people', 'label' => 'Leads'] : null,
             $canDash('bm_allocation_guard')
@@ -594,9 +668,16 @@ SVG;
             {{-- KPI metric cards — compact 4-up on desktop --}}
             <div class="row g-2 mb-3">
                 @foreach($dash['kpis'] as $kpi)
-                    @php $tone = $kpi['tone'] ?? 'blue'; @endphp
+                    @php
+                        $tone = $kpi['tone'] ?? 'blue';
+                        $hasLink = filled($kpi['link'] ?? null);
+                    @endphp
                     <div class="col-6 col-lg-3">
-                        <a href="{{ $kpi['link'] }}" class="metric-card {{ $toneCard($tone) }}">
+                        @if($hasLink)
+                            <a href="{{ $kpi['link'] }}" class="metric-card {{ $toneCard($tone) }}">
+                        @else
+                            <div class="metric-card {{ $toneCard($tone) }} is-static">
+                        @endif
                             <div class="metric-head">
                                 <span class="metric-icon" aria-hidden="true"><i class="{{ $faIcon($kpi['icon'] ?? '') }}"></i></span>
                                 <h6 class="metric-label">{{ $kpi['label'] }}</h6>
@@ -604,13 +685,41 @@ SVG;
                             <div class="metric-body">
                                 <p class="metric-value">{{ $kpi['value'] }}</p>
                                 <p class="metric-trend">{{ $kpi['trend'] }}</p>
-                                <span class="metric-link">{{ $kpi['link_text'] }}</span>
+                                @if($hasLink)
+                                    <span class="metric-link">{{ $kpi['link_text'] }}</span>
+                                @endif
                             </div>
                             <div class="metric-wave" aria-hidden="true">{!! $wave !!}</div>
-                        </a>
+                        @if($hasLink)
+                            </a>
+                        @else
+                            </div>
+                        @endif
                     </div>
                 @endforeach
             </div>
+
+            @if(!empty($dash['kpis_pipeline']))
+                <p class="section-label">Pipeline from your leads</p>
+                <div class="row g-2 mb-3">
+                    @foreach($dash['kpis_pipeline'] as $kpi)
+                        @php $tone = $kpi['tone'] ?? 'blue'; @endphp
+                        <div class="col-6 col-lg-3">
+                            <div class="metric-card {{ $toneCard($tone) }} is-static">
+                                <div class="metric-head">
+                                    <span class="metric-icon" aria-hidden="true"><i class="{{ $faIcon($kpi['icon'] ?? '') }}"></i></span>
+                                    <h6 class="metric-label">{{ $kpi['label'] }}</h6>
+                                </div>
+                                <div class="metric-body">
+                                    <p class="metric-value">{{ $kpi['value'] }}</p>
+                                    <p class="metric-trend">{{ $kpi['trend'] }}</p>
+                                </div>
+                                <div class="metric-wave" aria-hidden="true">{!! $wave !!}</div>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
 
             {{-- Needs attention --}}
             @if(!empty($dash['attention']))
@@ -801,9 +910,40 @@ SVG;
                                 <p class="sub">{{ $dash['target']['subtitle'] }}</p>
                             </div>
                         </div>
-                        <a href="{{ $dashIsPms ? route('goal.pms.index') : route('goal.analytics') }}" class="view-all">Details →</a>
+                        <a href="{{ $dashIsPms ? route('goal.pms.index') : (($canDash('view_targets_guard') || $canDash('manage_targets_guard')) ? route('goal.targets.index') : route('goal.analytics')) }}" class="view-all">Details →</a>
                     </div>
                     <div class="panel-b">
+                        @if(($dash['target']['unit'] ?? 'money') === 'money')
+                        <div class="rt-card">
+                            <div class="rt-hero">
+                                <div class="rt-ring" style="--rt-pct: {{ $targetPct }};" title="{{ $targetPct }}% achieved" aria-hidden="true">
+                                    <div class="rt-ring-core">
+                                        <strong>{{ $targetPct }}%</strong>
+                                        <span>done</span>
+                                    </div>
+                                </div>
+                                <div class="rt-hero-copy">
+                                    <p class="rt-label">This period progress</p>
+                                    <p class="rt-ach">{{ $fmtTarget($dash['target']['actual']) }} achieved</p>
+                                    <p class="rt-left">{{ $fmtTarget($dash['target']['remaining']) }} pending</p>
+                                </div>
+                            </div>
+                            <div class="rt-metrics">
+                                <div class="rt-metric is-tgt">
+                                    <div class="v">{{ $fmtTarget($dash['target']['effective']) }}</div>
+                                    <div class="k">Target Revenue</div>
+                                </div>
+                                <div class="rt-metric is-ach">
+                                    <div class="v">{{ $fmtTarget($dash['target']['actual']) }}</div>
+                                    <div class="k">Achieved</div>
+                                </div>
+                                <div class="rt-metric is-pend">
+                                    <div class="v">{{ $fmtTarget($dash['target']['remaining']) }}</div>
+                                    <div class="k">Pending</div>
+                                </div>
+                            </div>
+                        </div>
+                        @else
                         <div class="target-block">
                             <div class="target-top">
                                 <div class="target-pct">{{ $targetPct }}%<span>achieved</span></div>
@@ -812,7 +952,11 @@ SVG;
                                     <div class="rem">{{ $fmtTarget($dash['target']['remaining']) }}{{ $targetLeftSuffix }}</div>
                                 </div>
                             </div>
-                            <div class="prog"><span style="width:{{ $targetPct }}%"></span></div>
+                            @php $pendingPct = max(0, 100 - $targetPct); @endphp
+                            <div class="prog" title="Achieved {{ $targetPct }}% · Pending {{ $pendingPct }}%">
+                                @if($targetPct > 0)<span class="seg-ach" style="width:{{ $targetPct }}%"></span>@endif
+                                @if($pendingPct > 0)<span class="seg-pend" style="width:{{ $pendingPct }}%"></span>@endif
+                            </div>
                             <div class="snap-stats">
                                 @forelse($targetSnap as $snap)
                                     <div class="snap-stat">
@@ -833,6 +977,7 @@ SVG;
                                 @endforelse
                             </div>
                         </div>
+                        @endif
                     </div>
                 </div>
             </div>

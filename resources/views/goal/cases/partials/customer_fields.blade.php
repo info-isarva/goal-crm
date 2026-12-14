@@ -664,7 +664,7 @@
                     </div>
                 </div>
                 <div>
-                    <label class="cw-label">Notes</label>
+                    <label class="cw-label">Note</label>
                     <textarea class="cw-textarea" name="collateral[notes]" rows="2"
                               maxlength="2000" placeholder="Enter collateral notes"
                               {{ $ro }}>{{ $col['notes'] ?? '' }}</textarea>

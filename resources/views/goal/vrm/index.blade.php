@@ -1796,7 +1796,17 @@ button.btn-quick-add-product:hover i {
 @php
     $callbacksDueCount = (int) ($callbacksDueCount ?? 0);
     $todayCount = (int) ($todayCount ?? 0);
-    $openModal = $errors->any() || request()->boolean('log_call') || session('reopen_log_call');
+    // Standalone Create Lead only when explicitly granted (not default VRM package).
+    $canCreateLead = auth()->user()->hasCrmPermission('create_lead_guard')
+        || auth()->user()->hasCrmPermission('channel_lead_guard');
+    $openCreateLeadModal = $canCreateLead && (
+        request()->boolean('create_lead')
+        || session('reopen_create_lead')
+        || ($errors->any() && old('return_to') === 'vrm')
+    );
+    $openModal = ! $openCreateLeadModal && (
+        $errors->any() || request()->boolean('log_call') || session('reopen_log_call')
+    );
     $seesTeamLogs = (bool) ($seesTeamLogs ?? false);
     $tableColCount = $seesTeamLogs ? 11 : 10;
     $dispClass = function ($d) {
@@ -1869,6 +1879,12 @@ button.btn-quick-add-product:hover i {
             <button type="button" class="btn btn-log-call" data-bs-toggle="modal" data-bs-target="#logCallModal">
                 <i class="bi bi-plus-lg"></i> Log Call
             </button>
+            @if($canCreateLead)
+            <button type="button" class="btn btn-log-call" data-bs-toggle="modal" data-bs-target="#createLeadModal"
+                    style="background:linear-gradient(135deg,#7c3aed,#6d28d9);box-shadow:0 8px 18px rgba(109,40,217,.28);">
+                <i class="bi bi-person-plus"></i> Create Lead
+            </button>
+            @endif
         </div>
     </div>
 
@@ -3066,6 +3082,18 @@ button.btn-quick-add-product:hover i {
 
 @include('goal.vrm.partials.call-detail-modal')
 @include('goal.vrm.partials.call-edit-modal')
+@include('goal.partials.create-lead-modal', [
+    'canCreateLead' => $canCreateLead,
+    'openCreateLeadModal' => $openCreateLeadModal,
+    'createLeadReturnTo' => 'vrm',
+    'defaultSource' => 'VRM',
+    'createDispositions' => $dispositions ?? collect(),
+    'createProducts' => $products ?? collect(),
+    'createBranches' => $branches ?? collect(),
+    'branchLocked' => !empty($branchLocked),
+    'branchChangeLocked' => !empty($branchLocked),
+    'defaultBranchId' => auth()->user()->goal_org_unit_id,
+])
 @if(!empty($canQuickAddDisposition))
 @include('goal.partials.quick-add-disposition')
 @endif

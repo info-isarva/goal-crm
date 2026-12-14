@@ -1032,36 +1032,6 @@ body.pms-drawer-open{overflow:hidden}
                 @endif
             </p>
         </div>
-        <div class="pd-hero-actions">
-            <a href="{{ route('goal.pms.index') }}" class="pd-link-btn">
-                <i class="bi bi-arrow-left"></i> Back to Queue
-            </a>
-            @if($case)
-                <a href="{{ route('goal.cases.show', $case) }}" class="pd-link-btn">
-                    <i class="bi bi-folder2-open"></i> Loan Case
-                </a>
-            @endif
-            <div class="pms-dd" id="pmsDownloadDd">
-                <button type="button" class="pd-link-btn" id="pmsDownloadBtn" aria-haspopup="true" aria-expanded="false">
-                    <i class="bi bi-download"></i> Download Case <i class="bi bi-chevron-down" style="font-size:.7rem"></i>
-                </button>
-                <div class="pms-dd-menu" role="menu">
-                    @if($templateUrl)
-                        <a href="{{ $templateUrl }}" role="menuitem"><i class="bi bi-file-earmark-excel"></i> Empty Excel Template</a>
-                    @else
-                        <span class="dd-off"><i class="bi bi-file-earmark-excel"></i> Template unavailable</span>
-                    @endif
-                    @if($hasReply)
-                        <a href="{{ $replyUrl }}" role="menuitem"><i class="bi bi-file-earmark-check"></i> Bank Reply Excel</a>
-                    @endif
-                </div>
-            </div>
-            @if($canMail)
-                <a href="#mail-bank" class="pd-link-btn primary" data-open-mail="1">
-                    <i class="bi bi-send"></i> {{ $mailSent ? 'Resend to Banker' : 'Send to Banker' }}
-                </a>
-            @endif
-        </div>
     </div>
 
     @if(session('success'))
@@ -1441,7 +1411,7 @@ body.pms-drawer-open{overflow:hidden}
                                         </div>
                                         <div class="reply-col msg">
                                             <div class="reply-field reply-msg-box">
-                                                <label class="form-label" for="bank_reply_message">Bank Message (Email Body)</label>
+                                                <label class="form-label" for="bank_reply_message">Remark</label>
                                                 <textarea name="bank_reply_message" id="bank_reply_message" maxlength="4000"
                                                           class="form-control @error('bank_reply_message') is-invalid @enderror"
                                                           placeholder="Disbursement confirmed. Please verify the details and update the status.">{{ old('bank_reply_message', $item->bank_reply_message) }}</textarea>

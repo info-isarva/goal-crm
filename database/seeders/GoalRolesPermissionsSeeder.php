@@ -237,8 +237,8 @@ class GoalRolesPermissionsSeeder extends Seeder
                 'manage_products_guard', 'manage_crm_product_category_guard', 'manage_crm_tax_guard',
                 'manage_dispositions_guard', 'manage_sources_guard', 'manage_purposes_guard', 'manage_banks_guard',
             ],
-            9 => [ // VRM — calling only; masters assigned separately if needed
-                'vrm_calling_guard', 'create_lead_guard', 'channel_lead_guard', 'view_leads_guard',
+            9 => [ // VRM — calling + lead register; Create Lead only if create_lead_guard granted later
+                'vrm_calling_guard', 'view_leads_guard',
             ],
             10 => [ // JSM — customer workspace yes; Banking via role A or BM case share B
                 'view_leads_guard', 'view_loan_cases_guard', 'pms_review_guard', 'accounts_review_guard', 'edit_case_workspace_guard',

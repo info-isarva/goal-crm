@@ -433,7 +433,10 @@ class GoalVrmController extends Controller
     public function calls(Request $request)
     {
         // All call-log features live on the main VRM Calling page now.
-        return redirect()->route('goal.vrm.index', $request->query());
+        return redirect()->route('goal.vrm.index', array_merge(
+            $request->query(),
+            ['tab' => 'calls']
+        ));
     }
 
     public function showCall(GoalVrmCallLog $log)
@@ -618,7 +621,8 @@ class GoalVrmController extends Controller
                 }
             }
         } elseif ($request->boolean('create_lead') && $canCreateLeadFromDisposition) {
-            $this->requireGoalPermission('create_lead_guard');
+            // Disposition → lead is part of VRM Calling (vrm_calling_guard already required).
+            // Standalone Create Lead modal is gated separately by create_lead_guard.
 
             $mobile = trim((string) ($data['mobile'] ?? ''));
             $name = trim((string) $data['customer_name']);
@@ -633,8 +637,7 @@ class GoalVrmController extends Controller
             if ($dup) {
                 return back()->withInput()->withErrors([
                     'mobile' => 'Possible duplicate lead '.$dup->ref_no.' ('.$dup->customer_name.'). Clear create-lead or use the existing record.',
-                ]);
-            }
+                ]);            }
 
             $leadType = $dispositionMaster
                 ? $dispositionMaster->resolveLeadType()
@@ -1123,7 +1126,7 @@ class GoalVrmController extends Controller
                 $assignedLead->save();
             }
         } elseif ($request->boolean('create_lead') && $canCreateLeadFromDisposition) {
-            $this->requireGoalPermission('create_lead_guard');
+            // Disposition → lead is part of VRM Calling (vrm_calling_guard already required).
 
             $mobile = trim((string) ($data['mobile'] ?? ''));
             $name = trim((string) $data['customer_name']);
@@ -1595,7 +1598,7 @@ class GoalVrmController extends Controller
      */
     protected function promoteCampaignContactToLead(GoalLoanLead $lead, array $data, ?GoalVrmDisposition $dispositionMaster): void
     {
-        $this->requireGoalPermission('create_lead_guard');
+        // Campaign contact → pipeline lead is part of VRM Calling (vrm_calling_guard already required).
 
         $fromStatus = $lead->status;
         $leadType = $dispositionMaster

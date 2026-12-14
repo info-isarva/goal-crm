@@ -143,9 +143,23 @@
 @endif
 
 @if($can('vrm_calling_guard'))
+@php
+    // Missing tab defaults to All Call Logs (matches GoalVrmController).
+    $vrmTab = (string) request('tab', '');
+    if ($vrmTab === '' && request()->routeIs('goal.vrm.*')) {
+        $vrmTab = 'calls';
+    }
+    $vrmOnCallLogs = request()->routeIs('goal.vrm.*') && $vrmTab === 'calls';
+    $vrmOnCalling = request()->routeIs('goal.vrm.*') && in_array($vrmTab, ['assigned', 'analytics'], true);
+@endphp
 <li class="nav-item">
-    <a class="nav-link {{ request()->routeIs('goal.vrm.*') ? 'active' : '' }}" href="{{ route('goal.vrm.index') }}">
+    <a class="nav-link {{ $vrmOnCalling ? 'active' : '' }}" href="{{ route('goal.vrm.index', ['tab' => 'assigned']) }}">
         <i class="bi bi-telephone-outbound"></i> <span class="nav-label">VRM Calling</span>
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link {{ $vrmOnCallLogs ? 'active' : '' }}" href="{{ route('goal.vrm.index', ['tab' => 'calls']) }}">
+        <i class="bi bi-telephone-forward"></i> <span class="nav-label">Call Logs</span>
     </a>
 </li>
 @endif

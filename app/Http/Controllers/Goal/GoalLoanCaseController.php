@@ -3318,7 +3318,14 @@ class GoalLoanCaseController extends Controller
             ];
 
             // Keep a single active step on the accounts tail, and only after PMS is done.
-            if (! $pmsHoldsCase) {
+            // While PMS Review is open, Accounts / Pay-in / Payout must not highlight.
+            if ($pmsHoldsCase) {
+                foreach ($tail as $i => $t) {
+                    if ($t['state'] === 'active') {
+                        $tail[$i]['state'] = 'todo';
+                    }
+                }
+            } else {
                 $activeIdx = null;
                 foreach ($tail as $i => $t) {
                     if ($t['state'] === 'active') {
@@ -3340,16 +3347,16 @@ class GoalLoanCaseController extends Controller
                         }
                     }
                 }
-            }
 
-            // Accounts becomes the current step only after PMS review has finished.
-            if ($accountsItem && ! $pmsHoldsCase) {
-                foreach ($labels as &$step) {
-                    if ($step['state'] === 'active') {
-                        $step['state'] = 'done';
+                // Accounts becomes the current step only after PMS review has finished.
+                if ($accountsItem) {
+                    foreach ($labels as &$step) {
+                        if ($step['state'] === 'active') {
+                            $step['state'] = 'done';
+                        }
                     }
+                    unset($step);
                 }
-                unset($step);
             }
 
             foreach ($tail as $t) {

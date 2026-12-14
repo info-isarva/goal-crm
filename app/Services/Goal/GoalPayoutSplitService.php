@@ -177,32 +177,33 @@ class GoalPayoutSplitService
             ->where('goal_loan_case_id', $case->id)
             ->where('note', 'like', 'Payout split:%')
             ->exists();
-        if ($alreadyPosted) {
-            return;
-        }
 
         $paidTotal = (float) ($payout->received_amount > 0 ? $payout->received_amount : $payout->expected_amount);
         $split = $this->computeSplit($item, $paidTotal);
-
         $postedMembers = [];
-        foreach ($split['members'] as $m) {
-            if ($m['amount'] <= 0) {
-                continue;
+
+        if (! $alreadyPosted) {
+            foreach ($split['members'] as $m) {
+                if ($m['amount'] <= 0) {
+                    continue;
+                }
+                GoalRevenueEntry::create([
+                    'goal_loan_case_id' => $case->id,
+                    'goal_disbursement_id' => null,
+                    'amount' => $m['amount'],
+                    'attributed_user_id' => $m['user_id'],
+                    'goal_org_unit_id' => $case->goal_org_unit_id,
+                    'entry_type' => GoalRevenueEntry::TYPE_RECOGNIZED,
+                    'status' => GoalRevenueEntry::STATUS_POSTED,
+                    'posted_at' => now(),
+                    'created_by' => $actor->id,
+                    'note' => sprintf('Payout split: %s (%s%%)', $m['role'], rtrim(rtrim(number_format($m['share_pct'], 2), '0'), '.')),
+                    'reason' => sprintf('Payout revenue split for %s (%s)', $m['name'], $case->case_no ?: 'Case'),
+                ]);
+                $postedMembers[] = $m;
             }
-            GoalRevenueEntry::create([
-                'goal_loan_case_id' => $case->id,
-                'goal_disbursement_id' => null,
-                'amount' => $m['amount'],
-                'attributed_user_id' => $m['user_id'],
-                'goal_org_unit_id' => $case->goal_org_unit_id,
-                'entry_type' => GoalRevenueEntry::TYPE_RECOGNIZED,
-                'status' => GoalRevenueEntry::STATUS_POSTED,
-                'posted_at' => now(),
-                'created_by' => $actor->id,
-                'note' => sprintf('Payout split: %s (%s%%)', $m['role'], rtrim(rtrim(number_format($m['share_pct'], 2), '0'), '.')),
-                'reason' => sprintf('Payout revenue split for %s (%s)', $m['name'], $case->case_no ?: 'Case'),
-            ]);
-            $postedMembers[] = $m;
+        } else {
+            $postedMembers = $split['members'] ?? [];
         }
 
         if ($postedMembers !== []) {
@@ -227,30 +228,32 @@ class GoalPayoutSplitService
             ->where('goal_loan_case_id', $case->id)
             ->where('note', 'like', 'Team split:%')
             ->exists();
-        if ($alreadyPosted) {
-            return;
-        }
 
-        $split = $this->computeSplit($item, $baseAmount);
         $postedMembers = [];
-        foreach ($split['members'] as $m) {
-            if ($m['amount'] <= 0) {
-                continue;
+        if (! $alreadyPosted) {
+            $split = $this->computeSplit($item, $baseAmount);
+            foreach ($split['members'] as $m) {
+                if ($m['amount'] <= 0) {
+                    continue;
+                }
+                GoalRevenueEntry::create([
+                    'goal_loan_case_id' => $case->id,
+                    'goal_disbursement_id' => null,
+                    'amount' => $m['amount'],
+                    'attributed_user_id' => $m['user_id'],
+                    'goal_org_unit_id' => $case->goal_org_unit_id,
+                    'entry_type' => GoalRevenueEntry::TYPE_RECOGNIZED,
+                    'status' => GoalRevenueEntry::STATUS_POSTED,
+                    'posted_at' => now(),
+                    'created_by' => $actor->id,
+                    'note' => sprintf('Team split: %s (%s%%)', $m['role'], rtrim(rtrim(number_format($m['share_pct'], 2), '0'), '.')),
+                    'reason' => sprintf('Team revenue split for %s (%s)', $m['name'], $case->case_no ?: 'Case'),
+                ]);
+                $postedMembers[] = $m;
             }
-            GoalRevenueEntry::create([
-                'goal_loan_case_id' => $case->id,
-                'goal_disbursement_id' => null,
-                'amount' => $m['amount'],
-                'attributed_user_id' => $m['user_id'],
-                'goal_org_unit_id' => $case->goal_org_unit_id,
-                'entry_type' => GoalRevenueEntry::TYPE_RECOGNIZED,
-                'status' => GoalRevenueEntry::STATUS_POSTED,
-                'posted_at' => now(),
-                'created_by' => $actor->id,
-                'note' => sprintf('Team split: %s (%s%%)', $m['role'], rtrim(rtrim(number_format($m['share_pct'], 2), '0'), '.')),
-                'reason' => sprintf('Team revenue split for %s (%s)', $m['name'], $case->case_no ?: 'Case'),
-            ]);
-            $postedMembers[] = $m;
+        } else {
+            // Re-sync targets from existing entries (covers period mismatches / missed actuals).
+            $postedMembers = $this->computeSplit($item, $baseAmount)['members'] ?? [];
         }
 
         if ($postedMembers !== []) {
@@ -259,57 +262,210 @@ class GoalPayoutSplitService
     }
 
     /**
-     * Roll payout split revenue into Approved revenue targets for each team member and the branch (plus ancestor org units).
+     * Roll payout split revenue into Approved/Locked revenue targets for each team member and the branch (plus ancestor org units).
      *
      * @param  list<array{user_id:int,name:string,role:string,share_pct:float,amount:float}>  $members
      */
     protected function syncPayoutSplitTargets(GoalLoanCase $case, array $members, string $period): void
     {
-        $totalTeamRevenue = 0.0;
-
+        $userIds = [];
         foreach ($members as $m) {
-            $amt = round((float) $m['amount'], 2);
-            if ($amt <= 0) {
-                continue;
-            }
-            $totalTeamRevenue += $amt;
-
-            $userTargets = GoalTarget::query()
-                ->where('period', $period)
-                ->where('status', 'Approved')
-                ->where('metric', 'revenue')
-                ->where('user_id', (int) $m['user_id'])
-                ->whereNull('goal_org_unit_id')
-                ->get();
-
-            foreach ($userTargets as $target) {
-                $target->actual = round((float) $target->actual + $amt, 2);
-                $target->recalculateClosingShortfall();
-                $target->save();
+            if ((float) ($m['amount'] ?? 0) > 0 && ! empty($m['user_id'])) {
+                $userIds[] = (int) $m['user_id'];
             }
         }
+        $userIds = array_values(array_unique($userIds));
 
-        if ($totalTeamRevenue > 0 && $case->goal_org_unit_id) {
-            $orgIds = [(int) $case->goal_org_unit_id];
+        $orgIds = [];
+        if ($case->goal_org_unit_id) {
+            $orgIds[] = (int) $case->goal_org_unit_id;
             $unit = GoalOrgUnit::query()->find($case->goal_org_unit_id);
             if ($unit) {
                 $orgIds = array_values(array_unique(array_merge($orgIds, $unit->ancestorIds())));
             }
+        }
 
-            $orgTargets = GoalTarget::query()
-                ->where('period', $period)
-                ->where('status', 'Approved')
+        // Rebuild from posted revenue entries so period mismatches (e.g. targets on next month)
+        // and earlier incremental misses are corrected without double-counting.
+        $this->recomputeRevenueTargetActuals($userIds, $orgIds, $period);
+    }
+
+    /**
+     * Recompute revenue target actuals from posted GoalRevenueEntry rows for the given owners/orgs.
+     * Event month prefers an exact-period target; otherwise credits next/prev/latest approved target.
+     *
+     * @param  list<int>  $userIds
+     * @param  list<int>  $orgIds
+     */
+    public function recomputeRevenueTargetActuals(array $userIds = [], array $orgIds = [], ?string $hintPeriod = null): void
+    {
+        $userIds = array_values(array_unique(array_filter(array_map('intval', $userIds))));
+        $orgIds = array_values(array_unique(array_filter(array_map('intval', $orgIds))));
+
+        if ($userIds === [] && $orgIds === []) {
+            // Full rebuild scope: everyone with a revenue target or a posted entry.
+            $userIds = GoalRevenueEntry::query()
+                ->whereNotNull('attributed_user_id')
+                ->distinct()
+                ->pluck('attributed_user_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+            $orgIds = GoalTarget::query()
                 ->where('metric', 'revenue')
-                ->whereIn('goal_org_unit_id', $orgIds)
+                ->whereNotNull('goal_org_unit_id')
                 ->whereNull('user_id')
+                ->distinct()
+                ->pluck('goal_org_unit_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+        }
+
+        foreach ($userIds as $uid) {
+            $targets = GoalTarget::query()
+                ->where('user_id', $uid)
+                ->whereNull('goal_org_unit_id')
+                ->where('metric', 'revenue')
+                ->whereIn('status', [GoalTarget::STATUS_APPROVED, GoalTarget::STATUS_LOCKED])
+                ->get();
+            if ($targets->isEmpty()) {
+                continue;
+            }
+
+            foreach ($targets as $t) {
+                $t->actual = 0;
+            }
+
+            $entries = GoalRevenueEntry::query()
+                ->where('attributed_user_id', $uid)
+                ->whereIn('status', [GoalRevenueEntry::STATUS_POSTED, GoalRevenueEntry::STATUS_APPROVED])
                 ->get();
 
-            foreach ($orgTargets as $target) {
-                $target->actual = round((float) $target->actual + $totalTeamRevenue, 2);
-                $target->recalculateClosingShortfall();
-                $target->save();
+            foreach ($entries as $entry) {
+                $amt = $this->signedRevenueAmount($entry);
+                if ($amt == 0.0) {
+                    continue;
+                }
+                $eventPeriod = $entry->posted_at
+                    ? $entry->posted_at->format('Y-m')
+                    : ($hintPeriod ?: now()->format('Y-m'));
+                $bucket = $this->pickTargetForPeriod($targets, $eventPeriod);
+                if ($bucket) {
+                    $bucket->actual = round((float) $bucket->actual + $amt, 2);
+                }
+            }
+
+            foreach ($targets as $t) {
+                $t->recalculateClosingShortfall();
+                $t->save();
             }
         }
+
+        if ($orgIds === []) {
+            return;
+        }
+
+        // Map each org unit -> itself + descendants (for rolling branch entries up to cluster/region).
+        $allUnits = GoalOrgUnit::query()->get(['id', 'parent_id']);
+        $childrenMap = [];
+        foreach ($allUnits as $u) {
+            $pid = $u->parent_id ? (int) $u->parent_id : null;
+            if ($pid) {
+                $childrenMap[$pid][] = (int) $u->id;
+            }
+        }
+        $descendantsOf = function (int $root) use (&$descendantsOf, $childrenMap): array {
+            $out = [$root];
+            foreach ($childrenMap[$root] ?? [] as $child) {
+                $out = array_merge($out, $descendantsOf($child));
+            }
+
+            return array_values(array_unique($out));
+        };
+
+        foreach ($orgIds as $oid) {
+            $targets = GoalTarget::query()
+                ->where('goal_org_unit_id', $oid)
+                ->whereNull('user_id')
+                ->where('metric', 'revenue')
+                ->whereIn('status', [GoalTarget::STATUS_APPROVED, GoalTarget::STATUS_LOCKED])
+                ->get();
+            if ($targets->isEmpty()) {
+                continue;
+            }
+
+            foreach ($targets as $t) {
+                $t->actual = 0;
+            }
+
+            $scopeOrgIds = $descendantsOf($oid);
+            $entries = GoalRevenueEntry::query()
+                ->whereIn('goal_org_unit_id', $scopeOrgIds)
+                ->whereIn('status', [GoalRevenueEntry::STATUS_POSTED, GoalRevenueEntry::STATUS_APPROVED])
+                ->get();
+
+            foreach ($entries as $entry) {
+                $amt = $this->signedRevenueAmount($entry);
+                if ($amt == 0.0) {
+                    continue;
+                }
+                $eventPeriod = $entry->posted_at
+                    ? $entry->posted_at->format('Y-m')
+                    : ($hintPeriod ?: now()->format('Y-m'));
+                $bucket = $this->pickTargetForPeriod($targets, $eventPeriod);
+                if ($bucket) {
+                    $bucket->actual = round((float) $bucket->actual + $amt, 2);
+                }
+            }
+
+            foreach ($targets as $t) {
+                $t->recalculateClosingShortfall();
+                $t->save();
+            }
+        }
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, GoalTarget>  $targets
+     */
+    protected function pickTargetForPeriod($targets, string $eventPeriod): ?GoalTarget
+    {
+        $byPeriod = $targets->groupBy(fn (GoalTarget $t) => (string) $t->period);
+        if ($byPeriod->has($eventPeriod)) {
+            return $byPeriod->get($eventPeriod)->first();
+        }
+
+        try {
+            $cursor = \Carbon\Carbon::createFromFormat('Y-m', $eventPeriod)->startOfMonth();
+            foreach ([
+                $cursor->copy()->addMonthNoOverflow()->format('Y-m'),
+                $cursor->copy()->subMonthNoOverflow()->format('Y-m'),
+            ] as $alt) {
+                if ($byPeriod->has($alt)) {
+                    return $byPeriod->get($alt)->first();
+                }
+            }
+        } catch (\Throwable) {
+            // fall through
+        }
+
+        return $targets->sortByDesc(fn (GoalTarget $t) => (string) $t->period)->first();
+    }
+
+    protected function signedRevenueAmount(GoalRevenueEntry $entry): float
+    {
+        $amt = abs((float) $entry->amount);
+        $type = (string) ($entry->entry_type ?: GoalRevenueEntry::TYPE_RECOGNIZED);
+        if ($type === GoalRevenueEntry::TYPE_REVERSAL) {
+            return -1 * $amt;
+        }
+        if ($type === GoalRevenueEntry::TYPE_ADJUSTMENT) {
+            $dir = strtolower((string) ($entry->adjustment_direction ?? ''));
+            if (in_array($dir, ['debit', 'decrease', 'minus', '-'], true)) {
+                return -1 * $amt;
+            }
+        }
+
+        return $amt;
     }
 
     /**

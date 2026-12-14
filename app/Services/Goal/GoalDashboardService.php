@@ -160,25 +160,78 @@ class GoalDashboardService
             ->whereNotNull('callback_at')
             ->where('callback_at', '<', now())
             ->count();
+        $callbacksDue = GoalVrmCallLog::query()
+            ->when($roleKey === 'vrm', fn ($q) => $q->where('user_id', $user->id))
+            ->whereNotNull('callback_at')
+            ->where('callback_at', '<=', now())
+            ->where(function ($q) {
+                $q->where('disposition', 'Callback')
+                    ->orWhereNotNull('callback_at');
+            })
+            ->count();
         $dailyCallTarget = (int) config('goal.daily_call_target', 200);
+
+        // VRM calling + funnel metrics (own queue / own converted leads)
+        $assignedCalls = 0;
+        $leadsCreatedToday = 0;
+        $assignedToSalesByBm = 0;
+        $approvalCompleted = 0;
+        $loginCreated = 0;
+        $vrmDisbursedCases = 0;
+        if ($roleKey === 'vrm') {
+            $vrmId = (int) $user->id;
+            $assignedCalls = GoalLoanLead::query()
+                ->where('assigned_to', $vrmId)
+                ->whereNotIn('status', ['Closed / Lost', 'Closed', 'Rejected', 'Cancelled', 'Disbursed'])
+                ->count();
+            $leadsCreatedToday = GoalLoanLead::query()
+                ->where('created_by', $vrmId)
+                ->whereDate('created_at', today())
+                ->count();
+
+            $vrmLeadsBase = GoalLoanLead::query()->visibleToVrmUser($vrmId);
+            $assignedToSalesByBm = (clone $vrmLeadsBase)
+                ->where('status', 'Assigned')
+                ->whereNotNull('assigned_to')
+                ->where('assigned_to', '!=', $vrmId)
+                ->whereHas('assignee', function ($q) {
+                    $q->where(function ($role) {
+                        $role->whereNull('crm_role_type')
+                            ->orWhere('crm_role_type', '!=', 9);
+                    });
+                })
+                ->count();
+
+            $vrmCasesQ = GoalLoanCase::query()
+                ->whereHas('lead', fn ($l) => $l->visibleToVrmUser($vrmId));
+            $approvalCompleted = (clone $vrmCasesQ)
+                ->where(function ($q) {
+                    $q->where('bm_reco->approval_status', 'Approved')
+                        ->orWhere('bm_reco->status', 'Approved');
+                })
+                ->count();
+            $loginCreated = (clone $vrmCasesQ)
+                ->whereIn('status', ['Ready for Login', 'Bank Login'])
+                ->count();
+            $vrmDisbursedCases = (clone $vrmCasesQ)
+                ->where('status', 'Disbursed')
+                ->count();
+        }
 
         $target = $this->resolveTarget($user, $scopeIds, $periodMeta);
         $targetEffective = $target ? $target->effectiveTarget() : 0.0;
         $targetActual = $target ? (float) $target->actual : 0.0;
+        $targetOwner = $target ? (float) $target->owner_target : 0.0;
+        $targetBase = $target ? (float) $target->base_target : 0.0;
         $targetUnit = 'money';
-
-        // VRM target is daily call quota, not revenue
-        if ($roleKey === 'vrm') {
-            $targetEffective = (float) $dailyCallTarget;
-            $targetActual = (float) $callsToday;
-            $targetUnit = 'calls';
-        }
 
         // PMS target is verification progress (counts), not revenue ₹
         if ($roleKey === 'pms') {
             $pmsQueueTotal = max(1, $pmsPending + $pmsVerified);
             $targetEffective = (float) $pmsQueueTotal;
             $targetActual = (float) $pmsVerified;
+            $targetOwner = 0.0;
+            $targetBase = 0.0;
             $targetUnit = 'count';
         }
 
@@ -236,17 +289,27 @@ class GoalDashboardService
                 'total_leads_period' => $totalLeadsPeriod,
                 'calls_today' => $callsToday,
                 'callbacks_overdue' => $callbacksOverdue,
+                'callbacks_due' => $callbacksDue,
+                'assigned_calls' => $assignedCalls,
+                'leads_created_today' => $leadsCreatedToday,
+                'assigned_to_sales_by_bm' => $assignedToSalesByBm,
+                'approval_completed' => $approvalCompleted,
+                'login_created' => $loginCreated,
+                'vrm_disbursed_cases' => $vrmDisbursedCases,
                 'daily_call_target' => $dailyCallTarget,
                 'disbursed_cases' => $disbursedCases,
                 'pipeline_cases' => $pipelineCases,
                 'accounts_awaiting' => $accountsAwaiting,
                 'my_active_cases' => $activeCases,
             ],
+            'kpis_pipeline' => [],
             'target' => [
                 'title' => $this->targetTitle($roleKey),
                 'subtitle' => $periodMeta['label'] . ' · ' . $scopeLabel,
                 'effective' => $targetEffective,
                 'actual' => $targetActual,
+                'owner' => $targetOwner,
+                'base' => $targetBase,
                 'percent' => $targetPct,
                 'remaining' => $targetRemaining,
                 'unit' => $targetUnit,
@@ -387,11 +450,13 @@ class GoalDashboardService
         $m = $payload['metrics'];
         $t = $payload['target'];
 
+        $fmtMoney = fn ($n) => '₹ ' . number_format((float) $n, 0);
+
         return match ($roleKey) {
             'vrm' => [
-                ['tone' => 'g', 'icon' => 'bi-telephone', 'n' => (string) $m['calls_today'], 'l' => 'Calls today'],
-                ['tone' => 'b', 'icon' => 'bi-exclamation-triangle', 'n' => (string) $m['callbacks_overdue'], 'l' => 'Overdue'],
-                ['tone' => 'p', 'icon' => 'bi-bullseye', 'n' => (string) $m['daily_call_target'], 'l' => 'Daily target'],
+                ['tone' => 'p', 'icon' => 'bi-currency-rupee', 'n' => $fmtMoney($t['effective'] ?? 0), 'l' => 'Target Revenue'],
+                ['tone' => 'g', 'icon' => 'bi-graph-up-arrow', 'n' => $fmtMoney($t['actual'] ?? 0), 'l' => 'Achieved'],
+                ['tone' => 'o', 'icon' => 'bi-hourglass-split', 'n' => $fmtMoney($t['remaining'] ?? 0), 'l' => 'Pending'],
             ],
             'pms' => [
                 ['tone' => 'b', 'icon' => 'bi-hourglass-split', 'n' => (string) $m['pms_pending'], 'l' => 'Pending'],
@@ -654,27 +719,34 @@ class GoalDashboardService
     {
         $m = $d['metrics'];
         $fmtMoney = fn ($n) => '₹ ' . number_format((float) $n, 0);
+        $user = auth()->user();
 
         switch ($roleKey) {
             case 'vrm':
-                $d['summary'] = "{$m['calls_today']} of {$dailyCallTarget} calls today · {$m['callbacks_overdue']} overdue callback(s).";
+                $d['summary'] = "{$m['calls_today']} of {$dailyCallTarget} calls today · {$m['callbacks_due']} callback(s) due.";
                 $d['kpis'] = [
-                    ['label' => 'Calls today', 'value' => (string) $m['calls_today'], 'trend' => round(($m['calls_today'] / max(1, $dailyCallTarget)) * 100) . '% of ' . $dailyCallTarget, 'link' => route('goal.vrm.index'), 'link_text' => 'Calling →', 'icon' => 'bi-telephone', 'tone' => 'magenta'],
-                    ['label' => 'Immediate leads', 'value' => (string) $m['immediate_leads'], 'trend' => 'In period', 'link' => route('goal.leads.index', ['lead_type' => 'immediate']), 'link_text' => 'Leads →', 'icon' => 'bi-lightning', 'tone' => 'blue'],
-                    ['label' => 'Future prospects', 'value' => (string) $m['future_leads'], 'trend' => 'Follow-ups set', 'link' => route('goal.leads.index', ['lead_type' => 'future']), 'link_text' => 'Leads →', 'icon' => 'bi-calendar-event', 'tone' => 'red'],
-                    ['label' => 'Callbacks overdue', 'value' => (string) $m['callbacks_overdue'], 'trend' => 'Needs action', 'link' => route('goal.vrm.index', ['disposition' => 'Callback']), 'link_text' => 'Callbacks →', 'icon' => 'bi-exclamation-triangle', 'tone' => 'green'],
+                    ['label' => 'Assigned Calls', 'value' => (string) $m['assigned_calls'], 'trend' => 'In your calling queue', 'link' => route('goal.vrm.index', ['tab' => 'assigned']), 'link_text' => 'Assigned →', 'icon' => 'bi-person-lines-fill', 'tone' => 'blue'],
+                    ['label' => "Call's Today", 'value' => (string) $m['calls_today'], 'trend' => round(($m['calls_today'] / max(1, $dailyCallTarget)) * 100) . '% of ' . $dailyCallTarget, 'link' => route('goal.vrm.index', ['tab' => 'calls']), 'link_text' => 'Calls →', 'icon' => 'bi-telephone', 'tone' => 'magenta'],
+                    ['label' => 'Lead Created / Today', 'value' => (string) $m['leads_created_today'], 'trend' => 'Created by you today', 'link' => route('goal.leads.index'), 'link_text' => 'Leads →', 'icon' => 'bi-person-plus', 'tone' => 'green'],
+                    ['label' => 'Callback due', 'value' => (string) $m['callbacks_due'], 'trend' => 'Needs follow-up', 'link' => route('goal.vrm.index', ['tab' => 'calls', 'call_status' => 'callback']), 'link_text' => 'Callbacks →', 'icon' => 'bi-alarm', 'tone' => 'red'],
                 ];
-                $d['exceptions'] = [
-                    ['Overdue callbacks', (string) $m['callbacks_overdue'], $m['callbacks_overdue'] > 0 ? 'High' : 'Low', route('goal.vrm.index')],
-                    ['Daily target gap', (string) max(0, $dailyCallTarget - $m['calls_today']) . ' calls', 'Medium', route('goal.vrm.index')],
-                    ['Pending BM allocation', (string) $m['pending_allocation'], 'Medium', route('goal.allocation.index')],
+                $d['kpis_pipeline'] = [
+                    ['label' => 'Assigned to sales by BM', 'value' => (string) $m['assigned_to_sales_by_bm'], 'trend' => 'Your leads allocated to sales', 'link' => null, 'link_text' => '', 'icon' => 'bi-people', 'tone' => 'blue'],
+                    ['label' => 'Approval completed BM & Cluster', 'value' => (string) $m['approval_completed'], 'trend' => 'Recommendation approved', 'link' => null, 'link_text' => '', 'icon' => 'bi-clipboard-check', 'tone' => 'green'],
+                    ['label' => 'Login Created', 'value' => (string) $m['login_created'], 'trend' => 'Ready / Bank Login', 'link' => null, 'link_text' => '', 'icon' => 'bi-bank', 'tone' => 'magenta'],
+                    ['label' => 'Disbursed Cases', 'value' => (string) $m['vrm_disbursed_cases'], 'trend' => 'From your leads', 'link' => null, 'link_text' => '', 'icon' => 'bi-check2-circle', 'tone' => 'green'],
                 ];
-                $d['actions'] = [
+                $d['exceptions'] = [];
+                $canStandaloneCreateLead = $user
+                    && ($user->hasCrmPermission('create_lead_guard') || $user->hasCrmPermission('channel_lead_guard'));
+                $d['actions'] = array_values(array_filter([
                     [route('goal.vrm.index', ['log_call' => 1]), 'qa-blue', 'bi-telephone-outbound', 'Log Call'],
-                    [route('goal.leads.index', ['create' => 1]), 'qa-purple', 'bi-person-plus', 'Create Lead'],
-                    [route('goal.leads.index'), 'qa-green', 'bi-people', 'Lead Register'],
-                    [route('goal.vrm.index'), 'qa-orange', 'bi-bar-chart', 'Call Logs'],
-                ];
+                    $canStandaloneCreateLead
+                        ? [route('goal.vrm.index', ['create_lead' => 1]), 'qa-purple', 'bi-person-plus', 'Create Lead']
+                        : null,
+                    [route('goal.leads.index'), 'qa-green', 'bi-people', 'Loan Leads'],
+                    [route('goal.vrm.index', ['tab' => 'calls']), 'qa-orange', 'bi-telephone-forward', 'Call Logs'],
+                ]));
                 break;
 
             case 'pms':
@@ -916,7 +988,9 @@ class GoalDashboardService
         $periodKey = $periodMeta['start']->format('Y-m');
         $q = GoalTarget::query()->where('period', 'like', $periodKey . '%');
 
-        if (in_array((int) ($user->crm_role_type ?? -1), [10, 11, 12], true)) {
+        // Personal revenue targets: VRM (9) + sales (JSM/SM/SSM)
+        if (in_array((int) ($user->crm_role_type ?? -1), [9, 10, 11, 12], true)
+            || in_array(strtolower((string) ($user->job_role ?? '')), ['vrm', 'jsm', 'sm', 'ssm'], true)) {
             $mine = (clone $q)->where('user_id', $user->id)->first();
             if ($mine) {
                 return $mine;
@@ -940,7 +1014,7 @@ class GoalDashboardService
     protected function targetTitle(string $roleKey): string
     {
         return match ($roleKey) {
-            'vrm' => 'Daily Call Target',
+            'vrm' => 'My Revenue Target',
             'md', 'ceo' => 'Company Revenue Target',
             'rd' => 'Region Revenue Target',
             'cluster' => 'Cluster Revenue Target',
