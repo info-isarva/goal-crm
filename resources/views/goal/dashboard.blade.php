@@ -980,6 +980,56 @@ SVG;
                         @endif
                     </div>
                 </div>
+
+                @if(!empty($dash['my_target']) && ($dash['my_target']['unit'] ?? 'money') === 'money')
+                    @php
+                        $myT = $dash['my_target'];
+                        $myPct = min(100, max(0, (int) ($myT['percent'] ?? 0)));
+                    @endphp
+                    <div class="panel is-compact">
+                        <div class="panel-h">
+                            <div class="panel-title-row">
+                                <span class="panel-ico blue"><i class="bi bi-person-badge"></i></span>
+                                <div>
+                                    <h5>{{ $myT['title'] }}</h5>
+                                    <p class="sub">{{ $myT['subtitle'] }}</p>
+                                </div>
+                            </div>
+                            <a href="{{ ($canDash('view_targets_guard') || $canDash('manage_targets_guard')) ? route('goal.targets.index') : route('goal.analytics') }}" class="view-all">Details →</a>
+                        </div>
+                        <div class="panel-b">
+                            <div class="rt-card">
+                                <div class="rt-hero">
+                                    <div class="rt-ring" style="--rt-pct: {{ $myPct }};" title="{{ $myPct }}% achieved" aria-hidden="true">
+                                        <div class="rt-ring-core">
+                                            <strong>{{ $myPct }}%</strong>
+                                            <span>done</span>
+                                        </div>
+                                    </div>
+                                    <div class="rt-hero-copy">
+                                        <p class="rt-label">This period progress</p>
+                                        <p class="rt-ach">{{ $fmtTarget($myT['actual']) }} achieved</p>
+                                        <p class="rt-left">{{ $fmtTarget($myT['remaining']) }} pending</p>
+                                    </div>
+                                </div>
+                                <div class="rt-metrics">
+                                    <div class="rt-metric is-tgt">
+                                        <div class="v">{{ $fmtTarget($myT['effective']) }}</div>
+                                        <div class="k">Target Revenue</div>
+                                    </div>
+                                    <div class="rt-metric is-ach">
+                                        <div class="v">{{ $fmtTarget($myT['actual']) }}</div>
+                                        <div class="k">Achieved</div>
+                                    </div>
+                                    <div class="rt-metric is-pend">
+                                        <div class="v">{{ $fmtTarget($myT['remaining']) }}</div>
+                                        <div class="k">Pending</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
     </div>

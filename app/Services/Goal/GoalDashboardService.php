@@ -238,6 +238,35 @@ class GoalDashboardService
         $targetPct = $targetEffective > 0 ? (int) round(($targetActual / $targetEffective) * 100) : 0;
         $targetRemaining = max(0, $targetEffective - $targetActual);
 
+        // BM: branch org target is primary; personal "My Target" is a second rail card.
+        // Personal amount = Owner Target (share kept), not the branch-sized base on the person row.
+        $myTargetPayload = null;
+        if ($roleKey === 'bm') {
+            $personal = $this->resolvePersonalTarget($user, $periodMeta);
+            $ownerShare = $personal ? (float) $personal->owner_target : 0.0;
+            if ($ownerShare <= 0.009 && $target) {
+                $ownerShare = (float) $target->owner_target;
+            }
+            if ($ownerShare <= 0.009 && $personal) {
+                $ownerShare = $personal->effectiveTarget();
+            }
+            if ($ownerShare > 0.009 || $personal) {
+                $myActual = $personal ? (float) $personal->actual : 0.0;
+                $myPct = $ownerShare > 0 ? (int) round(($myActual / $ownerShare) * 100) : 0;
+                $myTargetPayload = [
+                    'title' => 'My Target',
+                    'subtitle' => $periodMeta['label'] . ' · Personal',
+                    'effective' => $ownerShare,
+                    'actual' => $myActual,
+                    'owner' => $ownerShare,
+                    'base' => $personal ? (float) $personal->base_target : $ownerShare,
+                    'percent' => $myPct,
+                    'remaining' => max(0, $ownerShare - $myActual),
+                    'unit' => 'money',
+                ];
+            }
+        }
+
         $leadsBySource = (clone $leadsQ)
             ->whereBetween('created_at', [$rangeStart, $rangeEnd])
             ->selectRaw("COALESCE(NULLIF(source,''), 'manual') as src, COUNT(*) as cnt")
@@ -314,6 +343,7 @@ class GoalDashboardService
                 'remaining' => $targetRemaining,
                 'unit' => $targetUnit,
             ],
+            'my_target' => $myTargetPayload,
             'leads_by_source' => $leadsBySource,
             'cases_by_status' => $casesByStatus,
             'trend' => $trend,
@@ -1009,6 +1039,21 @@ class GoalDashboardService
         }
 
         return $q->whereNull('user_id')->orderByDesc('actual')->first();
+    }
+
+    /**
+     * Personal (user_id) revenue target for the period — used by BM "My Target" rail card.
+     */
+    protected function resolvePersonalTarget(User $user, array $periodMeta): ?GoalTarget
+    {
+        $periodKey = $periodMeta['start']->format('Y-m');
+
+        return GoalTarget::query()
+            ->where('period', 'like', $periodKey . '%')
+            ->where('user_id', (int) $user->id)
+            ->where('metric', 'revenue')
+            ->orderByDesc('id')
+            ->first();
     }
 
     protected function targetTitle(string $roleKey): string

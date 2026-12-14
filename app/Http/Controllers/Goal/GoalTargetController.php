@@ -76,9 +76,11 @@ class GoalTargetController extends Controller
                 : 0,
         ];
 
-        $chartQuery = GoalTarget::query();
+        // Charts must not double-count org + employee rows (or region/cluster/branch rollups).
+        $chartQuery = GoalTarget::query()->with('orgUnit:id,type,parent_id,name');
         $this->applyScope($chartQuery, $actor);
         $this->applyFilters($chartQuery, array_merge($filters, ['period' => '']));
+        $this->applyChartRowScope($chartQuery, $actor);
         $periodBuckets = $chartQuery
             ->selectRaw('period')
             ->selectRaw('SUM(base_target + opening_shortfall + adjustments) as effective_sum')
@@ -109,9 +111,10 @@ class GoalTargetController extends Controller
             })->values()->all(),
         ];
 
-        // Achievement by region (donut + drill-down)
+        // Achievement by region (donut + drill-down) — same de-duped source as trend chart.
+        $chartRows = $this->chartSourceRows($rows, $actor);
         $regionBuckets = [];
-        foreach ($rows as $t) {
+        foreach ($chartRows as $t) {
             $regionMeta = $this->resolveRegionMeta($t);
             $regionName = $regionMeta['name'];
             if (! isset($regionBuckets[$regionName])) {
@@ -128,12 +131,13 @@ class GoalTargetController extends Controller
             }
         }
         uasort($regionBuckets, fn ($a, $b) => $b['actual'] <=> $a['actual']);
+        $regionTotalActual = round((float) $chartRows->sum(fn (GoalTarget $t) => (float) $t->actual), 2);
         $regionChart = [
             'labels' => array_keys($regionBuckets),
             'values' => array_map(fn ($r) => round($r['actual'], 2), array_values($regionBuckets)),
             'effective' => array_map(fn ($r) => round($r['effective'], 2), array_values($regionBuckets)),
             'org_ids' => array_map(fn ($r) => $r['org_id'], array_values($regionBuckets)),
-            'total_actual' => round($totalActual, 2),
+            'total_actual' => $regionTotalActual,
         ];
 
         $metricQuery = GoalTarget::query();
@@ -323,20 +327,24 @@ class GoalTargetController extends Controller
     protected function allocationLeafFromTarget(GoalTarget $t, string $type): array
     {
         $m = $this->allocationMetricsFromTarget($t);
-        $effective = $m['base'] + $m['opening'] + $m['adjustments'];
+        // BM/CD/RD person rows store branch-sized base + owner share — show owner as personal effective.
+        $ownerShare = (float) ($t->owner_target ?? 0);
+        $useOwnerShare = $this->isManagerPersonalShare($t->user, $m['base'], $ownerShare);
+        $displayBase = $useOwnerShare ? $ownerShare : $m['base'];
+        $effective = $displayBase + ($useOwnerShare ? 0.0 : $m['opening']) + ($useOwnerShare ? 0.0 : $m['adjustments']);
         $pct = $effective > 0 ? round(($m['actual'] / $effective) * 100, 1) : 0.0;
 
         return [
             'key' => 'user-'.$t->user_id.'-'.$t->id,
             'name' => $t->user?->name ?? ('User #'.$t->user_id),
             'type' => $type,
-            'meta' => $t->period.' · '.ucfirst((string) $t->metric),
-            'base' => $m['base'],
-            'opening' => $m['opening'],
-            'adjustments' => $m['adjustments'],
+            'meta' => $t->period.' · '.ucfirst((string) $t->metric).($useOwnerShare ? ' · Personal share' : ''),
+            'base' => round($displayBase, 2),
+            'opening' => $useOwnerShare ? 0.0 : $m['opening'],
+            'adjustments' => $useOwnerShare ? 0.0 : $m['adjustments'],
             'effective' => round($effective, 2),
             'actual' => $m['actual'],
-            'closing' => $m['closing'],
+            'closing' => $useOwnerShare ? max(0, round($effective - $m['actual'], 2)) : $m['closing'],
             'pct' => $pct,
             'children' => [],
             'target_id' => $m['target_id'],
@@ -566,7 +574,15 @@ class GoalTargetController extends Controller
         $branchAchieved = $branchOrgActual > 0 ? $branchOrgActual : $branchTeamActual;
         $branchPct = $branchTarget > 0 ? round(($branchAchieved / $branchTarget) * 100, 1) : 0.0;
 
-        $personalTarget = round((float) $personalRows->sum(fn (GoalTarget $t) => $t->effectiveTarget()), 2);
+        // BM personal = Owner Target (share kept), not the branch-sized base on the person row.
+        $personalTarget = round((float) $personalRows->sum(fn (GoalTarget $t) => (float) $t->owner_target), 2);
+        if ($personalTarget <= 0.009) {
+            $personalTarget = round((float) $branchRows->sum(fn (GoalTarget $t) => (float) $t->owner_target), 2);
+        }
+        if ($personalTarget <= 0.009) {
+            // Staff-style rows where the whole amount is personal (owner left at 0).
+            $personalTarget = round((float) $personalRows->sum(fn (GoalTarget $t) => $t->effectiveTarget()), 2);
+        }
         $personalAchieved = round((float) $personalRows->sum(fn (GoalTarget $t) => (float) $t->actual), 2);
         $personalPct = $personalTarget > 0 ? round(($personalAchieved / $personalTarget) * 100, 1) : 0.0;
 
@@ -950,6 +966,79 @@ class GoalTargetController extends Controller
         $job = strtolower(preg_replace('/[\s_-]+/', '', (string) ($actor->job_role ?? '')) ?: '');
 
         return in_array($job, ['rd', 'regionaldirector', 'cluster', 'clusterhead', 'bm', 'branchmanager'], true);
+    }
+
+    /** VRM / JSM / SM / SSM — personal target rows only. */
+    protected function isFieldSalesActor(User $actor): bool
+    {
+        $role = (int) ($actor->crm_role_type ?? -1);
+        if (in_array($role, [9, 10, 11, 12], true)) {
+            return true;
+        }
+
+        $job = strtolower(preg_replace('/[\s_-]+/', '', (string) ($actor->job_role ?? '')) ?: '');
+
+        return in_array($job, ['vrm', 'jsm', 'juniorsales', 'sm', 'salesmanager', 'ssm', 'seniorsalesmanager'], true);
+    }
+
+    /**
+     * Manager person rows keep Owner Target as the personal share inside a larger set.
+     */
+    protected function isManagerPersonalShare(?User $user, float $base, float $ownerShare): bool
+    {
+        if (! $user || $ownerShare <= 0.009 || $ownerShare + 0.009 >= $base) {
+            return false;
+        }
+
+        $role = (int) ($user->crm_role_type ?? -1);
+        if (in_array($role, [6, 7, 8], true)) {
+            return true;
+        }
+
+        $job = strtolower(preg_replace('/[\s_-]+/', '', (string) ($user->job_role ?? '')) ?: '');
+
+        return in_array($job, ['rd', 'regionaldirector', 'cluster', 'clusterhead', 'bm', 'branchmanager'], true);
+    }
+
+    /**
+     * Rows used for trend / region charts — avoids double-counting org + team actuals.
+     *
+     * @param  \Illuminate\Support\Collection<int, GoalTarget>  $rows
+     * @return \Illuminate\Support\Collection<int, GoalTarget>
+     */
+    protected function chartSourceRows($rows, User $actor)
+    {
+        if ($this->isFieldSalesActor($actor)) {
+            return $rows->filter(fn (GoalTarget $t) => (int) $t->user_id === (int) $actor->id)->values();
+        }
+
+        $branchOrg = $rows->filter(function (GoalTarget $t) {
+            if ($t->user_id !== null || ! $t->goal_org_unit_id) {
+                return false;
+            }
+
+            return ($t->orgUnit?->type ?? null) === GoalOrgUnit::TYPE_BRANCH;
+        });
+
+        if ($branchOrg->isNotEmpty()) {
+            return $branchOrg->values();
+        }
+
+        return $rows->filter(fn (GoalTarget $t) => $t->user_id === null && $t->goal_org_unit_id)->values();
+    }
+
+    /** Apply the same chart-source filter to a GoalTarget query builder. */
+    protected function applyChartRowScope($query, User $actor): void
+    {
+        if ($this->isFieldSalesActor($actor)) {
+            $query->where('user_id', (int) $actor->id);
+
+            return;
+        }
+
+        $query->whereNull('user_id')
+            ->whereNotNull('goal_org_unit_id')
+            ->whereHas('orgUnit', fn ($q) => $q->where('type', GoalOrgUnit::TYPE_BRANCH));
     }
 
     protected function applyScope($query, User $actor): void

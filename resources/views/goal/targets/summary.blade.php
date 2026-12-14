@@ -120,7 +120,7 @@
                 <div>
                     <div class="lbl">Personal Target</div>
                     <div class="val">{{ $fmt($bmKpis['personal_target']) }}</div>
-                    <div class="meta">Your effective target</div>
+                    <div class="meta">Your owner / personal share</div>
                 </div>
             </div>
             <div class="gt-kpi">
