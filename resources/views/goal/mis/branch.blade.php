@@ -296,7 +296,7 @@
                         <th>Customer Contact</th>
                         <th>Month</th>
                         <th>Login Date</th>
-                        <th>Login Amount</th>
+                        <th>Requested Amount</th>
                         <th>Sanction Dt</th>
                         <th>Sanc Amt</th>
                         <th>Disb Date</th>

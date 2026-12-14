@@ -156,16 +156,15 @@ class GoalDashboardService
             ->count();
         $callbacksOverdue = GoalVrmCallLog::query()
             ->when($roleKey === 'vrm', fn ($q) => $q->where('user_id', $user->id))
-            ->where('disposition', 'Callback')
+            ->whereRaw('LOWER(disposition) = ?', ['callback'])
             ->whereNotNull('callback_at')
             ->where('callback_at', '<', now())
             ->count();
+        // Include scheduled + due callbacks so the card updates as soon as VRM sets Callback.
         $callbacksDue = GoalVrmCallLog::query()
             ->when($roleKey === 'vrm', fn ($q) => $q->where('user_id', $user->id))
-            ->whereNotNull('callback_at')
-            ->where('callback_at', '<=', now())
             ->where(function ($q) {
-                $q->where('disposition', 'Callback')
+                $q->whereRaw('LOWER(disposition) = ?', ['callback'])
                     ->orWhereNotNull('callback_at');
             })
             ->count();
@@ -210,8 +209,17 @@ class GoalDashboardService
                         ->orWhere('bm_reco->status', 'Approved');
                 })
                 ->count();
+            // Count only when Bank Login ID is actually entered (case or lender application).
             $loginCreated = (clone $vrmCasesQ)
-                ->whereIn('status', ['Ready for Login', 'Bank Login'])
+                ->where(function ($q) {
+                    $q->where(function ($caseRef) {
+                        $caseRef->whereNotNull('application_ref')
+                            ->where('application_ref', '!=', '');
+                    })->orWhereHas('bankApplications', function ($app) {
+                        $app->whereNotNull('application_ref')
+                            ->where('application_ref', '!=', '');
+                    });
+                })
                 ->count();
             $vrmDisbursedCases = (clone $vrmCasesQ)
                 ->where('status', 'Disbursed')
@@ -753,17 +761,17 @@ class GoalDashboardService
 
         switch ($roleKey) {
             case 'vrm':
-                $d['summary'] = "{$m['calls_today']} of {$dailyCallTarget} calls today · {$m['callbacks_due']} callback(s) due.";
+                $d['summary'] = "{$m['calls_today']} of {$dailyCallTarget} calls today · {$m['callbacks_due']} callback(s) to follow up.";
                 $d['kpis'] = [
                     ['label' => 'Assigned Calls', 'value' => (string) $m['assigned_calls'], 'trend' => 'In your calling queue', 'link' => route('goal.vrm.index', ['tab' => 'assigned']), 'link_text' => 'Assigned →', 'icon' => 'bi-person-lines-fill', 'tone' => 'blue'],
                     ['label' => "Call's Today", 'value' => (string) $m['calls_today'], 'trend' => round(($m['calls_today'] / max(1, $dailyCallTarget)) * 100) . '% of ' . $dailyCallTarget, 'link' => route('goal.vrm.index', ['tab' => 'calls']), 'link_text' => 'Calls →', 'icon' => 'bi-telephone', 'tone' => 'magenta'],
                     ['label' => 'Lead Created / Today', 'value' => (string) $m['leads_created_today'], 'trend' => 'Created by you today', 'link' => route('goal.leads.index'), 'link_text' => 'Leads →', 'icon' => 'bi-person-plus', 'tone' => 'green'],
-                    ['label' => 'Callback due', 'value' => (string) $m['callbacks_due'], 'trend' => 'Needs follow-up', 'link' => route('goal.vrm.index', ['tab' => 'calls', 'call_status' => 'callback']), 'link_text' => 'Callbacks →', 'icon' => 'bi-alarm', 'tone' => 'red'],
+                    ['label' => 'Callback', 'value' => (string) $m['callbacks_due'], 'trend' => 'Needs follow-up', 'link' => route('goal.vrm.index', ['tab' => 'calls', 'call_status' => 'callback']), 'link_text' => 'Callbacks →', 'icon' => 'bi-alarm', 'tone' => 'red'],
                 ];
                 $d['kpis_pipeline'] = [
                     ['label' => 'Assigned to sales by BM', 'value' => (string) $m['assigned_to_sales_by_bm'], 'trend' => 'Your leads allocated to sales', 'link' => null, 'link_text' => '', 'icon' => 'bi-people', 'tone' => 'blue'],
                     ['label' => 'Approval completed BM & Cluster', 'value' => (string) $m['approval_completed'], 'trend' => 'Recommendation approved', 'link' => null, 'link_text' => '', 'icon' => 'bi-clipboard-check', 'tone' => 'green'],
-                    ['label' => 'Login Created', 'value' => (string) $m['login_created'], 'trend' => 'Ready / Bank Login', 'link' => null, 'link_text' => '', 'icon' => 'bi-bank', 'tone' => 'magenta'],
+                    ['label' => 'Login Created', 'value' => (string) $m['login_created'], 'trend' => 'Bank Login ID added', 'link' => null, 'link_text' => '', 'icon' => 'bi-bank', 'tone' => 'magenta'],
                     ['label' => 'Disbursed Cases', 'value' => (string) $m['vrm_disbursed_cases'], 'trend' => 'From your leads', 'link' => null, 'link_text' => '', 'icon' => 'bi-check2-circle', 'tone' => 'green'],
                 ];
                 $d['exceptions'] = [];

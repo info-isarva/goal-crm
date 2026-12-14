@@ -193,7 +193,12 @@
         border-radius:999px;font-size:.68rem;font-weight:700;line-height:1;
         background:#e6f4ee;color:#047857;
     }
-    .nav-link.active .sidebar-nav-count{background:rgba(255,255,255,.25);color:#fff}
+    /* Opposite contrast on active teal row so the count stays readable */
+    .nav-link.active .sidebar-nav-count{
+        background:#fff;
+        color:#0f766e;
+        box-shadow:0 0 0 1px rgba(15,118,110,.18);
+    }
 </style>
 @if($isFullGoalNav)<li class="nav-item sidebar-section"><span class="sidebar-section-label">Loan Processing</span></li>@endif
 <li class="nav-item">

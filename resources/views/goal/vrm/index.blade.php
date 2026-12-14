@@ -2102,7 +2102,7 @@ button.btn-quick-add-product:hover i {
                 <div class="kpi-card tone-{{ $callbacksDueCount > 0 ? 'orange' : 'blue' }}">
                     <span class="kpi-icon {{ $callbacksDueCount > 0 ? 'orange' : 'blue' }}"><i class="bi bi-alarm"></i></span>
                     <div class="kpi-meta">
-                        <div class="kpi-label">Callbacks due</div>
+                        <div class="kpi-label">Callbacks</div>
                         <div class="kpi-value">{{ $callbacksDueCount }}</div>
                     </div>
                 </div>

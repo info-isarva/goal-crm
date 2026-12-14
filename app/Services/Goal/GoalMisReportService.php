@@ -268,7 +268,7 @@ class GoalMisReportService
                 ['key' => 'customer_contact', 'label' => 'Customer Contact'],
                 ['key' => 'month', 'label' => 'Month'],
                 ['key' => 'login_date', 'label' => 'Login Date'],
-                ['key' => 'login_amount', 'label' => 'Login Amount'],
+                ['key' => 'login_amount', 'label' => 'Requested Amount'],
                 ['key' => 'sanction_dt', 'label' => 'Sanction Dt'],
                 ['key' => 'sanc_amt', 'label' => 'Sanc Amt'],
                 ['key' => 'disb_date', 'label' => 'Disb Date'],

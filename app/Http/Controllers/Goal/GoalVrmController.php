@@ -148,10 +148,8 @@ class GoalVrmController extends Controller
 
         $callbacksDueCount = GoalVrmCallLog::query()
             ->whereIn('user_id', $visibleUserIds)
-            ->whereNotNull('callback_at')
-            ->where('callback_at', '<=', now())
             ->where(function ($q) {
-                $q->where('disposition', 'Callback')
+                $q->whereRaw('LOWER(disposition) = ?', ['callback'])
                     ->orWhereNotNull('callback_at');
             })
             ->count();
@@ -167,7 +165,7 @@ class GoalVrmController extends Controller
                     ->orWhereRaw('LOWER(disposition) = ?', ['interested']);
             })
             ->count();
-        $callbackCount = (clone $summaryQuery)->where('disposition', 'Callback')->count();
+        $callbackCount = (clone $summaryQuery)->whereRaw('LOWER(disposition) = ?', ['callback'])->count();
         $leadsCreatedCount = (clone $summaryQuery)->whereNotNull('goal_loan_lead_id')->count();
 
         $perPage = (int) ($validated['per_page'] ?? 25);
@@ -229,8 +227,9 @@ class GoalVrmController extends Controller
                 });
             } elseif ($callStatus === 'callback') {
                 $assignedQuery->where(function ($q) {
-                    $q->where('disposition', 'Callback')
-                        ->orWhereHas('vrmCalls', fn ($c) => $c->where('disposition', 'Callback'));
+                    $q->whereRaw('LOWER(disposition) = ?', ['callback'])
+                        ->orWhereHas('vrmCalls', fn ($c) => $c->whereRaw('LOWER(disposition) = ?', ['callback']))
+                        ->orWhereNotNull('follow_up_at');
                 });
             }
 
@@ -316,7 +315,7 @@ class GoalVrmController extends Controller
         $analyticsTotalCalls = (clone $analyticsCallBase)->count();
         $analyticsConnected = (clone $analyticsCallBase)->whereIn('disposition', $connectedDispositions)->count();
         $analyticsNotConnected = (clone $analyticsCallBase)->whereIn('disposition', $notConnectedDispositions)->count();
-        $analyticsCallbacks = (clone $analyticsCallBase)->where('disposition', 'Callback')->count();
+        $analyticsCallbacks = (clone $analyticsCallBase)->whereRaw('LOWER(disposition) = ?', ['callback'])->count();
         $analyticsLeadsCreated = (clone $analyticsCallBase)->whereNotNull('goal_loan_lead_id')->count();
         $analyticsConversionPct = $analyticsTotalCalls > 0
             ? round(($analyticsLeadsCreated / $analyticsTotalCalls) * 100, 1)
@@ -540,12 +539,15 @@ class GoalVrmController extends Controller
             'loan_amount' => \App\Helpers\MoneyFormatter::parseAmount($request->input('loan_amount')),
         ]);
 
+        $callbackRequired = strcasecmp((string) $request->input('disposition'), 'Callback') === 0;
+
         $data = $request->validate([
             'customer_name' => 'required|string|max:150',
             'mobile' => PhoneNumber::mobileRules(true),
             'email' => 'nullable|email|max:150',
             'disposition' => ['required', Rule::in($allowedDispositions)],
             'callback_at' => [
+                Rule::requiredIf(fn () => $callbackRequired),
                 'nullable',
                 'date',
                 'after_or_equal:'.now()->startOfDay()->toDateTimeString(),
@@ -567,6 +569,7 @@ class GoalVrmController extends Controller
             ],
             'goal_org_unit_id' => ['nullable', Rule::in($this->allowedBranchIds())],
         ], array_merge(PhoneNumber::messages('mobile'), [
+            'callback_at.required' => 'Follow-up date and time are required for callbacks.',
             'callback_at.after_or_equal' => 'Follow-up must be today or a future date/time.',
             'product.required' => 'Please select a product when creating a lead.',
             'loan_amount.required' => 'Please enter loan amount when creating a lead.',
@@ -956,8 +959,23 @@ class GoalVrmController extends Controller
         }
 
         if ($request->input('callbacks_due') === '1') {
-            $query->whereNotNull('callback_at')
-                ->where('callback_at', '<=', now());
+            $query->where(function ($q) {
+                $q->whereRaw('LOWER(disposition) = ?', ['callback'])
+                    ->orWhereNotNull('callback_at');
+            });
+        }
+
+        // Calls tab Call Status filter (dashboard "Callbacks →" uses call_status=callback).
+        $callStatus = (string) $request->input('call_status', 'all');
+        if ($callStatus === 'callback') {
+            $query->where(function ($q) {
+                $q->whereRaw('LOWER(disposition) = ?', ['callback'])
+                    ->orWhereNotNull('callback_at');
+            });
+        } elseif ($callStatus === 'connected') {
+            $query->whereIn('disposition', ['Interested', 'Not Interested', 'Callback', 'Hot Lead', 'Warm Lead', 'Normal Lead', 'Hot lead']);
+        } elseif ($callStatus === 'not_connected') {
+            $query->whereIn('disposition', ['No Answer', 'Busy', 'Invalid Number']);
         }
 
         if ($request->filled('date_filter') && !$request->filled('from_date') && !$request->filled('to_date')) {

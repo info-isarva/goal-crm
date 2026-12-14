@@ -120,7 +120,7 @@ class GoalMisController extends Controller
         $cases = $this->branchMisQuery($filters)->limit(5000)->get();
         $fullHeadings = [
             'Ref Number', 'LAN Number', 'Customer Name', 'Customer Contact', 'Month',
-            'Login Date', 'Login Amount', 'Sanction Dt', 'Sanc Amt', 'Disb Date', 'Disb amt',
+            'Login Date', 'Requested Amount', 'Sanction Dt', 'Sanc Amt', 'Disb Date', 'Disb amt',
             'Code', 'Product', 'Sub Product', 'Status', 'OTC/PDD Status', 'Location',
             'Source', 'Source Name', 'GSM Name', 'Bank Name', 'Bank Branch', 'Banker Name', 'Banker Contact', 'Banker Mail ID',
             'Insurance Amt', 'PF Collected %', 'DSA Payout %', 'DSA Payout Amount',

@@ -176,7 +176,7 @@
                     </div>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label">Login Amount</label>
+                    <label class="form-label">Requested Amount</label>
                     <div class="input-group">
                         <span class="input-group-text">₹</span>
                         <input class="form-control js-mis-num" name="branch_mis[login_amount]" value="{{ $loginAmtDisp }}" {{ $ro }} inputmode="decimal" placeholder="0.00">
