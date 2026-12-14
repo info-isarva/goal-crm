@@ -49,10 +49,8 @@ class GoalLoanCaseController extends Controller
             'per_page' => 'nullable|in:10,25,50,100',
         ]);
 
-        // Remove empty shell drafts created by the old source→customer redirect flow.
-        // Cancel / leave create without submit also drops the pending source session.
+        // Drop abandoned Direct/Connector shells (no customer saved) after a grace period.
         $this->purgeEmptyDirectCaseDrafts();
-        session()->forget('goal_direct_case_pending');
 
         // Sidebar Loan Processing deep-links → workspace tab when a case is opened
         $moduleMeta = [
@@ -148,6 +146,7 @@ class GoalLoanCaseController extends Controller
         } else {
             $baseQuery->journeyActive();
         }
+        $this->excludeIncompleteCustomerShells($baseQuery);
 
         // KPI counts (org-scoped + sales owner scope — ignore tab/filters)
         $kpiBase = GoalLoanCase::query();
@@ -156,6 +155,7 @@ class GoalLoanCaseController extends Controller
         }
         $this->restrictCasesToAssigneeIfSales($kpiBase);
         $kpiBase->journeyActive();
+        $this->excludeIncompleteCustomerShells($kpiBase);
 
         $closedKpiBase = GoalLoanCase::query();
         if ($scope !== []) {
@@ -515,6 +515,7 @@ class GoalLoanCaseController extends Controller
         } else {
             $baseQuery->journeyActive();
         }
+        $this->excludeIncompleteCustomerShells($baseQuery);
 
         if ($tab === 'mine') {
             $baseQuery->where('owner_id', auth()->id());
@@ -1075,24 +1076,92 @@ class GoalLoanCaseController extends Controller
         }
         $ownerId = (int) $user->id;
         $bmId = $branchId ? $this->defaultBmForBranch($branchId, $scope)?->id : null;
+        $now = now();
 
-        // Do not create lead/case yet — only after customer details are submitted.
-        session([
-            'goal_direct_case_pending' => [
-                'source_code' => $source['code'],
-                'source_label' => $source['label'],
-                'case_source_key' => $data['case_source'],
-                'branch_id' => $branchId,
+        // Open Customer tab immediately (same as before). Shell stays hidden from the
+        // Loan Cases list until Customer details are saved; abandoned shells are purged later.
+        $case = DB::transaction(function () use ($source, $branchId, $ownerId, $bmId, $now, $connector) {
+            $lead = GoalLoanLead::create([
+                'ref_no' => 'LD-'.$now->format('ymd').'-'.Str::upper(Str::random(4)),
+                'customer_name' => '',
+                'mobile' => null,
+                'source' => $source['code'],
+                'lead_type' => 'immediate',
+                'status' => 'Qualified',
+                'consent_recorded' => false,
+                'goal_org_unit_id' => $branchId,
+                'created_by' => auth()->id(),
+                'assigned_to' => $ownerId,
+                'assigned_by' => auth()->id(),
+                'assigned_at' => $now,
+            ]);
+
+            GoalLoanLeadEvent::record(
+                $lead,
+                'status_change',
+                'Lead Created',
+                'Created with case · Source: '.$source['label'],
+                ['from_status' => null, 'to_status' => 'Qualified']
+            );
+
+            $case = GoalLoanCase::create([
+                'case_no' => 'CS-'.$now->format('ymd').'-'.Str::upper(Str::random(4)),
+                'goal_loan_lead_id' => $lead->id,
+                'goal_org_unit_id' => $branchId,
                 'owner_id' => $ownerId,
-                'bm_id' => $bmId,
-                'connector' => $connector,
-                'started_at' => now()->toIso8601String(),
-            ],
-        ]);
+                'status' => 'Draft',
+                'customer_name' => '',
+                'mobile' => null,
+                'customer_details' => array_filter([
+                    'customer_ref' => $this->customerRefForLead($lead),
+                    'lead_ref' => $lead->ref_no,
+                    'lead_source' => $source['code'],
+                    'case_source' => $source['code'],
+                    'case_source_label' => $source['label'],
+                    'branch_manager_id' => $bmId,
+                    'connector' => $connector,
+                    'pending_customer' => true,
+                ], fn ($v) => $v !== null && $v !== ''),
+                'bm_reco' => [
+                    'approval_status' => 'Draft',
+                    'status' => 'Draft',
+                ],
+            ]);
+
+            GoalCaseAudit::record($case, 'created', 'Case created', auth()->user(), [
+                'to' => $case->case_no,
+                'meta' => [
+                    'lead_id' => $lead->id,
+                    'case_source' => $source['code'],
+                    'pending_customer' => true,
+                ],
+            ]);
+
+            GoalLoanLeadEvent::record(
+                $lead,
+                'case',
+                'Case Created · '.$case->case_no,
+                'Loan case created from '.$source['label'],
+                [
+                    'from_status' => $lead->status,
+                    'to_status' => $lead->status,
+                    'meta' => [
+                        'case_id' => $case->id,
+                        'case_no' => $case->case_no,
+                        'case_origin' => 'direct_case',
+                        'case_source' => $source['code'],
+                    ],
+                ]
+            );
+
+            return $case;
+        });
+
+        session()->forget('goal_direct_case_pending');
 
         return redirect()
-            ->route('goal.cases.create', ['from' => 'direct'])
-            ->with('success', 'Source selected: '.$source['label'].'. Enter customer details to create the case.');
+            ->route('goal.cases.show', ['case' => $case, 'tab' => 'customer'])
+            ->with('success', 'Case '.$case->case_no.' created. Continue on the Customer tab.');
     }
 
     public function createDistributorCase(Request $request)
@@ -1372,15 +1441,46 @@ class GoalLoanCaseController extends Controller
     }
 
     /**
-     * Soft-delete empty Draft shells left by the old source→customer redirect
-     * (case created before customer details were saved).
+     * Hide Direct/Connector shells that never received Customer-tab details.
+     * They exist only so the workspace Customer tab can open after source select.
+     */
+    protected function excludeIncompleteCustomerShells($query)
+    {
+        $directSources = ['direct_source', 'connector_source', 'distributor_source', 'direct_case'];
+
+        return $query->where(function ($outer) use ($directSources) {
+            $outer->where('status', '!=', 'Draft')
+                ->orWhere(function ($named) {
+                    $named->whereNotNull('customer_name')
+                        ->where('customer_name', '!=', '')
+                        ->where('customer_name', '!=', 'New Customer');
+                })
+                ->orWhere(function ($notShell) use ($directSources) {
+                    $notShell->where(function ($src) use ($directSources) {
+                        $src->whereNull('customer_details->pending_customer')
+                            ->orWhere('customer_details->pending_customer', false)
+                            ->orWhere('customer_details->pending_customer', 0)
+                            ->orWhere('customer_details->pending_customer', 'false');
+                    })->where(function ($src) use ($directSources) {
+                        $src->whereNull('customer_details->case_source')
+                            ->orWhereNotIn('customer_details->case_source', $directSources);
+                    });
+                });
+        });
+    }
+
+    /**
+     * Soft-delete abandoned Direct/Connector shells (no customer saved) after a grace period.
+     * Active Customer-tab edits are not removed.
      */
     protected function purgeEmptyDirectCaseDrafts(): void
     {
         $directSources = ['direct_source', 'connector_source', 'distributor_source', 'direct_case'];
+        $cutoff = now()->subHours(2);
 
         $candidates = GoalLoanCase::query()
             ->where('status', 'Draft')
+            ->where('updated_at', '<', $cutoff)
             ->where(function ($q) {
                 $q->whereNull('customer_name')
                     ->orWhere('customer_name', '')
@@ -1398,6 +1498,9 @@ class GoalLoanCaseController extends Controller
             ->get();
 
         $orphans = $candidates->filter(function (GoalLoanCase $case) use ($directSources) {
+            if (data_get($case->customer_details, 'pending_customer')) {
+                return true;
+            }
             $src = strtolower((string) (
                 data_get($case->customer_details, 'case_source')
                 ?: data_get($case->customer_details, 'lead_source')
@@ -2532,6 +2635,12 @@ class GoalLoanCaseController extends Controller
                 $case->lead->consent_recorded = true;
                 $case->lead->save();
             }
+        }
+        // Customer tab saved with a real name → case becomes visible in Loan Cases list.
+        if ((string) ($data['cw_tab'] ?? $request->input('cw_tab', '')) === 'customer'
+            && trim((string) ($data['customer_name'] ?? $case->customer_name ?? '')) !== ''
+        ) {
+            unset($mergedCd['pending_customer']);
         }
         $case->customer_details = $mergedCd;
         $prevEquifax = data_get($case->bm_reco, 'equifax');
