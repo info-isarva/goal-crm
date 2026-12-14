@@ -49,6 +49,11 @@ class GoalLoanCaseController extends Controller
             'per_page' => 'nullable|in:10,25,50,100',
         ]);
 
+        // Remove empty shell drafts created by the old source→customer redirect flow.
+        // Cancel / leave create without submit also drops the pending source session.
+        $this->purgeEmptyDirectCaseDrafts();
+        session()->forget('goal_direct_case_pending');
+
         // Sidebar Loan Processing deep-links → workspace tab when a case is opened
         $moduleMeta = [
             'visits' => [
@@ -892,6 +897,16 @@ class GoalLoanCaseController extends Controller
             $prefillLead = $this->findEligibleLead((int) $request->input('lead_id'), $scope);
         }
 
+        $directPending = session('goal_direct_case_pending');
+        if ($request->query('from') === 'direct' && ! is_array($directPending)) {
+            return redirect()
+                ->route('goal.cases.index')
+                ->with('error', 'Select a source to create a case.');
+        }
+        if ($request->query('from') !== 'direct') {
+            $directPending = null;
+        }
+
         return view('goal.cases.create', [
             'products' => $products,
             'purposes' => $purposes,
@@ -905,6 +920,7 @@ class GoalLoanCaseController extends Controller
             'productDocsUrl' => route('goal.cases.product-documents'),
             'storeUrl' => route('goal.cases.store'),
             'prefillLead' => $prefillLead ? $this->serializeLeadForCreate($prefillLead) : null,
+            'directPending' => is_array($directPending) ? $directPending : null,
         ]);
     }
 
@@ -1059,86 +1075,24 @@ class GoalLoanCaseController extends Controller
         }
         $ownerId = (int) $user->id;
         $bmId = $branchId ? $this->defaultBmForBranch($branchId, $scope)?->id : null;
-        $now = now();
 
-        $case = DB::transaction(function () use ($source, $branchId, $ownerId, $bmId, $now, $connector) {
-            $lead = GoalLoanLead::create([
-                'ref_no' => 'LD-' . $now->format('ymd') . '-' . Str::upper(Str::random(4)),
-                'customer_name' => '',
-                'mobile' => null,
-                'source' => $source['code'],
-                'lead_type' => 'immediate',
-                'status' => 'Qualified',
-                'consent_recorded' => false,
-                'goal_org_unit_id' => $branchId,
-                'created_by' => auth()->id(),
-                'assigned_to' => $ownerId,
-                'assigned_by' => auth()->id(),
-                'assigned_at' => $now,
-            ]);
-
-            GoalLoanLeadEvent::record(
-                $lead,
-                'status_change',
-                'Lead Created',
-                'Created with case · Source: ' . $source['label'],
-                ['from_status' => null, 'to_status' => 'Qualified']
-            );
-
-            $case = GoalLoanCase::create([
-                'case_no' => 'CS-' . $now->format('ymd') . '-' . Str::upper(Str::random(4)),
-                'goal_loan_lead_id' => $lead->id,
-                'goal_org_unit_id' => $branchId,
+        // Do not create lead/case yet — only after customer details are submitted.
+        session([
+            'goal_direct_case_pending' => [
+                'source_code' => $source['code'],
+                'source_label' => $source['label'],
+                'case_source_key' => $data['case_source'],
+                'branch_id' => $branchId,
                 'owner_id' => $ownerId,
-                'status' => 'Draft',
-                'customer_name' => '',
-                'mobile' => null,
-                'customer_details' => array_filter([
-                    'customer_ref' => $this->customerRefForLead($lead),
-                    'lead_ref' => $lead->ref_no,
-                    'lead_source' => $source['code'],
-                    'case_source' => $source['code'],
-                    'case_source_label' => $source['label'],
-                    'branch_manager_id' => $bmId,
-                    'connector' => $connector,
-                ], fn ($v) => $v !== null && $v !== ''),
-                'bm_reco' => [
-                    'approval_status' => 'Draft',
-                    'status' => 'Draft',
-                ],
-            ]);
-
-            GoalCaseAudit::record($case, 'created', 'Case created', auth()->user(), [
-                'to' => $case->case_no,
-                'meta' => [
-                    'lead_id' => $lead->id,
-                    'case_source' => $source['code'],
-                ],
-            ]);
-
-            GoalLoanLeadEvent::record(
-                $lead,
-                'case',
-                'Case Created · ' . $case->case_no,
-                'Loan case created from ' . $source['label'],
-                [
-                    'from_status' => $lead->status,
-                    'to_status' => $lead->status,
-                    'meta' => [
-                        'case_id' => $case->id,
-                        'case_no' => $case->case_no,
-                        'case_origin' => 'direct_case',
-                        'case_source' => $source['code'],
-                    ],
-                ]
-            );
-
-            return $case;
-        });
+                'bm_id' => $bmId,
+                'connector' => $connector,
+                'started_at' => now()->toIso8601String(),
+            ],
+        ]);
 
         return redirect()
-            ->route('goal.cases.show', ['case' => $case, 'tab' => 'customer'])
-            ->with('success', 'Case ' . $case->case_no . ' created. Continue on the Customer tab.');
+            ->route('goal.cases.create', ['from' => 'direct'])
+            ->with('success', 'Source selected: '.$source['label'].'. Enter customer details to create the case.');
     }
 
     public function createDistributorCase(Request $request)
@@ -1417,6 +1371,55 @@ class GoalLoanCaseController extends Controller
         return in_array($source, ['direct_source', 'connector_source', 'distributor_source', 'direct_case'], true);
     }
 
+    /**
+     * Soft-delete empty Draft shells left by the old source→customer redirect
+     * (case created before customer details were saved).
+     */
+    protected function purgeEmptyDirectCaseDrafts(): void
+    {
+        $directSources = ['direct_source', 'connector_source', 'distributor_source', 'direct_case'];
+
+        $candidates = GoalLoanCase::query()
+            ->where('status', 'Draft')
+            ->where(function ($q) {
+                $q->whereNull('customer_name')
+                    ->orWhere('customer_name', '')
+                    ->orWhere('customer_name', 'New Customer');
+            })
+            ->where(function ($q) {
+                $q->whereNull('product')->orWhere('product', '');
+            })
+            ->where(function ($q) {
+                $q->whereNull('loan_amount')->orWhere('loan_amount', 0);
+            })
+            ->with('lead:id,source,customer_name')
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        $orphans = $candidates->filter(function (GoalLoanCase $case) use ($directSources) {
+            $src = strtolower((string) (
+                data_get($case->customer_details, 'case_source')
+                ?: data_get($case->customer_details, 'lead_source')
+                ?: ($case->lead->source ?? '')
+            ));
+
+            return in_array($src, $directSources, true);
+        });
+
+        foreach ($orphans as $case) {
+            $lead = $case->lead;
+            $case->delete();
+            if ($lead
+                && in_array((string) $lead->source, $directSources, true)
+                && trim((string) ($lead->customer_name ?? '')) === ''
+                && ! GoalLoanCase::withTrashed()->where('goal_loan_lead_id', $lead->id)->where('id', '!=', $case->id)->exists()
+            ) {
+                $lead->delete();
+            }
+        }
+    }
+
     protected function caseHasConnectorDetails(GoalLoanCase $case): bool
     {
         $connector = data_get($case->customer_details, 'connector');
@@ -1496,6 +1499,21 @@ class GoalLoanCaseController extends Controller
 
         $hasLeadId = $request->filled('goal_loan_lead_id');
         $caseOrigin = $hasLeadId ? 'existing_lead' : 'new_customer';
+        $directPending = session('goal_direct_case_pending');
+        $isDirectPending = is_array($directPending) && ! empty($directPending['source_code']);
+        if ($isDirectPending) {
+            // Source-first flow: case is created only with customer details (no empty drafts).
+            $caseOrigin = 'new_customer';
+            $request->merge([
+                'goal_loan_lead_id' => null,
+                'goal_org_unit_id' => $directPending['branch_id'] ?? $request->input('goal_org_unit_id'),
+                'owner_id' => $directPending['owner_id'] ?? $request->input('owner_id', auth()->id()),
+                'branch_manager_id' => $directPending['bm_id'] ?? $request->input('branch_manager_id'),
+                'save_action' => 'next',
+            ]);
+            $saveAction = 'next';
+            $amountRule = ['required', 'string', 'max:20', 'regex:/^\d{1,12}(\.\d{1,2})?$/'];
+        }
 
         $data = $request->validate([
             'goal_loan_lead_id' => 'nullable|integer|exists:goal_loan_leads,id',
@@ -1537,7 +1555,7 @@ class GoalLoanCaseController extends Controller
             'owner_id' => $caseOrigin === 'new_customer'
                 ? 'required|integer|exists:users,id'
                 : 'nullable|integer|exists:users,id',
-            'branch_manager_id' => $caseOrigin === 'new_customer'
+            'branch_manager_id' => ($caseOrigin === 'new_customer' && ! $isDirectPending)
                 ? 'required|integer|exists:users,id'
                 : 'nullable|integer|exists:users,id',
             'documents' => 'nullable|array',
@@ -1646,15 +1664,23 @@ class GoalLoanCaseController extends Controller
         try {
             $case = DB::transaction(function () use (
                 $lead, $data, $loanAmount, $monthlyIncome, $obligations, $netIncome, $experience, $tenure,
-                $branchId, $ownerId, $bmId, $docs, $consentAt, $saveAction, $isNewCustomer
+                $branchId, $ownerId, $bmId, $docs, $consentAt, $saveAction, $isNewCustomer,
+                $isDirectPending, $directPending
             ) {
                 if ($isNewCustomer || !$lead) {
+                    $leadSource = $isDirectPending
+                        ? (string) ($directPending['source_code'] ?? 'direct_source')
+                        : 'direct_case';
+                    $leadSourceLabel = $isDirectPending
+                        ? (string) ($directPending['source_label'] ?? 'Direct Source')
+                        : 'direct_case';
+
                     $lead = GoalLoanLead::create([
                         'ref_no' => 'LD-' . now()->format('ymd') . '-' . Str::upper(Str::random(4)),
                         'customer_name' => $data['customer_name'],
                         'mobile' => $data['mobile'],
                         'email' => $data['email'] ?? null,
-                        'source' => 'direct_case',
+                        'source' => $leadSource,
                         'product' => $data['product'],
                         'loan_amount' => $loanAmount,
                         'lead_type' => 'immediate',
@@ -1671,7 +1697,7 @@ class GoalLoanCaseController extends Controller
                         $lead,
                         'status_change',
                         'Lead Created',
-                        'Created with case (new customer) · Source: direct_case',
+                        'Created with case (new customer) · Source: '.$leadSourceLabel,
                         ['from_status' => null, 'to_status' => 'Qualified']
                     );
                 }
@@ -1703,7 +1729,9 @@ class GoalLoanCaseController extends Controller
                         'recorded' => true,
                         'recorded_at' => $consentAt->toIso8601String(),
                         'recorded_by' => auth()->id(),
-                        'source' => $isNewCustomer ? 'create_case_new_customer' : 'create_case',
+                        'source' => $isDirectPending
+                            ? 'direct_source_flow'
+                            : ($isNewCustomer ? 'create_case_new_customer' : 'create_case'),
                     ],
                     'purpose' => $data['purpose'] ?? null,
                     'tenure_months' => $tenure,
@@ -1716,6 +1744,9 @@ class GoalLoanCaseController extends Controller
                     'branch_manager_id' => $bmId,
                     'lead_ref' => $lead->ref_no,
                     'lead_source' => $lead->source,
+                    'case_source' => $isDirectPending ? ($directPending['source_code'] ?? null) : null,
+                    'case_source_label' => $isDirectPending ? ($directPending['source_label'] ?? null) : null,
+                    'connector' => $isDirectPending ? ($directPending['connector'] ?? null) : null,
                     'documents' => $persistedDocs,
                 ], fn ($v) => $v !== null && $v !== '');
 
@@ -1812,12 +1843,18 @@ class GoalLoanCaseController extends Controller
             ]);
         }
 
+        if ($isDirectPending) {
+            session()->forget('goal_direct_case_pending');
+        }
+
         $msg = $saveAction === 'next'
             ? 'Case ' . $case->case_no . ' created. Continue processing in Case Details.'
             : 'Case ' . $case->case_no . ' saved as draft.';
 
         return redirect()
-            ->route('goal.cases.show', $case)
+            ->route('goal.cases.show', $isDirectPending
+                ? ['case' => $case, 'tab' => 'customer']
+                : $case)
             ->with('success', $msg);
     }
 
@@ -2375,7 +2412,7 @@ class GoalLoanCaseController extends Controller
                 $customerErrors['loan_amount'] = 'Requested amount is required.';
             }
             $case->loadMissing('lead:id,source,consent_recorded');
-            if ($this->isDirectWorkspaceCase($case) && ! $request->boolean('consent_recorded')) {
+            if (! $request->boolean('consent_recorded')) {
                 $customerErrors['consent_recorded'] = 'Consent recorded is required.';
             }
             if ($customerErrors !== []) {
@@ -2482,7 +2519,7 @@ class GoalLoanCaseController extends Controller
             'loan_amount' => (string) $case->loan_amount,
         ];
 
-        if ((string) ($data['cw_tab'] ?? $request->input('cw_tab', '')) === 'customer' && $this->isDirectWorkspaceCase($case) && $request->boolean('consent_recorded')) {
+        if ((string) ($data['cw_tab'] ?? $request->input('cw_tab', '')) === 'customer' && $request->boolean('consent_recorded')) {
             $prevConsent = data_get($mergedCd, 'consent');
             if (! is_array($prevConsent) || empty($prevConsent['recorded'])) {
                 $mergedCd['consent'] = [
@@ -2490,6 +2527,10 @@ class GoalLoanCaseController extends Controller
                     'recorded_at' => now()->toIso8601String(),
                     'recorded_by' => auth()->id(),
                 ];
+            }
+            if ($case->lead && ! $case->lead->consent_recorded) {
+                $case->lead->consent_recorded = true;
+                $case->lead->save();
             }
         }
         $case->customer_details = $mergedCd;

@@ -1797,31 +1797,12 @@ body.sidebar-collapsed .goal-set-targets-footer {
             </div>
         </div>
 
-        <div class="st-field">
-            <label id="stMetricLabelFor">Target For <span class="req" aria-hidden="true">*</span></label>
-            <div class="st-dd is-metric" id="stMetricDd">
-                <button type="button" class="st-dd-btn" id="stMetricBtn"
-                    aria-labelledby="stMetricLabelFor" aria-haspopup="listbox" aria-expanded="false" aria-controls="stMetricMenu">
-                    <span class="st-dd-label" id="stMetricLabel">
-                        {{ $metrics[$p['metric'] ?? ''] ?? (\Illuminate\Support\Arr::first($metrics) ?? 'Select') }}
-                    </span>
-                    <i class="bi bi-chevron-down st-dd-caret" aria-hidden="true"></i>
-                </button>
-                <ul class="st-dd-menu" id="stMetricMenu" role="listbox" aria-labelledby="stMetricLabelFor" tabindex="-1">
-                    @foreach($metrics as $key => $label)
-                        <li role="option"
-                            data-value="{{ $key }}"
-                            @class(['is-selected' => ($p['metric'] ?? '') === $key])
-                            aria-selected="{{ ($p['metric'] ?? '') === $key ? 'true' : 'false' }}">{{ $label }}</li>
-                    @endforeach
-                </ul>
-                <select id="stMetric" class="d-none no-select2" data-select2-skip="1" tabindex="-1" aria-hidden="true" required>
-                    @foreach($metrics as $key => $label)
-                        <option value="{{ $key }}" @selected(($p['metric'] ?? '') === $key)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-        </div>
+        {{-- Target For removed: metric comes from Revenue / Disbursement tabs (query) --}}
+        <select id="stMetric" class="d-none no-select2" data-select2-skip="1" tabindex="-1" aria-hidden="true">
+            @php $activeMetric = in_array(($p['metric'] ?? ''), ['revenue', 'disbursement'], true) ? $p['metric'] : 'revenue'; @endphp
+            <option value="revenue" @selected($activeMetric === 'revenue')>Revenue</option>
+            <option value="disbursement" @selected($activeMetric === 'disbursement')>Disbursement</option>
+        </select>
 
         <div class="st-field">
             <label>
@@ -3760,7 +3741,6 @@ body.sidebar-collapsed .goal-set-targets-footer {
     }
 
     bindFilterDropdown('stPeriodDd', 'stPeriod', 'stPeriodLabel');
-    bindFilterDropdown('stMetricDd', 'stMetric', 'stMetricLabel');
 
     document.addEventListener('click', (e) => {
         if (!e.target.closest('.goal-set-targets .st-dd')) closeAllFilterDropdowns();

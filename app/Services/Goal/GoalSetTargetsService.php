@@ -775,7 +775,6 @@ class GoalSetTargetsService
                     'metric' => (string) $t->metric,
                     'metric_label' => match ((string) $t->metric) {
                         'disbursement' => 'Disbursement',
-                        'deals' => 'Deals closed',
                         default => 'Revenue',
                     },
                     'note' => (string) ($t->revision_reason ?? ''),
@@ -2287,7 +2286,7 @@ class GoalSetTargetsService
     {
         $metric = strtolower(trim($metric));
 
-        return in_array($metric, ['revenue', 'disbursement', 'deals'], true) ? $metric : 'revenue';
+        return in_array($metric, ['revenue', 'disbursement'], true) ? $metric : 'revenue';
     }
 
     protected function roleLabel(User $user): string

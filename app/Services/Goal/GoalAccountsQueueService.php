@@ -27,6 +27,36 @@ class GoalAccountsQueueService
         ]);
     }
 
+    /**
+     * Accounts Queue is sequential after PMS: hide items still open in PMS Queue.
+     * Rows with no PMS item (legacy / edge) remain visible.
+     */
+    public function restrictToPmsCleared(Builder $query): Builder
+    {
+        return $query->where(function (Builder $q) {
+            $q->whereDoesntHave('disbursement.pmsItem')
+                ->orWhereHas('disbursement.pmsItem', function (Builder $pms) {
+                    $pms->where(function (Builder $inner) {
+                        $inner->where('status', 'Verified')
+                            ->orWhereNotNull('verified_at');
+                    });
+                });
+        });
+    }
+
+    public function isPmsCleared(GoalAccountsItem $item): bool
+    {
+        $item->loadMissing('disbursement.pmsItem');
+        $pms = $item->disbursement?->pmsItem
+            ?? GoalPmsItem::query()->where('goal_disbursement_id', $item->goal_disbursement_id)->first();
+
+        if (! $pms) {
+            return true;
+        }
+
+        return $pms->status === 'Verified' || $pms->verified_at !== null;
+    }
+
     public function applyFilters(Builder $query, array $filters): Builder
     {
         $q = trim((string) ($filters['q'] ?? ''));
@@ -250,7 +280,7 @@ class GoalAccountsQueueService
             [
                 'label' => 'Accounts Queue Created',
                 'state' => 'done',
-                'detail' => 'Opened in parallel with PMS',
+                'detail' => 'Opened after PMS verification',
                 'at' => optional($item->created_at)?->toDateTimeString(),
                 'badge' => $item->status,
             ],

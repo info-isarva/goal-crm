@@ -1216,7 +1216,7 @@ class GoalPmsQueueService
 
     /**
      * PD-01 / PMS workflow for the case sidebar.
-     * PMS steps are sequential for the current mail cycle; Accounts + Payout run in parallel from PD-01.
+     * PMS steps are sequential for the current mail cycle; Accounts Queue opens after PMS Verified.
      *
      * @return array{pms: list<array<string,mixed>>, parallel: list<array<string,mixed>>}
      */
@@ -1337,15 +1337,17 @@ class GoalPmsQueueService
         $parallel = [
             [
                 'label' => 'Accounts Queue',
-                'detail' => 'Opened with PD-01 (parallel to PMS)',
-                'at' => $accounts?->created_at,
-                'done' => (bool) $accounts,
-                'state' => $accounts ? 'done' : 'pending',
-                'badge' => $accounts?->status,
+                'detail' => $isVerified
+                    ? 'Visible after PMS Verified'
+                    : 'Hidden until PMS Verified',
+                'at' => $isVerified ? $accounts?->created_at : null,
+                'done' => $isVerified && (bool) $accounts,
+                'state' => ($isVerified && $accounts) ? 'done' : 'pending',
+                'badge' => $isVerified ? ($accounts?->status) : null,
             ],
             [
                 'label' => 'Payout',
-                'detail' => 'Clears after Accounts + PMS',
+                'detail' => 'Clears after Accounts (PMS already verified)',
                 'at' => $payout?->created_at,
                 'done' => (bool) $payout,
                 'state' => ($payoutStatus === 'On Hold') ? 'hold' : (($payoutStatus === 'Eligible' || $payoutStatus === 'Paid') ? 'done' : 'pending'),

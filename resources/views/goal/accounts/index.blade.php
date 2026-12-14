@@ -495,12 +495,12 @@
             </div>
             <div class="modal-body" style="font-size:.9rem;color:#334155;line-height:1.5">
                 <p class="mb-2" style="font-size:.72rem;font-weight:800;color:#0f766e;text-transform:uppercase;letter-spacing:.04em">Accounts Workflow (after PD-01)</p>
-                <p class="mb-2"><strong>PD-01</strong> verifies disbursement → Accounts Queue + PMS Queue open in parallel → Payout stays On Hold.</p>
+                <p class="mb-2"><strong>PD-01</strong> verifies disbursement → case enters <strong>PMS Queue</strong> first → after PMS Verified it appears in <strong>Accounts Queue</strong> → Payout stays On Hold until Accounts completes.</p>
                 <ol class="mb-0 ps-3">
+                    <li>Cases still pending in PMS do not appear in Accounts Queue.</li>
                     <li>Capture the lender report number (and optional report date/document).</li>
-                    <li>Confirm PMS verification and commercial terms before approval.</li>
                     <li>Record receipts (partial allowed) and reconcile outstanding amounts.</li>
-                    <li>Approve reconciliation to unlock payout eligibility with PMS.</li>
+                    <li>Approve reconciliation to unlock payout eligibility.</li>
                 </ol>
             </div>
         </div>

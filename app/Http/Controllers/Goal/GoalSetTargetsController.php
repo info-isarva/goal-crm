@@ -43,7 +43,6 @@ class GoalSetTargetsController extends Controller
             'metrics' => [
                 'revenue' => 'Revenue',
                 'disbursement' => 'Disbursement',
-                'deals' => 'Deals closed',
             ],
             'canManage' => (bool) ($payload['can_edit'] ?? false),
         ]);

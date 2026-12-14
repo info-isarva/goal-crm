@@ -1,17 +1,8 @@
 ﻿@php
-    $consentText = is_array($consent) && !empty($consent['recorded'])
-        ? ('Recorded · ' . ($consent['recorded_at'] ?? ''))
-        : ($case->lead?->consent_recorded ? 'Recorded on lead' : 'Not recorded');
-    $consentOk = $consentText !== 'Not recorded';
-    $caseSourceKey = strtolower((string) (
-        data_get($cd, 'case_source')
-        ?: data_get($cd, 'lead_source')
-        ?: ($case->lead->source ?? '')
-    ));
-    $isDirectCase = in_array($caseSourceKey, ['direct_source', 'connector_source', 'distributor_source', 'direct_case'], true);
+    // Always show consent checkbox; default checked like direct case create.
     $consentChecked = old('consent_recorded') !== null
         ? (bool) old('consent_recorded')
-        : ($consentOk || $isDirectCase);
+        : true;
     $reqMap = \App\Services\Goal\GoalCaseRequiredFields::map();
     $isReq = fn (string $key) => ! empty($reqMap[$key]);
     $reqMark = fn (string $key) => $isReq($key) ? ' <span class="text-red-500">*</span>' : '';
@@ -327,18 +318,11 @@
                 </div>
             </div>
             <div>
-                <label class="cw-label">Consent @if($isDirectCase)<span class="text-red-500">*</span>@endif</label>
-                @if($isDirectCase)
-                    <label class="cw-consent cw-consent-check {{ $consentChecked ? 'cw-consent-ok' : 'cw-consent-warn' }}" for="cwConsentRecorded">
-                        <input type="checkbox" name="consent_recorded" id="cwConsentRecorded" value="1" @checked($consentChecked) {{ $dis }} required>
-                        <span>{{ $consentChecked ? 'Consent recorded' : 'Not recorded' }}</span>
-                    </label>
-                @else
-                    <div class="cw-consent {{ $consentOk ? 'cw-consent-ok' : 'cw-consent-warn' }}">
-                        @if($consentOk)<i class="bi bi-check-circle-fill"></i>@else<i class="bi bi-exclamation-circle"></i>@endif
-                        <span>{{ $consentText }}</span>
-                    </div>
-                @endif
+                <label class="cw-label">Consent <span class="text-red-500">*</span></label>
+                <label class="cw-consent cw-consent-check {{ $consentChecked ? 'cw-consent-ok' : 'cw-consent-warn' }}" for="cwConsentRecorded">
+                    <input type="checkbox" name="consent_recorded" id="cwConsentRecorded" value="1" @checked($consentChecked) {{ $dis }} required>
+                    <span>{{ $consentChecked ? 'Consent recorded' : 'Not recorded' }}</span>
+                </label>
             </div>
         </div>
     </div>

@@ -75,7 +75,7 @@
                 <span class="acc-step-ico"><i class="bi bi-layers"></i></span>
                 <div>
                     <p class="acc-step-label"><span class="full">Accounts Queue Created</span><span class="short">Queue Created</span></p>
-                    <p class="acc-step-sub"><span class="full">Parallel with PMS</span><span class="short">vs PMS</span></p>
+                    <p class="acc-step-sub"><span class="full">After PMS verified</span><span class="short">After PMS</span></p>
                 </div>
             </div>
             <span class="acc-flow-arr"><i class="bi bi-arrow-right"></i></span>

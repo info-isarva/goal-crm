@@ -32,7 +32,9 @@ class GoalAccountsController extends Controller
         $this->requireGoalPermission('accounts_queue_guard');
 
         $filters = $this->accounts->validatedFilters($request);
-        $base = $this->scopeByLoanCase(GoalAccountsItem::query());
+        $base = $this->accounts->restrictToPmsCleared(
+            $this->scopeByLoanCase(GoalAccountsItem::query())
+        );
         $kpis = $this->accounts->kpis(clone $base);
         $tabCounts = $this->accounts->tabCounts(clone $base);
 
@@ -74,7 +76,9 @@ class GoalAccountsController extends Controller
         }
 
         $branches = $this->scopedBranches();
-        $lenders = $this->scopeByLoanCase(GoalAccountsItem::query())
+        $lenders = $this->accounts->restrictToPmsCleared(
+            $this->scopeByLoanCase(GoalAccountsItem::query())
+        )
             ->join('goal_loan_cases', 'goal_loan_cases.id', '=', 'goal_accounts_items.goal_loan_case_id')
             ->whereNotNull('goal_loan_cases.lender_name')
             ->where('goal_loan_cases.lender_name', '!=', '')
@@ -100,6 +104,11 @@ class GoalAccountsController extends Controller
     public function show(GoalAccountsItem $item)
     {
         $this->requireGoalPermission('accounts_queue_guard');
+        if (! $this->accounts->isPmsCleared($item)) {
+            return redirect()
+                ->route('goal.accounts.index')
+                ->with('error', 'This case is still in PMS Queue. Complete PMS verification before Accounts processing.');
+        }
         $this->assertItemInScope($item);
 
         $item->load([
@@ -160,7 +169,10 @@ class GoalAccountsController extends Controller
         $this->requireGoalPermission('accounts_queue_guard');
 
         $filters = $this->accounts->validatedFilters($request);
-        $rows = $this->accounts->applyFilters($this->scopeByLoanCase(GoalAccountsItem::query()), $filters)
+        $rows = $this->accounts->applyFilters(
+            $this->accounts->restrictToPmsCleared($this->scopeByLoanCase(GoalAccountsItem::query())),
+            $filters
+        )
             ->with(['loanCase.orgUnit', 'disbursement', 'payout'])
             ->limit(5000)
             ->get();
@@ -767,6 +779,9 @@ class GoalAccountsController extends Controller
         $orgId = (int) ($item->loanCase?->goal_org_unit_id ?? 0);
         if ($scope === [] || ! $orgId || ! in_array($orgId, array_map('intval', $scope), true)) {
             abort(403, 'Unauthorized action.');
+        }
+        if (! $this->accounts->isPmsCleared($item)) {
+            abort(403, 'Case is still in PMS Queue. Complete PMS verification first.');
         }
     }
 }

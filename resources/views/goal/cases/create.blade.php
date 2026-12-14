@@ -216,6 +216,8 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
 @section('content')
 @php
     $prefill = $prefillLead ?? null;
+    $directPending = $directPending ?? null;
+    $isDirectFlow = is_array($directPending) && ! empty($directPending['source_code']);
     $fmtOwner = function ($u) {
         $role = match ((int) ($u->crm_role_type ?? -1)) {
             10 => 'JSM',
@@ -243,8 +245,15 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
                     <li class="sep">›</li>
                     <li>Create Case</li>
                 </ul>
-                <h1 class="wiz-title">Create Loan Case</h1>
-                <div class="wiz-sub">Pick a Qualified lead, or leave Lead Reference blank to open a case for a new customer. Bank processing continues in Case Details.</div>
+                <h1 class="wiz-title">{{ $isDirectFlow ? 'New Case · Customer Details' : 'Create Loan Case' }}</h1>
+                <div class="wiz-sub">
+                    @if($isDirectFlow)
+                        Source: <strong>{{ $directPending['source_label'] ?? 'Direct Source' }}</strong>.
+                        Fill customer details and submit to create the case — nothing is saved until then.
+                    @else
+                        Pick a Qualified lead, or leave Lead Reference blank to open a case for a new customer. Bank processing continues in Case Details.
+                    @endif
+                </div>
             </div>
         </div>
         <span class="wiz-badge"><i class="bi bi-shield-check"></i> Consent required</span>
@@ -252,18 +261,24 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
 
     <form method="POST" action="{{ $storeUrl }}" id="lcCreateForm" enctype="multipart/form-data" novalidate>
         @csrf
-        <input type="hidden" name="goal_loan_lead_id" id="goal_loan_lead_id" value="{{ old('goal_loan_lead_id', $prefill['id'] ?? '') }}">
-        <input type="hidden" name="save_action" id="save_action" value="draft">
+        <input type="hidden" name="goal_loan_lead_id" id="goal_loan_lead_id" value="{{ old('goal_loan_lead_id', $isDirectFlow ? '' : ($prefill['id'] ?? '')) }}">
+        <input type="hidden" name="save_action" id="save_action" value="{{ $isDirectFlow ? 'next' : 'draft' }}">
+        @if($isDirectFlow)
+            <input type="hidden" name="goal_org_unit_id" value="{{ old('goal_org_unit_id', $directPending['branch_id'] ?? '') }}">
+            <input type="hidden" name="owner_id" value="{{ old('owner_id', $directPending['owner_id'] ?? auth()->id()) }}">
+            <input type="hidden" name="branch_manager_id" value="{{ old('branch_manager_id', $directPending['bm_id'] ?? '') }}">
+        @endif
 
         {{-- Customer Details --}}
         <div class="sec-card">
             <div class="sec-head">
                 <span class="sec-ico"><i class="bi bi-person-vcard"></i></span>
                 <h6>Customer Details</h6>
-                <span class="sec-note">Lead optional</span>
+                <span class="sec-note">{{ $isDirectFlow ? 'Required to create case' : 'Lead optional' }}</span>
             </div>
             <div class="sec-body">
                 <div class="row g-3">
+                    @unless($isDirectFlow)
                     <div class="col-12 col-md-6 col-xl-3" id="leadSelectWrap">
                         <label class="form-label" for="lead_select">Lead Reference <span class="text-muted fw-semibold">(optional)</span></label>
                         <select id="lead_select" class="form-select" data-select2-skip="1"></select>
@@ -271,6 +286,7 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
                         @error('goal_loan_lead_id')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         @error('case_origin')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                     </div>
+                    @endunless
                     <div class="col-12 col-md-6 col-xl-3">
                         <label class="form-label" for="customer_ref">Customer Reference</label>
                         <input type="text" name="customer_ref" id="customer_ref" class="form-control is-readonly"
@@ -477,6 +493,36 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
                         <h6>Case Ownership</h6>
                     </div>
                     <div class="sec-body">
+                        @if($isDirectFlow)
+                            @php
+                                $pendingBranch = $branches->firstWhere('id', (int) ($directPending['branch_id'] ?? 0));
+                                $pendingBm = $branchManagers->firstWhere('id', (int) ($directPending['bm_id'] ?? 0));
+                                $pendingOwner = $owners->firstWhere('id', (int) ($directPending['owner_id'] ?? 0))
+                                    ?? auth()->user();
+                            @endphp
+                            <div class="row g-3">
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Source</label>
+                                    <input type="text" class="form-control is-readonly" value="{{ $directPending['source_label'] ?? 'Direct Source' }}" readonly tabindex="-1">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Branch</label>
+                                    <input type="text" class="form-control is-readonly" value="{{ $pendingBranch?->name ?? '—' }}" readonly tabindex="-1">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Branch Manager</label>
+                                    <input type="text" class="form-control is-readonly" value="{{ $pendingBm ? $fmtOwner($pendingBm) : '—' }}" readonly tabindex="-1">
+                                </div>
+                                <div class="col-12 col-sm-6">
+                                    <label class="form-label">Assigned To</label>
+                                    <input type="text" class="form-control is-readonly" value="{{ $pendingOwner ? $fmtOwner($pendingOwner) : '—' }}" readonly tabindex="-1">
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label">Case Reference No.</label>
+                                    <input type="text" class="form-control is-readonly" value="(Auto Generate on create)" disabled>
+                                </div>
+                            </div>
+                        @else
                         <div class="row g-3">
                             <div class="col-12 col-sm-6">
                                 <label class="form-label" for="goal_org_unit_id">Branch <span class="req">*</span></label>
@@ -529,6 +575,7 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
                                 <input type="text" class="form-control is-readonly" value="(Auto Generate)" disabled>
                             </div>
                         </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -578,10 +625,18 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
         </div>
 
         <div class="wiz-footer">
-            <div class="wiz-footer-hint">Draft saves progress. Create Case validates required fields and opens the case workspace.</div>
+            <div class="wiz-footer-hint">
+                @if($isDirectFlow)
+                    Case is created only after you submit customer details. Cancel returns to the list with nothing saved.
+                @else
+                    Draft saves progress. Create Case validates required fields and opens the case workspace.
+                @endif
+            </div>
             <div class="wiz-footer-actions">
                 <a href="{{ route('goal.cases.index') }}" class="btn-cancel">Cancel</a>
-                <button type="submit" class="btn-draft" data-action="draft" id="btnDraft"><i class="bi bi-floppy"></i> Save as Draft</button>
+                @unless($isDirectFlow)
+                    <button type="submit" class="btn-draft" data-action="draft" id="btnDraft"><i class="bi bi-floppy"></i> Save as Draft</button>
+                @endunless
                 <button type="submit" class="btn-next" data-action="next" id="btnNext"><i class="bi bi-check2-circle"></i> Create Case</button>
             </div>
         </div>
@@ -805,6 +860,10 @@ body > .select2-container .select2-results > .select2-results__options{max-heigh
     }
 
     function bootOwnershipCascade() {
+        // Direct source flow uses hidden ownership fields — skip cascade rebuild.
+        if (!document.getElementById('goal_org_unit_id') || document.getElementById('goal_org_unit_id').tagName !== 'SELECT') {
+            return;
+        }
         bindOwnershipEvents();
         // Ensure Select2 is on ownership selects first, then cascade.
         ['goal_org_unit_id', 'branch_manager_id', 'owner_id'].forEach(function (id) {
