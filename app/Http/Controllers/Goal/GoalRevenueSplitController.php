@@ -80,12 +80,9 @@ class GoalRevenueSplitController extends Controller
             }
 
             $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
-            $payinAmt = (float) (
-                $item->payinReceipts()->sum('amount')
-                ?: $item->invoice_taxable_amount
-                ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0)
-            );
-            $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: 0);
+            // Taxable pay-in only (ex-GST) — GST-inclusive receipts inflated Achieved % (e.g. 118%).
+            $payinAmt = $this->splitService->resolveNetRevenueBaseAmount($item);
+            $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
             $netPool = max(0.0, round($payinAmt - $payoutPaid, 2));
 
             $split = $this->splitService->computeSplit($item, $netPool);
@@ -190,12 +187,8 @@ class GoalRevenueSplitController extends Controller
         $item->save();
 
         $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
-        $payinAmt = (float) (
-            $item->payinReceipts()->sum('amount')
-            ?: $item->invoice_taxable_amount
-            ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0)
-        );
-        $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: 0);
+        $payinAmt = $this->splitService->resolveNetRevenueBaseAmount($item);
+        $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
         $netPool = max(0.0, round($payinAmt - $payoutPaid, 2));
 
         if ($netPool > 0) {

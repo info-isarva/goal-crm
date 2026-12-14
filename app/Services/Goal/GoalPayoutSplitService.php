@@ -112,21 +112,60 @@ class GoalPayoutSplitService
     }
 
     /**
+     * Net revenue base for splits / target achievement: taxable pay-in (ex-GST), never GST-inclusive receipts.
+     * Prefers invoice_taxable_amount → Branch MIS pay-in → receipts minus GST → raw hint.
+     */
+    public function resolveNetRevenueBaseAmount(GoalAccountsItem $item, float $receivedHint = 0.0): float
+    {
+        $item->loadMissing(['loanCase', 'payinReceipts']);
+        $case = $item->loanCase;
+        $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
+
+        $taxable = (float) ($item->invoice_taxable_amount ?? 0);
+        if ($taxable > 0) {
+            return round($taxable, 2);
+        }
+
+        $misPayin = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? 0);
+        if ($misPayin > 0) {
+            return round($misPayin, 2);
+        }
+
+        $receipts = (float) ($item->relationLoaded('payinReceipts')
+            ? $item->payinReceipts->sum('amount')
+            : $item->payinReceipts()->sum('amount'));
+        $gross = $receivedHint > 0 ? $receivedHint : $receipts;
+        $gstAmount = (float) ($item->gst_amount ?? 0);
+        $gstPct = (float) ($item->gst_pct ?? 0);
+
+        if ($gross > 0 && $gstAmount > 0 && $gross > $gstAmount + 0.009) {
+            return round($gross - $gstAmount, 2);
+        }
+        if ($gross > 0 && $gstPct > 0) {
+            return round($gross / (1 + ($gstPct / 100)), 2);
+        }
+        if ($gross > 0) {
+            return round($gross, 2);
+        }
+
+        return round((float) ($item->payin_received_amount ?? 0), 2);
+    }
+
+    /**
      * Automatically split net revenue equally across eligible case team members (based on source)
      * as soon as pay-in is marked Completed, posting GoalRevenueEntry rows and updating GoalTargets.
      */
     public function autoSplitOnPayinCompleted(GoalAccountsItem $item, User $actor, float $receivedPayin = 0.0): void
     {
-        $item->loadMissing(['loanCase.owner', 'loanCase.lead', 'payout', 'payoutRequester']);
+        $item->loadMissing(['loanCase.owner', 'loanCase.lead', 'payout', 'payoutRequester', 'payinReceipts']);
         $case = $item->loanCase;
         if (! $case || ! $item->payinCompleted()) {
             return;
         }
 
         $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
-        $payinAmt = $receivedPayin > 0
-            ? $receivedPayin
-            : (float) ($item->payinReceipts()->sum('amount') ?: $item->invoice_taxable_amount ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? 0));
+        // Always use taxable pay-in (ex-GST). $receivedPayin is often GST-inclusive receipt total.
+        $payinAmt = $this->resolveNetRevenueBaseAmount($item, $receivedPayin);
 
         $payoutAmt = $case->isNoPayoutSource()
             ? 0.0
@@ -325,44 +364,27 @@ class GoalPayoutSplitService
             }
 
             $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
-            $marked = ! empty($meta['revenue_split_posted_at']) || ! empty($meta['member_shares']);
-            $hasEntries = GoalRevenueEntry::query()
-                ->where('goal_loan_case_id', $case->id)
-                ->where(function ($q) {
-                    $q->where('note', 'like', 'Team split:%')
-                        ->orWhere('note', 'like', 'Payout split:%');
-                })
-                ->exists();
-
-            $hasCustom = false;
-            foreach ((array) ($meta['member_shares'] ?? []) as $pct) {
-                if ($pct !== null && $pct !== '' && (float) $pct > 0) {
-                    $hasCustom = true;
-                    break;
-                }
-            }
-
-            // Only touch rows that need ledger create/realign.
-            if ($hasEntries && ! $hasCustom) {
-                continue;
-            }
-            if (! $hasEntries && ! $marked && ! $isNoPayout) {
-                continue;
-            }
-
             $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
-            $payinAmt = (float) (
-                $item->payinReceipts->sum('amount')
-                ?: $item->invoice_taxable_amount
-                ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0)
-            );
-            $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: 0);
+            $payinAmt = $this->resolveNetRevenueBaseAmount($item);
+            $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: ($mis['payout_amt'] ?? $mis['payout_amount'] ?? 0));
             $netPool = max(0.0, round($payinAmt - $payoutPaid, 2));
             if ($netPool <= 0) {
                 continue;
             }
 
+            // Creates missing rows, or replaces GST-inflated / mismatched share amounts.
+            $before = GoalRevenueEntry::query()
+                ->where('goal_loan_case_id', $case->id)
+                ->where('note', 'like', 'Team split:%')
+                ->sum('amount');
+
             $this->recordNoPayoutTeamRevenues($item, $actor, $netPool);
+
+            $after = GoalRevenueEntry::query()
+                ->where('goal_loan_case_id', $case->id)
+                ->where('note', 'like', 'Team split:%')
+                ->sum('amount');
+
             if (empty($meta['revenue_split_posted_at'])) {
                 $meta['revenue_split_posted_at'] = now()->toDateTimeString();
                 $meta['revenue_split_posted_by'] = $actor->id;
@@ -370,7 +392,10 @@ class GoalPayoutSplitService
                 $item->workspace_meta = $meta;
                 $item->save();
             }
-            $repaired++;
+
+            if (abs((float) $before - (float) $after) > 0.05 || (float) $before <= 0) {
+                $repaired++;
+            }
         }
 
         $this->recomputeRevenueTargetActuals();
