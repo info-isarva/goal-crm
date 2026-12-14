@@ -1302,7 +1302,22 @@ class GoalMisReportService
 
     protected function targetVsAchievement(User $user, array $scopeIds, array $range, array $filters): array
     {
-        $period = $range['end']->format('Y-m');
+        // Keep Achieved aligned with posted revenue ledger before rendering.
+        try {
+            app(GoalPayoutSplitService::class)->recomputeRevenueTargetActuals();
+        } catch (\Throwable) {
+            // Report still renders from stored actuals.
+        }
+
+        $startYm = $range['start']->format('Y-m');
+        $endYm = $range['end']->format('Y-m');
+        // Include next month so legacy “default next month” targets still appear in FY-to-date views.
+        try {
+            $endYmInclusive = $range['end']->copy()->addMonthNoOverflow()->format('Y-m');
+        } catch (\Throwable) {
+            $endYmInclusive = $endYm;
+        }
+
         $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
         $isGlobal = $user->isSuperAdmin() || in_array((int) ($user->crm_role_type ?? -1), [0, 1, 2, 3, 4, 5], true);
         $isSales = in_array($roleKey, ['sm', 'jsm', 'ssm', 'vrm'], true) && ! $isGlobal;
@@ -1339,10 +1354,11 @@ class GoalMisReportService
         $targets = GoalTarget::query()
             ->with(['user:id,name,goal_org_unit_id', 'user.orgUnit:id,name', 'orgUnit:id,name'])
             ->tap($applyScope)
-            ->where(function ($q) use ($period, $range) {
-                $q->where('period', 'like', $period.'%')
+            ->where(function ($q) use ($startYm, $endYmInclusive, $range) {
+                $q->whereBetween('period', [$startYm, $endYmInclusive])
                     ->orWhereBetween('created_at', [$range['start'], $range['end']]);
             })
+            ->orderBy('period')
             ->limit(500)
             ->get();
 
@@ -1354,6 +1370,9 @@ class GoalMisReportService
                 ->limit(200)
                 ->get();
         }
+
+        // Fresh actuals after repair/recompute (reload from DB).
+        $targets->each->refresh();
 
         $rows = $targets->map(function ($t) {
             $assigned = (float) $t->effectiveTarget();
@@ -1377,7 +1396,7 @@ class GoalMisReportService
         })->values()->all();
 
         $totalTarget = $targets->sum(fn ($t) => (float) $t->effectiveTarget());
-        $totalActual = (float) $targets->sum('actual');
+        $totalActual = (float) $targets->sum(fn ($t) => (float) $t->actual);
         $above = collect($rows)->where('_pct', '>=', 100)->count();
         $below = collect($rows)->where('_pct', '<', 100)->count();
 

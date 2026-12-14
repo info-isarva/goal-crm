@@ -14,13 +14,13 @@ class GoalSyncTargetActualsFromRevenue extends Command
 
     public function handle(GoalPayoutSplitService $splitService): int
     {
-        if ($this->option('dry-run')) {
-            $this->warn('Dry-run: recomputation will still run (idempotent rebuild from entries).');
-        }
+        $this->info('Repairing revenue-split ledger rows (meta-only / custom share mismatches)…');
+        $repaired = $splitService->repairMissingSplitLedgerEntries();
+        $this->info("Repaired {$repaired} accounts item(s).");
 
         $this->info('Recomputing revenue target actuals from posted revenue entries…');
         $splitService->recomputeRevenueTargetActuals();
-        $this->info('Done. Refresh MIS / Targets reports to see updated Achieved values.');
+        $this->info('Done. Hard-refresh MIS → Target vs Achievement to see updated Achieved values.');
 
         return self::SUCCESS;
     }

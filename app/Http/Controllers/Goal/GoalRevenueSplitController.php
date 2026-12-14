@@ -37,6 +37,7 @@ class GoalRevenueSplitController extends Controller
                 'loanCase.lead',
                 'disbursement',
                 'payout',
+                'payinReceipts',
             ])
             ->where('payin_status', 'Completed')
             ->latest('id');
@@ -79,7 +80,11 @@ class GoalRevenueSplitController extends Controller
             }
 
             $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
-            $payinAmt = (float) ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0);
+            $payinAmt = (float) (
+                $item->payinReceipts()->sum('amount')
+                ?: $item->invoice_taxable_amount
+                ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0)
+            );
             $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: 0);
             $netPool = max(0.0, round($payinAmt - $payoutPaid, 2));
 
@@ -96,7 +101,8 @@ class GoalRevenueSplitController extends Controller
                 })
                 ->exists();
 
-            $isSplitDone = $alreadyPosted || ! empty(data_get($item->workspace_meta, 'revenue_split_posted_at'));
+            // Only treat as completed when ledger rows exist (meta alone used to show Split Completed with Achieved 0).
+            $isSplitDone = $alreadyPosted;
 
             if ($splitStatus === 'pending' && $isSplitDone) {
                 continue;

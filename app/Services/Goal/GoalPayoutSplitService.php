@@ -223,19 +223,50 @@ class GoalPayoutSplitService
             return;
         }
 
-        // Idempotency guard: do not post duplicate split entries for the same case
-        $alreadyPosted = GoalRevenueEntry::query()
+        // Idempotency: one Team-split ledger set per case. Replace only when custom shares
+        // disagree with existing attributed users/amounts (so Achieved matches Revenue Split UI).
+        $existingEntries = GoalRevenueEntry::query()
             ->where('goal_loan_case_id', $case->id)
             ->where('note', 'like', 'Team split:%')
-            ->exists();
+            ->get();
+        $alreadyPosted = $existingEntries->isNotEmpty();
+
+        $split = $this->computeSplit($item, $baseAmount);
+        $desired = collect($split['members'] ?? [])
+            ->filter(fn ($m) => (float) ($m['amount'] ?? 0) > 0)
+            ->values();
+
+        $needsReplace = false;
+        if ($alreadyPosted && $desired->isNotEmpty()) {
+            $existingMap = $existingEntries
+                ->groupBy(fn ($e) => (int) $e->attributed_user_id)
+                ->map(fn ($rows) => round((float) $rows->sum('amount'), 2));
+            $desiredMap = $desired
+                ->groupBy(fn ($m) => (int) $m['user_id'])
+                ->map(fn ($rows) => round((float) $rows->sum('amount'), 2));
+            if ($existingMap->keys()->sort()->values()->all() !== $desiredMap->keys()->sort()->values()->all()) {
+                $needsReplace = true;
+            } else {
+                foreach ($desiredMap as $uid => $amt) {
+                    if (abs((float) $existingMap->get($uid, 0) - $amt) > 0.05) {
+                        $needsReplace = true;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if ($needsReplace) {
+            GoalRevenueEntry::query()
+                ->where('goal_loan_case_id', $case->id)
+                ->where('note', 'like', 'Team split:%')
+                ->delete();
+            $alreadyPosted = false;
+        }
 
         $postedMembers = [];
         if (! $alreadyPosted) {
-            $split = $this->computeSplit($item, $baseAmount);
-            foreach ($split['members'] as $m) {
-                if ($m['amount'] <= 0) {
-                    continue;
-                }
+            foreach ($desired as $m) {
                 GoalRevenueEntry::create([
                     'goal_loan_case_id' => $case->id,
                     'goal_disbursement_id' => null,
@@ -252,13 +283,99 @@ class GoalPayoutSplitService
                 $postedMembers[] = $m;
             }
         } else {
-            // Re-sync targets from existing entries (covers period mismatches / missed actuals).
-            $postedMembers = $this->computeSplit($item, $baseAmount)['members'] ?? [];
+            $postedMembers = $desired->all();
         }
 
         if ($postedMembers !== []) {
             $this->syncPayoutSplitTargets($case, $postedMembers, now()->format('Y-m'));
         }
+    }
+
+    /**
+     * Backfill Team-split ledger + target actuals for pay-in-completed cases that were marked
+     * split-done in workspace_meta without GoalRevenueEntry rows (or with stale auto-split rows).
+     *
+     * @return int Number of accounts items repaired
+     */
+    public function repairMissingSplitLedgerEntries(?User $actor = null): int
+    {
+        $actor = $actor ?: User::query()->orderBy('id')->first();
+        if (! $actor) {
+            return 0;
+        }
+
+        $repaired = 0;
+        $items = GoalAccountsItem::query()
+            ->with(['loanCase.owner', 'loanCase.lead', 'payout', 'payinReceipts'])
+            ->where('payin_status', 'Completed')
+            ->latest('id')
+            ->limit(500)
+            ->get();
+
+        foreach ($items as $item) {
+            $case = $item->loanCase;
+            if (! $case) {
+                continue;
+            }
+
+            $isNoPayout = $case->isNoPayoutSource();
+            $isPaid = $item->payout?->status === 'Paid';
+            if (! $isNoPayout && ! $isPaid) {
+                continue;
+            }
+
+            $meta = is_array($item->workspace_meta) ? $item->workspace_meta : [];
+            $marked = ! empty($meta['revenue_split_posted_at']) || ! empty($meta['member_shares']);
+            $hasEntries = GoalRevenueEntry::query()
+                ->where('goal_loan_case_id', $case->id)
+                ->where(function ($q) {
+                    $q->where('note', 'like', 'Team split:%')
+                        ->orWhere('note', 'like', 'Payout split:%');
+                })
+                ->exists();
+
+            $hasCustom = false;
+            foreach ((array) ($meta['member_shares'] ?? []) as $pct) {
+                if ($pct !== null && $pct !== '' && (float) $pct > 0) {
+                    $hasCustom = true;
+                    break;
+                }
+            }
+
+            // Only touch rows that need ledger create/realign.
+            if ($hasEntries && ! $hasCustom) {
+                continue;
+            }
+            if (! $hasEntries && ! $marked && ! $isNoPayout) {
+                continue;
+            }
+
+            $mis = is_array($case->branch_mis) ? $case->branch_mis : [];
+            $payinAmt = (float) (
+                $item->payinReceipts->sum('amount')
+                ?: $item->invoice_taxable_amount
+                ?: ($mis['payin_amt'] ?? $mis['payin_amount'] ?? $item->payin_received_amount ?? 0)
+            );
+            $payoutPaid = $isNoPayout ? 0.0 : (float) ($item->payout?->received_amount ?: $item->payout?->expected_amount ?: 0);
+            $netPool = max(0.0, round($payinAmt - $payoutPaid, 2));
+            if ($netPool <= 0) {
+                continue;
+            }
+
+            $this->recordNoPayoutTeamRevenues($item, $actor, $netPool);
+            if (empty($meta['revenue_split_posted_at'])) {
+                $meta['revenue_split_posted_at'] = now()->toDateTimeString();
+                $meta['revenue_split_posted_by'] = $actor->id;
+                $meta['revenue_split_auto'] = true;
+                $item->workspace_meta = $meta;
+                $item->save();
+            }
+            $repaired++;
+        }
+
+        $this->recomputeRevenueTargetActuals();
+
+        return $repaired;
     }
 
     /**
