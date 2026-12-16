@@ -175,7 +175,8 @@ class GoalCaseWorkspaceController extends Controller
         if (! $application->login_date) {
             $application->login_date = now()->toDateString();
         }
-        if (! filled($application->status)) {
+        // Adding the Login ID means the file is logged in with the lender. Later statuses (Query, Processing, …) are kept.
+        if (! filled($application->status) || $application->status === 'Ready for Login') {
             $application->status = 'Bank Login';
         }
 

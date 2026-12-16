@@ -36,7 +36,11 @@ class GoalCaseReviewCountService
             fn ($pms) => $pms->whereIn('status', GoalPmsItem::OPEN_LIST_STATUSES)
         )->count();
 
-        $accountsReview = (clone $base)->whereHas('accountsItems')->count();
+        // Same rule as the Accounts Review list: PMS must be verified first.
+        $accountsReview = (clone $base)->whereHas(
+            'accountsItems',
+            fn ($q) => app(GoalAccountsQueueService::class)->restrictToPmsCleared($q)
+        )->count();
 
         return [
             'pms_review' => $pmsReview,

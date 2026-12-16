@@ -1114,6 +1114,28 @@
                 default => null,
             };
         @endphp
+        @if(($tab ?? '') === 'pms_review')
+            {{-- PMS Review: Pending Review (open cycle) / Rejected, same folder tabs as Loan Cases. --}}
+            @php
+                $pmsTabActive = $pmsOutcome ?? 'open';
+                $pmsTabs = [
+                    'open' => ['label' => 'Pending Review', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pms_review'] ?? 0],
+                    'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['pms_rejected'] ?? 0],
+                ];
+            @endphp
+            <div class="lc-case-tabs" role="tablist" aria-label="PMS review views">
+                @foreach($pmsTabs as $key => $meta)
+                    <a href="{{ route('goal.cases.index', array_merge($tabQuery('pms_review'), ['pms_outcome' => $key])) }}"
+                       class="lc-case-tab {{ $key === 'rejected' ? 'is-rejected' : '' }} {{ $pmsTabActive === $key ? 'active' : '' }}"
+                       role="tab"
+                       aria-selected="{{ $pmsTabActive === $key ? 'true' : 'false' }}">
+                        <i class="bi {{ $meta['icon'] }}" aria-hidden="true"></i>
+                        <span class="lc-case-tab-label">{{ $meta['label'] }}</span>
+                        <span class="count">{{ number_format((int) $meta['count']) }}</span>
+                    </a>
+                @endforeach
+            </div>
+        @else
         <div class="lc-case-tabs" role="tablist" aria-label="Case list views">
             @foreach($cardTabs as $key => $meta)
                 <a href="{{ route('goal.cases.index', $tabQuery($key)) }}"
@@ -1126,6 +1148,7 @@
                 </a>
             @endforeach
         </div>
+        @endif
     @endunless
 
     <div class="table-card {{ $isModuleHub ? 'no-folder-tabs' : '' }}">

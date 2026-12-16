@@ -280,7 +280,8 @@ class GoalLoanCaseController extends Controller
         } elseif ($tab === 'pms_review') {
             $applyPmsReviewFilter($baseQuery);
         } elseif ($tab === 'accounts_review') {
-            $baseQuery->whereHas('accountsItems');
+            // Only cases whose PMS verification is complete reach Accounts Review.
+            $baseQuery->whereHas('accountsItems', fn ($q) => app(\App\Services\Goal\GoalAccountsQueueService::class)->restrictToPmsCleared($q));
         } elseif ($tab === 'rejected') {
             $applyRejectedFilter($baseQuery);
         }

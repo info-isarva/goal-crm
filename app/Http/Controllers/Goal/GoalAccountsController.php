@@ -41,6 +41,7 @@ class GoalAccountsController extends Controller
         $items = $this->accounts->applyFilters(clone $base, $filters)
             ->with([
                 'loanCase.orgUnit',
+                'loanCase.lead',
                 'disbursement',
                 'payout.receipts',
                 'payout.adjustments',
