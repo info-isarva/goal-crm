@@ -972,7 +972,7 @@
                 <div class="stat-tile tone-green is-active">
                     <span class="stat-icon"><i class="bi bi-receipt-cutoff"></i></span>
                     <div class="stat-meta"><p class="stat-label">Accounts Review</p><span class="stat-chip">Invoice / Pay-in / Payout</span></div>
-                    <div class="stat-value">{{ number_format(count($cases)) }}</div>
+                    <div class="stat-value">{{ number_format($kpis['accounts_review'] ?? 0) }}</div>
                 </div>
             </div>
         @else
@@ -1085,7 +1085,8 @@
             </div>
             <div class="filter-actions">
                 <button type="button" class="btn-reset" id="lcFilterReset" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
-                @if($canCreate)
+                {{-- PMS Review / Accounts Review are review queues: no case creation there. --}}
+                @if($canCreate && ! in_array($tab ?? '', ['pms_review', 'accounts_review'], true))
                     <button type="button" class="btn-create-sm" data-bs-toggle="modal" data-bs-target="#lcCreateSourceModal">
                         <i class="bi bi-plus-lg"></i> Create Case
                     </button>
@@ -1114,18 +1115,21 @@
                 default => null,
             };
         @endphp
-        @if(($tab ?? '') === 'pms_review')
-            {{-- PMS Review: Pending Review (open cycle) / Rejected, same folder tabs as Loan Cases. --}}
+        @if(in_array($tab ?? '', ['pms_review', 'accounts_review'], true))
+            {{-- PMS / Accounts Review: Pending Review / Rejected, same folder tabs as Loan Cases. --}}
             @php
-                $pmsTabActive = $pmsOutcome ?? 'open';
+                $isAccountsReview = ($tab ?? '') === 'accounts_review';
+                $reviewTab = $isAccountsReview ? 'accounts_review' : 'pms_review';
+                $outcomeParam = $isAccountsReview ? 'accounts_outcome' : 'pms_outcome';
+                $pmsTabActive = $isAccountsReview ? ($accountsOutcome ?? 'open') : ($pmsOutcome ?? 'open');
                 $pmsTabs = [
-                    'open' => ['label' => 'Pending Review', 'icon' => 'bi-clipboard-check', 'count' => $kpis['pms_review'] ?? 0],
-                    'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis['pms_rejected'] ?? 0],
+                    'open' => ['label' => 'Pending Review', 'icon' => 'bi-clipboard-check', 'count' => $kpis[$isAccountsReview ? 'accounts_review' : 'pms_review'] ?? 0],
+                    'rejected' => ['label' => 'Rejected', 'icon' => 'bi-x-circle', 'count' => $kpis[$isAccountsReview ? 'accounts_rejected' : 'pms_rejected'] ?? 0],
                 ];
             @endphp
-            <div class="lc-case-tabs" role="tablist" aria-label="PMS review views">
+            <div class="lc-case-tabs" role="tablist" aria-label="{{ $isAccountsReview ? 'Accounts' : 'PMS' }} review views">
                 @foreach($pmsTabs as $key => $meta)
-                    <a href="{{ route('goal.cases.index', array_merge($tabQuery('pms_review'), ['pms_outcome' => $key])) }}"
+                    <a href="{{ route('goal.cases.index', array_merge($tabQuery($reviewTab), [$outcomeParam => $key])) }}"
                        class="lc-case-tab {{ $key === 'rejected' ? 'is-rejected' : '' }} {{ $pmsTabActive === $key ? 'active' : '' }}"
                        role="tab"
                        aria-selected="{{ $pmsTabActive === $key ? 'true' : 'false' }}">
@@ -1186,6 +1190,12 @@
                                 — PMS rejected
                             @else
                                 — open PMS cycle only (verified cases leave this list)
+                            @endif
+                        @elseif(($tab ?? '') === 'accounts_review')
+                            @if(($accountsOutcome ?? 'open') === 'rejected')
+                                — payout request rejected by Accounts (BM to resubmit)
+                            @else
+                                — invoice, pay-in and payout in progress
                             @endif
                         @elseif(($tab ?? '') === 'rejected')
                             — case rejected or recommendation rejected
@@ -1421,6 +1431,12 @@
                             Case rejections and recommendation rejections appear here.
                         @elseif(($tab ?? '') === 'closed')
                             Cases closed at any stage with a reason appear here.
+                        @elseif(($tab ?? '') === 'pms_review')
+                            Cases appear here once they are submitted for PMS verification.
+                        @elseif(($tab ?? '') === 'accounts_review' && ($accountsOutcome ?? 'open') === 'rejected')
+                            Cases appear here when Accounts rejects a BM payout request.
+                        @elseif(($tab ?? '') === 'accounts_review')
+                            Cases appear here once PMS verification is complete.
                         @else
                             Create a case from a lead, or open Create Case.
                         @endif

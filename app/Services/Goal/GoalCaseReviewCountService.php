@@ -36,10 +36,13 @@ class GoalCaseReviewCountService
             fn ($pms) => $pms->whereIn('status', GoalPmsItem::OPEN_LIST_STATUSES)
         )->count();
 
-        // Same rule as the Accounts Review list: PMS must be verified first.
+        // Same rule as the Accounts Review "Pending Review" tab: PMS verified first,
+        // and rejected payout requests are left out (they sit under the Rejected tab).
         $accountsReview = (clone $base)->whereHas(
             'accountsItems',
             fn ($q) => app(GoalAccountsQueueService::class)->restrictToPmsCleared($q)
+                ->where(fn ($s) => $s->whereNull('payout_request_status')
+                    ->orWhere('payout_request_status', '!=', 'Rejected'))
         )->count();
 
         return [

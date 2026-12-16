@@ -229,6 +229,21 @@ class GoalLoanCaseController extends Controller
             }
         };
 
+        // Accounts Review outcomes: open (default) | rejected (Accounts rejected the BM payout request).
+        // Only PMS-cleared cases reach Accounts Review; a BM resubmission moves the case back to open.
+        $accountsOutcome = strtolower(trim((string) $request->input('accounts_outcome', 'open')));
+        if (! in_array($accountsOutcome, ['open', 'rejected'], true)) {
+            $accountsOutcome = 'open';
+        }
+        $applyAccountsReviewFilter = function ($query, string $outcome) {
+            $this->applyAccountsReviewScope($query, $outcome);
+        };
+
+        $accountsOpenKpi = clone $kpiBase;
+        $applyAccountsReviewFilter($accountsOpenKpi, 'open');
+        $accountsRejectedKpi = clone $kpiBase;
+        $applyAccountsReviewFilter($accountsRejectedKpi, 'rejected');
+
         $pendingApprovalKpi = clone $kpiBase;
         $applyPendingApprovalFilter($pendingApprovalKpi);
         $rejectedKpi = clone $kpiBase;
@@ -249,6 +264,8 @@ class GoalLoanCaseController extends Controller
             'pms_review' => $pmsOpenKpi->count(),
             'pms_approved' => $pmsApprovedKpi->count(),
             'pms_rejected' => $pmsRejectedKpi->count(),
+            'accounts_review' => $accountsOpenKpi->count(),
+            'accounts_rejected' => $accountsRejectedKpi->count(),
             'rejected' => $rejectedKpi->count(),
             'closed' => $closedKpiCount,
             'total_trend_pct' => $trendPct,
@@ -280,8 +297,7 @@ class GoalLoanCaseController extends Controller
         } elseif ($tab === 'pms_review') {
             $applyPmsReviewFilter($baseQuery);
         } elseif ($tab === 'accounts_review') {
-            // Only cases whose PMS verification is complete reach Accounts Review.
-            $baseQuery->whereHas('accountsItems', fn ($q) => app(\App\Services\Goal\GoalAccountsQueueService::class)->restrictToPmsCleared($q));
+            $applyAccountsReviewFilter($baseQuery, $accountsOutcome);
         } elseif ($tab === 'rejected') {
             $applyRejectedFilter($baseQuery);
         }
@@ -480,8 +496,26 @@ class GoalLoanCaseController extends Controller
             'caseModuleStats',
             'hideBranchFilter',
             'showPendingReviewTab',
-            'pmsOutcome'
+            'pmsOutcome',
+            'accountsOutcome'
         ));
+    }
+
+    /**
+     * Accounts Review list scope. Only PMS-cleared cases reach Accounts.
+     * open: payout request not rejected · rejected: Accounts rejected the BM payout request.
+     */
+    protected function applyAccountsReviewScope($query, string $outcome = 'open'): void
+    {
+        $query->whereHas('accountsItems', function ($q) use ($outcome) {
+            app(\App\Services\Goal\GoalAccountsQueueService::class)->restrictToPmsCleared($q);
+            if ($outcome === 'rejected') {
+                $q->where('payout_request_status', 'Rejected');
+            } else {
+                $q->where(fn ($s) => $s->whereNull('payout_request_status')
+                    ->orWhere('payout_request_status', '!=', 'Rejected'));
+            }
+        });
     }
 
     public function export(Request $request): StreamedResponse|BinaryFileResponse|\Illuminate\Http\Response
@@ -549,6 +583,11 @@ class GoalLoanCaseController extends Controller
                         fn ($pms) => $pms->whereIn('status', \App\Models\GoalPmsItem::OPEN_LIST_STATUSES)
                     );
                 }
+            } elseif ($tab === 'accounts_review') {
+                $this->applyAccountsReviewScope(
+                    $baseQuery,
+                    $request->input('accounts_outcome') === 'rejected' ? 'rejected' : 'open'
+                );
             } elseif ($tab === 'rejected') {
                 $baseQuery->where(function ($q) {
                     $q->where('status', 'Rejected')

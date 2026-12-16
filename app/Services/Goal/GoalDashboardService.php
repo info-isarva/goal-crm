@@ -203,27 +203,35 @@ class GoalDashboardService
 
             $vrmCasesQ = GoalLoanCase::query()
                 ->whereHas('lead', fn ($l) => $l->visibleToVrmUser($vrmId));
-            $approvalCompleted = (clone $vrmCasesQ)
-                ->where(function ($q) {
-                    $q->where('bm_reco->approval_status', 'Approved')
-                        ->orWhere('bm_reco->status', 'Approved');
-                })
-                ->count();
-            // Count only when Bank Login ID is actually entered (case or lender application).
-            $loginCreated = (clone $vrmCasesQ)
-                ->where(function ($q) {
-                    $q->where(function ($caseRef) {
-                        $caseRef->whereNotNull('application_ref')
-                            ->where('application_ref', '!=', '');
-                    })->orWhereHas('bankApplications', function ($app) {
-                        $app->whereNotNull('application_ref')
-                            ->where('application_ref', '!=', '');
-                    });
-                })
-                ->count();
+            $approvalCompleted = $this->whereApprovalCompleted(clone $vrmCasesQ)->count();
+            $loginCreated = $this->whereLoginCreated(clone $vrmCasesQ)->count();
             $vrmDisbursedCases = (clone $vrmCasesQ)
                 ->where('status', 'Disbursed')
                 ->count();
+        }
+
+        // Sales (JSM / SM / SSM): own assigned leads and owned cases.
+        $salesAssignedLeads = 0;
+        $salesAppointmentsToday = 0;
+        $myActiveCases = $activeCases;
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true)) {
+            // A case stays active (Disbursed included) until its journey is completed —
+            // same rule as the Completed Cases page. Rejected / Cancelled are not active.
+            $myActiveCases = (clone $casesQ)
+                ->journeyActive()
+                ->whereNotIn('status', ['Rejected', 'Cancelled'])
+                ->count();
+            // Leads still being worked: allocated to you but not yet a case or closed.
+            $salesAssignedLeads = (clone $leadsQ)
+                ->whereIn('status', ['Assigned', 'Contact Pending', 'Appointment Fixed'])
+                ->count();
+            // "Appointment Fixed" stores the appointment date/time in follow_up_at.
+            $salesAppointmentsToday = (clone $leadsQ)
+                ->where('status', 'Appointment Fixed')
+                ->whereDate('follow_up_at', today())
+                ->count();
+            $approvalCompleted = $this->whereApprovalCompleted(clone $casesQ)->count();
+            $loginCreated = $this->whereLoginCreated(clone $casesQ)->count();
         }
 
         $target = $this->resolveTarget($user, $scopeIds, $periodMeta);
@@ -333,11 +341,13 @@ class GoalDashboardService
                 'approval_completed' => $approvalCompleted,
                 'login_created' => $loginCreated,
                 'vrm_disbursed_cases' => $vrmDisbursedCases,
+                'sales_assigned_leads' => $salesAssignedLeads,
+                'sales_appointments_today' => $salesAppointmentsToday,
                 'daily_call_target' => $dailyCallTarget,
                 'disbursed_cases' => $disbursedCases,
                 'pipeline_cases' => $pipelineCases,
                 'accounts_awaiting' => $accountsAwaiting,
-                'my_active_cases' => $activeCases,
+                'my_active_cases' => $myActiveCases,
             ],
             'kpis_pipeline' => [],
             'target' => [
@@ -446,6 +456,29 @@ class GoalDashboardService
                 'trend_mode' => 'leads_cases',
             ],
         };
+    }
+
+    /** Cases whose BM recommendation is approved (BM & Cluster approval done). */
+    protected function whereApprovalCompleted($q)
+    {
+        return $q->where(function ($w) {
+            $w->where('bm_reco->approval_status', 'Approved')
+                ->orWhere('bm_reco->status', 'Approved');
+        });
+    }
+
+    /** Cases with a Bank Login ID actually entered (on the case or a lender application). */
+    protected function whereLoginCreated($q)
+    {
+        return $q->where(function ($w) {
+            $w->where(function ($caseRef) {
+                $caseRef->whereNotNull('application_ref')
+                    ->where('application_ref', '!=', '');
+            })->orWhereHas('bankApplications', function ($app) {
+                $app->whereNotNull('application_ref')
+                    ->where('application_ref', '!=', '');
+            });
+        });
     }
 
     protected function scopedRecentCasesQuery($casesQ, string $roleKey)
@@ -833,17 +866,19 @@ class GoalDashboardService
             case 'jsm':
             case 'ssm':
                 $d['summary'] = 'Focus on assigned pipeline — visits, bank login and disbursement.';
+                // Row 1: lead work · Row 2: case pipeline. Target stays in the right-rail card.
                 $d['kpis'] = [
-                    ['label' => 'My active cases', 'value' => (string) $m['my_active_cases'], 'trend' => 'Assigned to you', 'link' => route('goal.cases.index'), 'link_text' => 'Loan Cases →', 'icon' => 'bi-briefcase', 'tone' => 'magenta'],
-                    ['label' => 'Target progress', 'value' => $d['target']['percent'] . '%', 'trend' => $fmtMoney($d['target']['actual']) . ' / ' . $fmtMoney($d['target']['effective']), 'link' => route('goal.targets.index'), 'link_text' => 'Targets →', 'icon' => 'bi-bullseye', 'tone' => 'blue'],
-                    ['label' => 'Disbursed (period)', 'value' => (string) $m['disbursed_cases'], 'trend' => $d['period_label'], 'link' => route('goal.cases.index'), 'link_text' => 'Cases →', 'icon' => 'bi-cash-coin', 'tone' => 'green'],
-                    ['label' => 'Pending allocation (branch)', 'value' => (string) $m['pending_allocation'], 'trend' => 'Branch queue', 'link' => route('goal.allocation.index'), 'link_text' => 'Allocation →', 'icon' => 'bi-people', 'tone' => 'red'],
+                    ['label' => 'Assigned Leads', 'value' => (string) $m['sales_assigned_leads'], 'trend' => 'Allocated to you', 'link' => route('goal.leads.index'), 'link_text' => 'Leads →', 'icon' => 'bi-person-lines-fill', 'tone' => 'blue'],
+                    ['label' => "Appointment's Today", 'value' => (string) $m['sales_appointments_today'], 'trend' => 'Scheduled for today', 'link' => route('goal.leads.index', ['status' => 'Appointment Fixed']), 'link_text' => 'Appointments →', 'icon' => 'bi-calendar-check', 'tone' => 'magenta'],
+                    ['label' => 'My Active Cases', 'value' => (string) $m['my_active_cases'], 'trend' => 'Assigned to you', 'link' => route('goal.cases.index'), 'link_text' => 'Loan Cases →', 'icon' => 'bi-briefcase', 'tone' => 'orange'],
                 ];
-                $d['exceptions'] = [
-                    ['Active assigned cases', (string) $m['my_active_cases'], 'Medium', route('goal.cases.index')],
-                    ['Target remaining', $fmtMoney($d['target']['remaining']), $d['target']['percent'] < 70 ? 'High' : 'Low', route('goal.targets.index')],
-                    ['Pending BM allocation', (string) $m['pending_allocation'], 'Medium', route('goal.allocation.index')],
+                $d['kpis_pipeline_label'] = 'Case progress';
+                $d['kpis_pipeline'] = [
+                    ['label' => 'Approval completed BM & Cluster', 'value' => (string) $m['approval_completed'], 'trend' => 'Recommendation approved', 'link' => null, 'link_text' => '', 'icon' => 'bi-clipboard-check', 'tone' => 'green'],
+                    ['label' => 'Login Created', 'value' => (string) $m['login_created'], 'trend' => 'Bank Login ID added', 'link' => null, 'link_text' => '', 'icon' => 'bi-bank', 'tone' => 'magenta'],
+                    ['label' => 'Disbursed Cases', 'value' => (string) $m['disbursed_cases'], 'trend' => $d['period_label'], 'link' => null, 'link_text' => '', 'icon' => 'bi-check2-circle', 'tone' => 'green'],
                 ];
+                $d['exceptions'] = [];
                 $d['actions'] = [
                     [route('goal.cases.index'), 'qa-purple', 'bi-briefcase', 'My Cases'],
                     [route('goal.targets.index'), 'qa-green', 'bi-bullseye', 'My Target'],

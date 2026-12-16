@@ -599,6 +599,10 @@
             'bi-building' => 'fas fa-building',
             'bi-person-check' => 'fas fa-user-check',
             'bi-globe2' => 'fas fa-globe',
+            'bi-person-lines-fill' => 'fas fa-address-card',
+            'bi-calendar-check' => 'fas fa-calendar-check',
+            'bi-clipboard-check' => 'fas fa-clipboard-check',
+            'bi-bank' => 'fas fa-university',
         ];
         return $map[$bi] ?? 'fas fa-chart-bar';
     };
@@ -666,13 +670,17 @@ SVG;
     <div class="row g-3 align-items-start">
         <div class="col-12 col-xl-8">
             {{-- KPI metric cards — compact 4-up on desktop --}}
+            @php
+                // 3 cards per row fill the width (sales roles); otherwise 4-up.
+                $kpiColFor = fn ($list) => count($list) === 3 ? 'col-12 col-sm-6 col-lg-4' : 'col-6 col-lg-3';
+            @endphp
             <div class="row g-2 mb-3">
                 @foreach($dash['kpis'] as $kpi)
                     @php
                         $tone = $kpi['tone'] ?? 'blue';
                         $hasLink = filled($kpi['link'] ?? null);
                     @endphp
-                    <div class="col-6 col-lg-3">
+                    <div class="{{ $kpiColFor($dash['kpis']) }}">
                         @if($hasLink)
                             <a href="{{ $kpi['link'] }}" class="metric-card {{ $toneCard($tone) }}">
                         @else
@@ -700,11 +708,11 @@ SVG;
             </div>
 
             @if(!empty($dash['kpis_pipeline']))
-                <p class="section-label">Pipeline from your leads</p>
+                <p class="section-label">{{ $dash['kpis_pipeline_label'] ?? 'Pipeline from your leads' }}</p>
                 <div class="row g-2 mb-3">
                     @foreach($dash['kpis_pipeline'] as $kpi)
                         @php $tone = $kpi['tone'] ?? 'blue'; @endphp
-                        <div class="col-6 col-lg-3">
+                        <div class="{{ $kpiColFor($dash['kpis_pipeline']) }}">
                             <div class="metric-card {{ $toneCard($tone) }} is-static">
                                 <div class="metric-head">
                                     <span class="metric-icon" aria-hidden="true"><i class="{{ $faIcon($kpi['icon'] ?? '') }}"></i></span>
