@@ -960,21 +960,21 @@
     outline-offset: 2px;
 }
 .vrm-page .action-btn.view {
-    border-color: #dbe3ee; background: #f8fafc; color: #475569;
+    border-color: #99f6e4; background: #ccfbf1; color: #0f766e;
 }
-.vrm-page .action-btn.view:hover { background: #eef2f7; color: #0f172a; border-color: #cbd5e1; }
+.vrm-page .action-btn.view:hover { background: #99f6e4; color: #115e59; border-color: #2dd4bf; }
 .vrm-page .action-btn.edit {
-    border-color: #fed7aa; background: #fff7ed; color: #ea580c;
+    border-color: #fdba74; background: #ffedd5; color: #c2410c;
 }
-.vrm-page .action-btn.edit:hover { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+.vrm-page .action-btn.edit:hover { background: #fed7aa; color: #9a3412; border-color: #fb923c; }
 .vrm-page .action-btn.delete {
-    border-color: #fecaca; background: #fef2f2; color: #dc2626;
+    border-color: #fca5a5; background: #fee2e2; color: #b91c1c;
 }
-.vrm-page .action-btn.delete:hover { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+.vrm-page .action-btn.delete:hover { background: #fecaca; color: #991b1b; border-color: #f87171; }
 .vrm-page .action-btn.lead {
-    border-color: #dbe3ee; background: #fff; color: #64748b;
+    border-color: #93c5fd; background: #dbeafe; color: #1d4ed8;
 }
-.vrm-page .action-btn.lead:hover { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+.vrm-page .action-btn.lead:hover { background: #bfdbfe; color: #1e40af; border-color: #60a5fa; }
 .vrm-action-tip {
     position: fixed;
     z-index: 30000;
