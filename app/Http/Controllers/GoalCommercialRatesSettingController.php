@@ -10,7 +10,7 @@ class GoalCommercialRatesSettingController extends Controller
 {
     protected function ensureSuperAdmin(): void
     {
-        if ((int) (auth()->user()->crm_role_type ?? -1) !== 0) {
+        if ((int) (auth()->user()->crm_role_type ?? -1) !== 0 && ! \App\Services\SettingGrant::grantedNow('goal_commercial_rates')) {
             abort(403, 'Only Super Admin can manage commercial rate settings.');
         }
     }

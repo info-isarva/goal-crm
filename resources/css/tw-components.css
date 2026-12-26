@@ -22,6 +22,10 @@
     .d-md-none { @apply md:hidden; }
     .d-md-block { @apply hidden md:block; }
     .d-md-flex { @apply hidden md:flex; }
+    /* Desktop table rows / headers / cells (paired with d-md-none mobile cards in list pages) */
+    .d-md-table-row { @apply hidden md:table-row; }
+    .d-md-table-row-group { @apply hidden md:table-row-group; }
+    .d-md-table-cell { @apply hidden md:table-cell; }
     .d-lg-none { @apply lg:hidden; }
     .d-lg-block { @apply hidden lg:block; }
     .d-lg-flex { @apply hidden lg:flex; }

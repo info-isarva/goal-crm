@@ -312,6 +312,10 @@ Route::middleware(['auth', 'compliance.consent'])->group(function () {
     Route::get('/goal-case-required-fields', [\App\Http\Controllers\GoalCaseRequiredFieldsSettingController::class, 'edit'])->name('goal_case_required_fields.settings.edit');
     Route::post('/goal-case-required-fields', [\App\Http\Controllers\GoalCaseRequiredFieldsSettingController::class, 'update'])->name('goal_case_required_fields.settings.update');
 
+    // Setting Permission (Super Admin): which roles see each Settings hub item
+    Route::get('/setting-permission', [\App\Http\Controllers\SettingPermissionController::class, 'edit'])->name('settings_permission.edit');
+    Route::post('/setting-permission', [\App\Http\Controllers\SettingPermissionController::class, 'update'])->name('settings_permission.update');
+
     Route::get('/goal-commercial-rates', [\App\Http\Controllers\GoalCommercialRatesSettingController::class, 'edit'])->name('goal_commercial_rates.settings.edit');
     Route::post('/goal-commercial-rates', [\App\Http\Controllers\GoalCommercialRatesSettingController::class, 'update'])->name('goal_commercial_rates.settings.update');
 

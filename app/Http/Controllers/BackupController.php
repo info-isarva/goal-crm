@@ -15,7 +15,7 @@ class BackupController extends Controller
     public function backup(Request $request)
     {
         $user = Auth::user();
-        if (! $user || ! in_array($user->crm_role_type, [0, 1])) {
+        if (! $user || (! in_array($user->crm_role_type, [0, 1]) && ! \App\Services\SettingGrant::grantedNow('backup_data'))) {
             abort(403, 'Unauthorized');
         }
 

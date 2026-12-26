@@ -14,7 +14,7 @@ class WhatsappSettingController extends Controller
     public function edit()
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('whatsapp_settings'))) {
             abort(403, 'Unauthorized access. Only Super Admin can access WhatsApp Settings.');
         }
 
@@ -36,7 +36,7 @@ class WhatsappSettingController extends Controller
     public function update(Request $request)
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('whatsapp_settings'))) {
             abort(403, 'Unauthorized action. Only Super Admin can modify WhatsApp Settings.');
         }
 
@@ -84,7 +84,7 @@ class WhatsappSettingController extends Controller
     public function sendTest(Request $request)
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('whatsapp_settings'))) {
             return response()->json(['success' => false, 'error' => 'Unauthorized action. Only Super Admin can test WhatsApp API.'], 403);
         }
 
@@ -123,7 +123,7 @@ class WhatsappSettingController extends Controller
     public function verifyPassword(Request $request)
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('whatsapp_settings'))) {
             return response()->json(['success' => false, 'error' => 'Unauthorized.'], 403);
         }
 

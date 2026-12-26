@@ -14,32 +14,7 @@ class SettingsController extends Controller
     {
         $user = auth()->user();
         $settings = collect($this->settingsCatalog())
-            ->filter(function (array $item) use ($user) {
-                if (!empty($item['admin_only']) && (int) ($user->crm_role_type ?? -1) !== 0) {
-                    return false;
-                }
-
-                if (!empty($item['callable']) && is_callable($item['callable'])) {
-                    return (bool) call_user_func($item['callable'], $user);
-                }
-
-                $permission = $item['permission'] ?? null;
-                if (!$permission) {
-                    return true;
-                }
-
-                if (is_array($permission)) {
-                    foreach ($permission as $guard) {
-                        if ($user->hasCrmPermission($guard)) {
-                            return true;
-                        }
-                    }
-
-                    return false;
-                }
-
-                return $user->hasCrmPermission($permission);
-            })
+            ->filter(fn (array $item) => $this->userCanSee($item, $user))
             ->map(function (array $item) {
                 $item['url'] = route($item['route']);
                 unset($item['permission'], $item['route'], $item['admin_only'], $item['callable']);
@@ -53,6 +28,104 @@ class SettingsController extends Controller
         $category = $request->get('category', 'all');
 
         return view('settings.index', compact('settings', 'categories', 'search', 'category'));
+    }
+
+    /**
+     * Whether a hub item shows for the user. The Super Admin Setting Permission grid decides
+     * when it was saved for the item; otherwise the item's built-in rule applies.
+     */
+    protected function userCanSee(array $item, $user): bool
+    {
+        $decision = \App\Services\SettingGrant::decisionFor($user, (string) $item['id']);
+        if ($decision !== null) {
+            // Company-level module switches still apply (module off = nothing to open).
+            $company = \App\Models\Company::current();
+            if ($item['id'] === 'web_forms' && ! $company->isWebFormsEnabled()) {
+                return false;
+            }
+            if ($item['id'] === 'social_ads' && ! $company->isSocialAdsEnabled()) {
+                return false;
+            }
+
+            return $decision;
+        }
+
+        return $this->builtInAllows($item, $user);
+    }
+
+    /** The item's own (built-in) access rule, ignoring the Setting Permission grid. */
+    protected function builtInAllows(array $item, $user): bool
+    {
+        if (!empty($item['admin_only']) && (int) ($user->crm_role_type ?? -1) !== 0) {
+            return false;
+        }
+
+        if (!empty($item['callable']) && is_callable($item['callable'])) {
+            return (bool) call_user_func($item['callable'], $user);
+        }
+
+        $permission = $item['permission'] ?? null;
+        if (!$permission) {
+            return true;
+        }
+
+        foreach ((array) $permission as $guard) {
+            if ($user->hasCrmPermission($guard)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * For the Setting Permission page: setting id => role ids that can see it today under the
+     * built-in rules (a role counts when any of its users can). Used as the grid's starting ticks.
+     *
+     * @param  iterable<int, \App\Models\Role>  $roles
+     * @return array<string, array<int, int>>
+     */
+    public static function builtInRoleAccess(iterable $roles): array
+    {
+        $self = new static();
+        $catalog = collect($self->settingsCatalog())->reject(fn ($i) => $i['id'] === 'settings_permission');
+        $out = [];
+        foreach ($roles as $role) {
+            $users = \App\Models\User::query()->where('crm_role_type', $role->id)->get();
+            if ($users->isEmpty()) {
+                // Role with no users yet: judge by the role alone (no individual permissions).
+                $users = collect([new \App\Models\User(['crm_role_type' => $role->id])]);
+            }
+            foreach ($catalog as $item) {
+                if ($users->contains(fn ($u) => $self->builtInAllows($item, $u))) {
+                    $out[$item['id']][] = (int) $role->id;
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Settings hub items that Super Admin can show / hide per role on the Setting Permission page.
+     * Setting Permission itself is Super Admin only, so it is not listed.
+     *
+     * @return array<int, array{id: string, name: string, description: string, category: string, icon: string, icon_color: string}>
+     */
+    public static function permissionCatalog(): array
+    {
+        return collect((new static())->settingsCatalog())
+            ->reject(fn (array $item) => $item['id'] === 'settings_permission')
+            ->map(fn (array $item) => [
+                'id' => (string) $item['id'],
+                'name' => (string) $item['name'],
+                'description' => (string) ($item['description'] ?? ''),
+                'category' => (string) $item['category'],
+                'icon' => (string) ($item['icon'] ?? 'bi-gear'),
+                'icon_color' => (string) ($item['icon_color'] ?? '#475569'),
+            ])
+            ->values()
+            ->all();
     }
 
     /**
@@ -193,6 +266,16 @@ class SettingsController extends Controller
                 'icon_color' => '#dc2626',
                 'route' => 'permissions.index',
                 'permission' => 'manage_crm_permission_guard',
+            ],
+            [
+                'id' => 'settings_permission',
+                'name' => 'Setting Permission',
+                'description' => 'Choose which roles can see each item on this Settings page.',
+                'category' => 'Users & Permissions',
+                'icon' => 'bi-ui-checks',
+                'icon_color' => '#0f766e',
+                'route' => 'settings_permission.edit',
+                'admin_only' => true,
             ],
             [
                 'id' => 'whatsapp_settings',
@@ -448,6 +531,7 @@ class SettingsController extends Controller
             'social_ads.generic' => 'Generic Lead Webhooks',
             'social_ads.forms.edit' => 'Ad Form Settings',
             'permissions.index' => 'Permissions',
+            'settings_permission.edit' => 'Setting Permission',
             'roles.index' => 'Roles',
             'tax_rates.index' => 'Tax Rates',
             'product_categories.index' => 'Product Categories',
@@ -502,6 +586,7 @@ class SettingsController extends Controller
             'web_forms.',
             'social_ads.',
             'permissions.',
+            'settings_permission.',
             'roles.',
             'tax_rates.',
             'product_categories.',

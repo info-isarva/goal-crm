@@ -15,7 +15,7 @@ class EmailSettingController extends Controller
     public function edit()
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('email_settings'))) {
             abort(403, 'Unauthorized access. Only Super Admin can access Email Settings.');
         }
 
@@ -35,7 +35,7 @@ class EmailSettingController extends Controller
     public function update(Request $request)
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('email_settings'))) {
             abort(403, 'Unauthorized action. Only Super Admin can modify Email Settings.');
         }
 
@@ -90,7 +90,7 @@ class EmailSettingController extends Controller
     public function sendTest(Request $request)
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('email_settings'))) {
             return response()->json(['success' => false, 'error' => 'Unauthorized action.'], 403);
         }
 
@@ -142,7 +142,7 @@ class EmailSettingController extends Controller
     public function verifyPassword(Request $request)
     {
         $user = auth()->user();
-        if (!$user || $user->crm_role_type !== 0) {
+        if (!$user || ($user->crm_role_type !== 0 && ! \App\Services\SettingGrant::grantedNow('email_settings'))) {
             return response()->json(['success' => false, 'error' => 'Unauthorized.'], 403);
         }
 

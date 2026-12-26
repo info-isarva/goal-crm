@@ -27,6 +27,7 @@ class Company extends Model
         'weekly_target_alert_evening',
         'goal_case_required_fields',
         'goal_commercial_rates',
+        'settings_role_access',
         'expire_date',
     ];
 
@@ -40,8 +41,31 @@ class Company extends Model
         'weekly_target_alert_enabled' => 'boolean',
         'goal_case_required_fields' => 'array',
         'goal_commercial_rates' => 'array',
+        'settings_role_access' => 'array',
         'expire_date' => 'date',
     ];
+
+    /**
+     * Setting Permission grid: setting id => role ids granted that setting.
+     * A missing key means the grid was never saved for it (built-in rule applies);
+     * an empty list means no role (except Super Admin).
+     *
+     * @return array<string, array<int, int>>
+     */
+    public function settingsRoleAccess(): array
+    {
+        $map = $this->settings_role_access;
+        if (! is_array($map)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($map as $settingId => $roleIds) {
+            $out[(string) $settingId] = array_values(array_unique(array_map('intval', (array) $roleIds)));
+        }
+
+        return $out;
+    }
 
     public static function current(): self
     {

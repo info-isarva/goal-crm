@@ -9,7 +9,7 @@ class WeeklyTargetAlertSettingController extends Controller
 {
     protected function ensureAdmin(): void
     {
-        if (!in_array((int) (auth()->user()->crm_role_type ?? -1), [0, 1], true)) {
+        if (!in_array((int) (auth()->user()->crm_role_type ?? -1), [0, 1], true) && ! \App\Services\SettingGrant::grantedNow('weekly_target_alert')) {
             abort(403, 'Only Admin can manage weekly target alert timings.');
         }
     }

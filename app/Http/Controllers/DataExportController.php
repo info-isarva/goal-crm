@@ -35,7 +35,7 @@ class DataExportController extends Controller
     protected function ensureCanExport(): void
     {
         $user = auth()->user();
-        if (!$user || !in_array((int) ($user->crm_role_type ?? -1), [0, 1], true)) {
+        if (!$user || (!in_array((int) ($user->crm_role_type ?? -1), [0, 1], true) && ! \App\Services\SettingGrant::grantedNow('data_export'))) {
             abort(403, 'Only Admin can export CRM data.');
         }
     }

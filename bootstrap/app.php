@@ -27,6 +27,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Audit trail: log authenticated mutating requests (and export/download GETs)
         $middleware->appendToGroup('web', \App\Http\Middleware\LogUserActions::class);
         $middleware->appendToGroup('api', \App\Http\Middleware\LogUserActions::class);
+        // Super Admin "Setting Permission" grid: grant / block settings pages per role
+        $middleware->appendToGroup('web', \App\Http\Middleware\ApplySettingPermission::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

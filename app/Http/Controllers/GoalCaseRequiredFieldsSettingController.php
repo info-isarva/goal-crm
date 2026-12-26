@@ -10,7 +10,7 @@ class GoalCaseRequiredFieldsSettingController extends Controller
 {
     protected function ensureSuperAdmin(): void
     {
-        if ((int) (auth()->user()->crm_role_type ?? -1) !== 0) {
+        if ((int) (auth()->user()->crm_role_type ?? -1) !== 0 && ! \App\Services\SettingGrant::grantedNow('goal_case_required_fields')) {
             abort(403, 'Only Super Admin can manage case required fields.');
         }
     }

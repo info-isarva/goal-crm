@@ -336,6 +336,20 @@ class User extends Authenticatable implements MustVerifyEmail
     /**
      * Check if user has a specific CRM permission.
      */
+    /**
+     * Guards granted by the Super Admin Setting Permission grid for this request only.
+     * Never persisted — set by ApplySettingPermission on the granted setting's routes.
+     *
+     * @var array<int, string>
+     */
+    protected array $requestGrantedGuards = [];
+
+    /** @param array<int, string> $guards */
+    public function grantRequestGuards(array $guards): void
+    {
+        $this->requestGrantedGuards = array_values(array_unique(array_merge($this->requestGrantedGuards, $guards)));
+    }
+
     public function hasCrmPermission($permission)
     {
         if ($this->isSuperAdmin()) {
@@ -350,6 +364,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
         if (Permission::isSocialAdsGuard($permission) && !Company::current()->isSocialAdsEnabled()) {
             return false;
+        }
+
+        // Setting Permission grid: guards granted for the current settings page request only.
+        if (in_array($permission, $this->requestGrantedGuards, true)) {
+            return true;
         }
 
         $rights = json_decode($this->crm_page_right ?? '[]', true);

@@ -18,7 +18,7 @@ class CompanyController extends Controller
         $isSuperAdmin = false;
         if ($user) {
             $role = (int) ($user->crm_role_type ?? -1);
-            $canEdit = ($role === 0 || $role === 1);
+            $canEdit = ($role === 0 || $role === 1 || \App\Services\SettingGrant::grantedNow('company_settings'));
             $isSuperAdmin = ($role === 0);
         }
 
@@ -29,7 +29,7 @@ class CompanyController extends Controller
     {
         $user = auth()->user();
         $role = (int) ($user->crm_role_type ?? -1);
-        if (! ($role === 0 || $role === 1)) {
+        if (! ($role === 0 || $role === 1 || \App\Services\SettingGrant::grantedNow('company_settings'))) {
             abort(403, 'Unauthorized');
         }
 
@@ -154,7 +154,7 @@ class CompanyController extends Controller
     {
         $user = auth()->user();
         $role = $user->crm_role_type ?? null;
-        if (! ($role === 0 || $role === 1)) {
+        if (! ($role === 0 || $role === 1 || \App\Services\SettingGrant::grantedNow('close_financial_year'))) {
             abort(403, 'Unauthorized');
         }
 
@@ -207,7 +207,7 @@ class CompanyController extends Controller
     {
         $user = auth()->user();
         $role = $user->crm_role_type ?? null;
-        if (! ($role === 0 || $role === 1)) {
+        if (! ($role === 0 || $role === 1 || \App\Services\SettingGrant::grantedNow('close_financial_year'))) {
             abort(403, 'Unauthorized');
         }
 
@@ -226,7 +226,7 @@ class CompanyController extends Controller
     {
         $user = auth()->user();
         $role = $user->crm_role_type ?? null;
-        if (! ($role === 0 || $role === 1)) {
+        if (! ($role === 0 || $role === 1 || \App\Services\SettingGrant::grantedNow('close_financial_year'))) {
             return response()->json(['success' => false, 'error' => 'Unauthorized'], 403);
         }
 
@@ -254,7 +254,7 @@ class CompanyController extends Controller
     {
         $user = auth()->user();
         $role = $user->crm_role_type ?? null;
-        if (! ($role === 0 || $role === 1)) {
+        if (! ($role === 0 || $role === 1 || \App\Services\SettingGrant::grantedNow('close_financial_year'))) {
             return response()->json(['success' => false, 'error' => 'Unauthorized'], 403);
         }
 
