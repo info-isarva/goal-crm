@@ -21,7 +21,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Excel as ExcelWriter;
 use Maatwebsite\Excel\Facades\Excel;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use RuntimeException;
 
 class GoalPmsQueueService
@@ -308,7 +307,7 @@ class GoalPmsQueueService
                 ! $item->hasBankMailBeenSent()
                     ? 'Send the empty Excel template to the banker first.'
                     : (! $item->hasBankReply()
-                        ? 'Upload the bank reply Excel before approving or rejecting.'
+                        ? 'Upload the bank reply proof before approving or rejecting.'
                         : 'This PMS item cannot be verified in its current status.')
             );
         }
@@ -574,7 +573,7 @@ class GoalPmsQueueService
     }
 
     /**
-     * Upload filled bank Excel reply, validate template columns, store file + parsed pairs.
+     * Store the bank reply proof (screenshot, PDF or any document). The file is not parsed.
      * Does NOT mark Verified — only explicit Approve completes verification.
      *
      * @param  array{message?:string|null,received_at?:string|null}  $meta
@@ -585,7 +584,6 @@ class GoalPmsQueueService
             throw new RuntimeException('Bank reply upload is not available for this PMS status. Send the empty template first.');
         }
 
-        $parsed = $this->parseBankReplyExcel($file);
         $receivedAt = ! empty($meta['received_at'])
             ? Carbon::parse($meta['received_at'])
             : now();
@@ -607,7 +605,8 @@ class GoalPmsQueueService
             'bank_reply_message' => $message !== '' ? $message : null,
             'bank_reply_received_at' => $receivedAt,
             'bank_reply_uploaded_by' => $actor->id,
-            'bank_reply_data' => $parsed,
+            // Clears values read from an older Excel reply so they are not applied on approval.
+            'bank_reply_data' => null,
             'assigned_to' => $item->assigned_to ?: $actor->id,
             'verification_started_at' => $item->verification_started_at ?: now(),
             // Clear prior reject stamp when a corrected reply arrives.
@@ -617,12 +616,12 @@ class GoalPmsQueueService
         GoalPmsVerification::create([
             'goal_pms_item_id' => $item->id,
             'verification_result' => 'Bank Reply Received',
-            'verification_remarks' => 'Bank reply Excel uploaded: '.$file->getClientOriginalName(),
+            'verification_remarks' => 'Bank reply proof uploaded: '.$file->getClientOriginalName(),
             'verified_by' => $actor->id,
             'verified_at' => now(),
         ]);
 
-        $this->log($item, 'bank_reply_received', 'Bank reply Excel uploaded', $actor, $old, 'In Progress');
+        $this->log($item, 'bank_reply_received', 'Bank reply proof uploaded', $actor, $old, 'In Progress');
         $this->auditCase($item, 'PMS bank reply received', $actor, [
             'to' => 'In Progress',
             'body' => $file->getClientOriginalName(),
@@ -630,108 +629,6 @@ class GoalPmsQueueService
         ]);
 
         return $item->fresh();
-    }
-
-    /**
-     * Parse vertical Mail-to-Bank Excel (label | value). Validates required column labels.
-     *
-     * @return array<string, string>
-     */
-    public function parseBankReplyExcel(UploadedFile $file): array
-    {
-        $ext = strtolower($file->getClientOriginalExtension());
-        if (! in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
-            throw new RuntimeException('Upload an Excel file (.xlsx / .xls) matching the Mail-to-Bank template.');
-        }
-
-        try {
-            $spreadsheet = IOFactory::load($file->getRealPath());
-        } catch (\Throwable $e) {
-            throw new RuntimeException('Could not read the Excel file. Use the empty template format.');
-        }
-
-        $sheet = $spreadsheet->getActiveSheet();
-        $labelsFound = [];
-        $pairs = [];
-        $highestRow = (int) $sheet->getHighestRow();
-        $highestColIdx = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
-
-        // Detect horizontal (row-wise: Row 1 = headings, Row 2 = values) vs legacy vertical (Col A = labels, Col B = values).
-        $row1Headers = [];
-        for ($c = 1; $c <= max($highestColIdx, 1); $c++) {
-            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
-            $h = trim((string) $sheet->getCell($colLetter.'1')->getFormattedValue());
-            if ($h !== '') {
-                $row1Headers[$c] = $h;
-            }
-        }
-
-        $isHorizontal = count($row1Headers) >= 3;
-
-        if ($isHorizontal) {
-            foreach ($row1Headers as $c => $label) {
-                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
-                $value = $highestRow >= 2
-                    ? trim((string) $sheet->getCell($colLetter.'2')->getFormattedValue())
-                    : '';
-                $labelsFound[] = $label;
-                $pairs[$label] = $value;
-            }
-        } else {
-            for ($r = 1; $r <= max($highestRow, 1); $r++) {
-                $label = trim((string) $sheet->getCell('A'.$r)->getFormattedValue());
-                $value = trim((string) $sheet->getCell('B'.$r)->getFormattedValue());
-                if ($label === '') {
-                    continue;
-                }
-                $labelsFound[] = $label;
-                $pairs[$label] = $value;
-            }
-        }
-
-        $required = GoalBranchMisService::bankMailHeadings();
-        $missing = [];
-        foreach ($required as $heading) {
-            if ($heading === 'Code') {
-                continue;
-            }
-            $hit = false;
-            foreach ($labelsFound as $found) {
-                if (mb_strtolower($found) === mb_strtolower($heading)) {
-                    $hit = true;
-                    break;
-                }
-            }
-            if (! $hit) {
-                $missing[] = $heading;
-            }
-        }
-        if ($missing !== []) {
-            throw new RuntimeException(
-                'Excel is missing required columns/labels: '.implode(', ', array_slice($missing, 0, 6))
-                .(count($missing) > 6 ? '…' : '').'. Use the empty Mail-to-Bank template.'
-            );
-        }
-
-        // Soft-check a few numeric fields when present.
-        foreach (['Sanction Amount', 'Disbursed Amount', 'Insurance Amt if any', 'DSA Payout Amount'] as $amtLabel) {
-            $raw = $this->replyValue($pairs, $amtLabel);
-            if ($raw !== '' && MoneyFormatter::parseAmount($raw) === null) {
-                throw new RuntimeException($amtLabel.' must be a valid number when filled.');
-            }
-        }
-        foreach (['PF Collected %', 'DSA Payout%'] as $pctLabel) {
-            $raw = $this->replyValue($pairs, $pctLabel);
-            if ($raw === '') {
-                continue;
-            }
-            $n = MoneyFormatter::parseAmount(str_replace('%', '', $raw));
-            if ($n === null || $n < 0 || $n > 100) {
-                throw new RuntimeException($pctLabel.' must be a percentage between 0 and 100 when filled.');
-            }
-        }
-
-        return $pairs;
     }
 
     /**
@@ -1257,12 +1154,12 @@ class GoalPmsQueueService
 
         if ($hasReply && $mailSent) {
             $replyState = 'done';
-            $replyDetail = 'Bank Excel uploaded';
+            $replyDetail = 'Bank proof uploaded';
             $replyBadge = null;
             $replyAt = $item->bank_reply_received_at;
         } elseif ($mailSent) {
             $replyState = 'hold';
-            $replyDetail = 'Awaiting bank Excel';
+            $replyDetail = 'Awaiting bank proof';
             $replyBadge = 'Awaiting reply';
             $replyAt = null;
         } else {

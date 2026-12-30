@@ -562,7 +562,16 @@ body.pms-drawer-open{overflow:hidden}
 .pms-drawer .cmp-file .cf-name{font-size:.76rem;font-weight:750;color:#0f172a;word-break:break-all}
 .pms-drawer .cmp-file .cf-sub{font-size:.66rem;color:#047857;font-weight:600;margin-top:1px}
 
-/* Excel sheet preview (Mail-to-Bank template look) */
+/* Bank reply proof preview */
+.pms-drawer .proof-img{
+    display:block;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#f8fafc
+}
+.pms-drawer .proof-img img{display:block;width:100%;height:auto}
+.pms-drawer .proof-pdf{
+    display:block;width:100%;height:70vh;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc
+}
+
+/* Excel sheet preview (older Excel replies) */
 .pms-drawer .xls-sheet{
     border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff;margin-top:2px
 }
@@ -920,6 +929,20 @@ body.pms-drawer-open{overflow:hidden}
 
     $templateUrl = $case ? route('goal.pms.mail-to-bank', ['item' => $item, 'format' => 'xlsx']) : null;
     $replyUrl = route('goal.pms.bank-reply.download', $item);
+    $replyDownloadUrl = route('goal.pms.bank-reply.download', ['item' => $item, 'download' => 1]);
+    // Bank reply is any proof file; only older Excel replies carry parsed sheet data.
+    $replyFileLabel = $item->bank_reply_file_name ?: 'Bank reply proof';
+    $replyExt = strtolower(pathinfo((string) $item->bank_reply_path, PATHINFO_EXTENSION));
+    $replyIsImage = in_array($replyExt, ['jpg', 'jpeg', 'jfif', 'png', 'webp'], true);
+    $replyIsPdf = $replyExt === 'pdf';
+    $replyHasSheet = is_array($item->bank_reply_data) && $item->bank_reply_data !== [];
+    $replyIcon = match (true) {
+        $replyIsImage => 'bi-file-earmark-image',
+        $replyIsPdf => 'bi-file-earmark-pdf',
+        in_array($replyExt, ['xlsx', 'xls', 'csv'], true) => 'bi-file-earmark-excel',
+        in_array($replyExt, ['doc', 'docx'], true) => 'bi-file-earmark-word',
+        default => 'bi-file-earmark-check',
+    };
 
     $mailOld = old('to') !== null;
     $defaultMailSubject = 'Mail to Bank — '.($case?->case_no ?: 'Case').' — '.($case?->customer_name ?: 'Customer');
@@ -991,12 +1014,12 @@ body.pms-drawer-open{overflow:hidden}
         [
             'label' => 'Receive Reply',
             'state' => $hasReply ? 'done' : ($processingStep === 2 ? 'current' : 'pending'),
-            'sub' => $hasReply ? 'Received '.optional($item->bank_reply_received_at)->format('d M') : ($mailSent ? 'Awaiting bank Excel' : 'Locked'),
+            'sub' => $hasReply ? 'Received '.optional($item->bank_reply_received_at)->format('d M') : ($mailSent ? 'Awaiting bank proof' : 'Locked'),
         ],
         [
             'label' => 'Review & Verify',
             'state' => $processingStep >= 4 ? 'done' : ($processingStep === 3 ? 'current' : 'pending'),
-            'sub' => $processingStep >= 4 ? 'Reviewed' : ($processingStep === 3 ? 'Compare CRM vs Bank' : 'Pending reply'),
+            'sub' => $processingStep >= 4 ? 'Reviewed' : ($processingStep === 3 ? 'Check bank proof' : 'Pending reply'),
         ],
         [
             'label' => 'Decision',
@@ -1329,8 +1352,8 @@ body.pms-drawer-open{overflow:hidden}
                                     @endif
                                 </span>
                                 <div>
-                                    <h5>2. Bank Reply – Upload Filled Excel</h5>
-                                    <p>Upload the completed Excel received from the bank, and add the bank’s response.</p>
+                                    <h5>2. Bank Reply – Upload Proof</h5>
+                                    <p>Upload a screenshot or any file as proof of the bank’s reply, and add a remark.</p>
                                 </div>
                             </div>
                             <span class="pd-pill {{ $replyStatusPill[1] }}">{{ $replyStatusPill[0] }}</span>
@@ -1355,15 +1378,15 @@ body.pms-drawer-open{overflow:hidden}
                         @else
                             @if($hasReply)
                                 <div class="reply-current">
-                                    <span class="rc-ico"><i class="bi bi-file-earmark-excel"></i></span>
+                                    <span class="rc-ico"><i class="bi {{ $replyIcon }}"></i></span>
                                     <div class="rc-meta">
-                                        <div class="rc-name">{{ $item->bank_reply_file_name ?: 'bank-reply.xlsx' }}</div>
+                                        <div class="rc-name">{{ $replyFileLabel }}</div>
                                         <div class="rc-sub">
                                             Received {{ optional($item->bank_reply_received_at)->format('d M Y, h:i A') }}
                                             · {{ $item->bankReplyUploader?->name ?: '—' }}
                                         </div>
                                     </div>
-                                    <a href="{{ $replyUrl }}"><i class="bi bi-download"></i> Download</a>
+                                    <a href="{{ $replyDownloadUrl }}"><i class="bi bi-download"></i> Download</a>
                                 </div>
                             @endif
 
@@ -1374,17 +1397,17 @@ body.pms-drawer-open{overflow:hidden}
                                     <div class="reply-grid">
                                         <div class="reply-col">
                                             <div class="reply-field">
-                                                <label class="form-label" for="bank_reply_file">Bank Reply Excel <span class="req">*</span></label>
+                                                <label class="form-label" for="bank_reply_file">Proof File <span class="req">*</span></label>
                                                 <label class="reply-file-box {{ $errors->has('bank_reply_file') ? 'is-invalid' : '' }}" id="pmsReplyFileBox" for="bank_reply_file">
-                                                    <span class="rf-ico"><i class="bi bi-file-earmark-excel"></i></span>
+                                                    <span class="rf-ico"><i class="bi bi-file-earmark-arrow-up"></i></span>
                                                     <span class="rf-meta">
-                                                        <span class="rf-name" id="pmsReplyFileName">Choose Excel file…</span>
-                                                        <span class="rf-sub" id="pmsReplyFileSub">.xlsx / .xls / .csv · max 10 MB</span>
+                                                        <span class="rf-name" id="pmsReplyFileName">Choose file…</span>
+                                                        <span class="rf-sub" id="pmsReplyFileSub">Image, PDF, Word or Excel · max 10 MB</span>
                                                     </span>
                                                     <button type="button" class="rf-clear" id="pmsReplyFileClear" title="Clear" aria-label="Clear file">
                                                         <i class="bi bi-x-lg"></i>
                                                     </button>
-                                                    <input type="file" name="bank_reply_file" id="bank_reply_file" accept=".xlsx,.xls,.csv" required>
+                                                    <input type="file" name="bank_reply_file" id="bank_reply_file" accept=".jpg,.jpeg,.jfif,.png,.webp,.pdf,.doc,.docx,.xlsx,.xls,.csv" required>
                                                 </label>
                                                 @error('bank_reply_file')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
                                             </div>
@@ -1452,7 +1475,7 @@ body.pms-drawer-open{overflow:hidden}
                                 </span>
                                 <div>
                                     <h5>3. Review &amp; Verify Bank Data</h5>
-                                    <p>Review the bank-provided data with loan details and take a decision.</p>
+                                    <p>Check the bank’s proof against the loan details and take a decision.</p>
                                 </div>
                             </div>
                             <span class="pd-pill {{ $reviewStatusPill[1] }}">{{ $reviewStatusPill[0] }}</span>
@@ -1461,7 +1484,7 @@ body.pms-drawer-open{overflow:hidden}
                         @if(! $hasReply)
                             <div class="sec-note sec-last">
                                 <i class="bi bi-hourglass-split"></i>
-                                <div>Pending — review unlocks after the bank reply Excel is uploaded.</div>
+                                <div>Pending — review unlocks after the bank reply proof is uploaded.</div>
                             </div>
                         @else
                             <div class="review-metrics">
@@ -1505,7 +1528,7 @@ body.pms-drawer-open{overflow:hidden}
                             <div class="review-excel-foot">
                                 <button type="button" class="review-excel-btn" id="pmsViewExcelBtn">
                                     <i class="bi bi-eye" aria-hidden="true"></i>
-                                    <span>View Excel Data (Bank Reply)</span>
+                                    <span>{{ $replyHasSheet ? 'View Excel Data (Bank Reply)' : 'View Bank Proof' }}</span>
                                 </button>
                             </div>
                         @endif
@@ -1585,7 +1608,7 @@ body.pms-drawer-open{overflow:hidden}
                                         @if(! $mailSent)
                                             Locked — send the email to the bank and upload their reply before deciding.
                                         @elseif(! $hasReply)
-                                            Locked — upload the bank reply Excel to enable Approve / Reject.
+                                            Locked — upload the bank reply proof to enable Approve / Reject.
                                         @else
                                             Decision is locked for status <strong>{{ $item->statusLabel() }}</strong>.
                                         @endif
@@ -1901,12 +1924,12 @@ body.pms-drawer-open{overflow:hidden}
                         </li>
                         @if($hasReply)
                             <li>
-                                <span class="a-ico"><i class="bi bi-file-earmark-check"></i></span>
+                                <span class="a-ico"><i class="bi {{ $replyIcon }}"></i></span>
                                 <div class="a-meta">
-                                    <div class="a-name">{{ $item->bank_reply_file_name ?: 'bank-reply.xlsx' }}</div>
-                                    <div class="a-sub">Bank reply</div>
+                                    <div class="a-name">{{ $replyFileLabel }}</div>
+                                    <div class="a-sub">Bank reply proof</div>
                                 </div>
-                                <a href="{{ $replyUrl }}" class="a-dl" title="Download bank reply"><i class="bi bi-download"></i></a>
+                                <a href="{{ $replyDownloadUrl }}" class="a-dl" title="Download bank reply"><i class="bi bi-download"></i></a>
                             </li>
                         @else
                             <li>
@@ -2193,25 +2216,25 @@ body.pms-drawer-open{overflow:hidden}
     </div>
 </aside>
 
-{{-- Excel bank reply side drawer (sheet layout) --}}
+{{-- Bank reply side drawer: proof preview, or sheet layout for older Excel replies --}}
 @if($hasReply)
 <div class="pms-drawer-backdrop" id="pmsExcelBackdrop" hidden></div>
 <aside class="pms-drawer is-wide" id="pmsExcelDrawer" aria-hidden="true">
     <div class="pdw-head">
         <div class="pdw-title-wrap">
-            <span class="pdw-ico is-excel"><i class="bi bi-file-earmark-excel"></i></span>
+            <span class="pdw-ico is-excel"><i class="bi {{ $replyIcon }}"></i></span>
             <div>
-                <h5 class="pdw-title">Bank Reply Excel</h5>
-                <div class="pdw-sub">All Mail-to-Bank fields from the uploaded sheet</div>
+                <h5 class="pdw-title">{{ $replyHasSheet ? 'Bank Reply Excel' : 'Bank Reply Proof' }}</h5>
+                <div class="pdw-sub">{{ $replyHasSheet ? 'All Mail-to-Bank fields from the uploaded sheet' : 'File uploaded as proof of the bank’s reply' }}</div>
             </div>
         </div>
         <button type="button" class="pdw-close" id="pmsExcelDrawerClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
     </div>
     <div class="pdw-body">
         <div class="cmp-file">
-            <span class="cf-ico"><i class="bi bi-file-earmark-excel"></i></span>
+            <span class="cf-ico"><i class="bi {{ $replyIcon }}"></i></span>
             <div class="cf-meta">
-                <div class="cf-name">{{ $item->bank_reply_file_name ?: 'bank-reply.xlsx' }}</div>
+                <div class="cf-name">{{ $replyFileLabel }}</div>
                 <div class="cf-sub">
                     Received {{ optional($item->bank_reply_received_at)->format('d M Y, h:i A') }}
                     · {{ $item->bankReplyUploader?->name ?: '—' }}
@@ -2219,6 +2242,7 @@ body.pms-drawer-open{overflow:hidden}
             </div>
         </div>
 
+        @if($replyHasSheet)
         <div class="xls-meta">
             <span class="cmp-chip ok"><i class="bi bi-check-circle-fill"></i> {{ $bankReplyFilledCount }} filled</span>
             <span class="cmp-chip na"><i class="bi bi-dash-circle"></i> {{ $bankReplyEmptyCount }} empty</span>
@@ -2231,7 +2255,7 @@ body.pms-drawer-open{overflow:hidden}
         @if($bankReplyFilledCount === 0)
             <div class="sec-warn" style="margin-bottom:.75rem">
                 <i class="bi bi-exclamation-triangle-fill"></i>
-                <div>Bank reply Excel has <strong>no filled values</strong>. Re-upload the completed sheet from the bank.</div>
+                <div>Bank reply Excel has <strong>no filled values</strong>. Re-upload the bank’s proof.</div>
             </div>
         @elseif(count($bankReplyCompare) && $mismatchCount > 0)
             <div class="sec-bad" style="margin-bottom:.75rem">
@@ -2240,7 +2264,6 @@ body.pms-drawer-open{overflow:hidden}
             </div>
         @endif
 
-        @if(count($bankReplySheetRows))
             <div class="xls-sheet">
                 <table class="xls-table">
                     <colgroup>
@@ -2262,16 +2285,22 @@ body.pms-drawer-open{overflow:hidden}
                     </tbody>
                 </table>
             </div>
+        @elseif($replyIsImage)
+            <a href="{{ $replyUrl }}" target="_blank" rel="noopener" class="proof-img" title="Open full size">
+                <img src="{{ $replyUrl }}" alt="Bank reply proof" loading="lazy">
+            </a>
+        @elseif($replyIsPdf)
+            <iframe src="{{ $replyUrl }}" class="proof-pdf" title="Bank reply proof" loading="lazy"></iframe>
         @else
             <div class="sec-note">
                 <i class="bi bi-info-circle"></i>
-                <div>No structured fields could be read from the bank reply. Download the Excel and review it manually.</div>
+                <div>This file type cannot be previewed here. Download it to review.</div>
             </div>
         @endif
     </div>
     <div class="pdw-foot">
         <button type="button" class="btn-cancel" data-excel-close>Close</button>
-        <a href="{{ $replyUrl }}" class="pd-btn"><i class="bi bi-download"></i> Download bank reply</a>
+        <a href="{{ $replyDownloadUrl }}" class="pd-btn"><i class="bi bi-download"></i> Download bank reply</a>
     </div>
 </aside>
 @endif
@@ -2700,8 +2729,8 @@ body.pms-drawer-open{overflow:hidden}
             replyFileSub.textContent = 'Selected' + mb;
             replyFileBox.classList.add('has-file');
         } else {
-            replyFileName.textContent = 'Choose Excel file…';
-            replyFileSub.textContent = '.xlsx / .xls / .csv · max 10 MB';
+            replyFileName.textContent = 'Choose file…';
+            replyFileSub.textContent = 'Image, PDF, Word or Excel · max 10 MB';
             replyFileBox.classList.remove('has-file');
         }
         replyFileBox.classList.remove('is-invalid');

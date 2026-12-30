@@ -282,12 +282,13 @@ class GoalPmsController extends Controller
         $this->assertItemInScope($item);
 
         $data = $request->validate([
-            'bank_reply_file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'bank_reply_file' => 'required|file|mimes:jpg,jpeg,png,webp,pdf,doc,docx,xlsx,xls,csv|max:10240',
             'bank_reply_message' => 'nullable|string|max:4000',
             'received_at' => 'nullable|date',
         ], [
-            'bank_reply_file.required' => 'Upload the completed Excel from the bank.',
-            'bank_reply_file.mimes' => 'Upload an Excel file (.xlsx / .xls).',
+            'bank_reply_file.required' => 'Upload the bank reply proof (screenshot or file).',
+            'bank_reply_file.mimes' => 'Upload an image (JPG, PNG, WEBP), PDF, Word or Excel file.',
+            'bank_reply_file.max' => 'The proof file must be 10 MB or smaller.',
         ]);
 
         try {
@@ -299,10 +300,11 @@ class GoalPmsController extends Controller
             return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Bank reply Excel uploaded. Review & Verify is now available. Approval is still required.');
+        return back()->with('success', 'Bank reply proof uploaded. Review & Verify is now available. Approval is still required.');
     }
 
-    public function downloadBankReply(GoalPmsItem $item)
+    /** Streams the bank reply proof inline for preview; ?download=1 forces a download. */
+    public function downloadBankReply(Request $request, GoalPmsItem $item)
     {
         $this->requireGoalPermission('pms_verification_guard');
         $this->assertItemInScope($item);
@@ -312,12 +314,12 @@ class GoalPmsController extends Controller
             return back()->with('error', 'Bank reply file not found.');
         }
 
-        $name = (string) ($item->bank_reply_file_name ?: 'bank-reply.xlsx');
+        $name = (string) ($item->bank_reply_file_name ?: basename($path));
         $mime = \Illuminate\Support\Facades\Storage::disk('local')->mimeType($path) ?: 'application/octet-stream';
 
         return \Illuminate\Support\Facades\Storage::disk('local')->response($path, $name, [
             'Content-Type' => $mime,
-        ]);
+        ], $request->boolean('download') ? 'attachment' : 'inline');
     }
 
     public function verify(Request $request, GoalPmsItem $item, Pd01Service $pd01)
@@ -371,7 +373,7 @@ class GoalPmsController extends Controller
             'success',
             $result === 'Rejected'
                 ? 'Marked Rejected. Sales owner and BM have been notified.'
-                : 'PMS approved. Verified bank details saved — Accounts notified via payout eligibility.'
+                : 'PMS approved — Accounts notified via payout eligibility.'
         );
     }
 
