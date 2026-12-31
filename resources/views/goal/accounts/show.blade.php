@@ -502,9 +502,13 @@
     @if($item->payinCompleted() && $item->payoutRequestAwaitingBm())
         <div class="alert alert-success border-0 mb-3" style="background:#ecfdf5;color:#065f46">
             <strong>Pay-in receipt recorded.</strong>
-            Branch Manager has been notified. Payout stays on hold until BM raises a payout request and Accounts releases it.
+            @if($isNoPayoutSource)
+                This is a {{ $isDirectSource ? 'Direct Source' : 'VRM Source' }} case, so no payout is made to the branch. No further payout action is needed.
+            @else
+                Branch Manager has been notified. Payout stays on hold until BM raises a payout request and Accounts releases it.
+            @endif
             @if($case && !empty($canOpenCase))
-                <a href="{{ route('goal.cases.show', $case) }}#bm-payout-request" class="ms-1">Open loan case</a>
+                <a href="{{ route('goal.cases.show', $case) }}{{ $isNoPayoutSource ? '' : '#bm-payout-request' }}" class="ms-1">Open loan case</a>
             @endif
         </div>
     @elseif($item->payout_request_status === 'Requested')

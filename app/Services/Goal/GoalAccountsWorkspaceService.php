@@ -591,10 +591,17 @@ class GoalAccountsWorkspaceService
             return;
         }
 
-        $url = route('goal.cases.show', $case).'?tab=overview#bm-payout-request';
-        $title = 'Pay-in completed — raise payout request';
-        $message = ($case->case_no ?: 'Case').' · '.($case->customer_name ?: 'Customer')
-            .' · Bank pay-in is complete. Review and raise payout request for Accounts.';
+        $label = ($case->case_no ?: 'Case').' · '.($case->customer_name ?: 'Customer');
+        if ($case->isNoPayoutSource()) {
+            $sourceLabel = $case->isDirectSource() ? 'Direct Source' : 'VRM Source';
+            $url = route('goal.cases.show', $case).'?tab=overview';
+            $title = 'Pay-in completed — no payout request needed';
+            $message = $label.' · Bank pay-in is complete. No payout request is needed for this '.$sourceLabel.' case.';
+        } else {
+            $url = route('goal.cases.show', $case).'?tab=overview#bm-payout-request';
+            $title = 'Pay-in completed — raise payout request';
+            $message = $label.' · Bank pay-in is complete. Review and raise payout request for Accounts.';
+        }
 
         foreach (GoalNotify::escalationRecipients($case, 'bm') as $bm) {
             GoalNotify::send(
