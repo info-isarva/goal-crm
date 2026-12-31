@@ -323,9 +323,15 @@
                         <div class="cw-reco-req-banker">
                             <div>
                                 <label class="cw-label">Banker Name</label>
-                                <div class="cw-input-group">
-                                    <span class="cw-input-group-ico"><i class="bi bi-person"></i></span>
-                                    <input class="cw-input" name="bm_reco[banker_name]" id="cwBmBankerName" value="{{ $br['banker_name'] ?? '' }}" placeholder="Enter banker name" {{ $roCore }}>
+                                <div class="cw-banker-pick" id="cwBmBankerPick">
+                                    <div class="cw-input-group">
+                                        <span class="cw-input-group-ico"><i class="bi bi-person"></i></span>
+                                        <input class="cw-input" name="bm_reco[banker_name]" id="cwBmBankerName" value="{{ $br['banker_name'] ?? '' }}"
+                                               placeholder="Select or enter banker name" autocomplete="off"
+                                               data-bankers-url="{{ route('goal.masters.banks.bankers', '__BANK__') }}" {{ $roCore }}>
+                                        <span class="cw-banker-caret" aria-hidden="true"><i class="bi bi-chevron-down"></i></span>
+                                    </div>
+                                    <div class="cw-banker-menu" id="cwBmBankerMenu" role="listbox" hidden></div>
                                 </div>
                             </div>
                             <div>

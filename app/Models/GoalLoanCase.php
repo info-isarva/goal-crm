@@ -33,6 +33,21 @@ class GoalLoanCase extends Model
         'sanction_date' => 'date',
     ];
 
+    protected static function booted(): void
+    {
+        // Remember the banker entered on the Recommendation under its master bank.
+        static::saved(function (self $case) {
+            if (! $case->wasChanged('bm_reco') && ! $case->wasRecentlyCreated) {
+                return;
+            }
+            $br = is_array($case->bm_reco) ? $case->bm_reco : [];
+            try {
+                GoalBankBanker::rememberFromReco($br, auth()->id());
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        });
+    }
     public function lead()
     {
         return $this->belongsTo(GoalLoanLead::class, 'goal_loan_lead_id');

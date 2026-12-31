@@ -153,6 +153,43 @@ class GoalBankController extends Controller
         ]);
     }
 
+    /**
+     * AJAX: bankers saved under a bank (Recommendation → Banker Name dropdown).
+     */
+    public function bankers(Request $request, string $bank)
+    {
+        $user = auth()->user();
+        $allowed = (int) ($user->crm_role_type ?? -1) === 0
+            || $user->hasCrmPermission('edit_case_workspace_guard')
+            || $user->hasCrmPermission('manage_banks_guard')
+            || $user->hasCrmPermission('view_loan_cases_guard');
+
+        if (! $allowed) {
+            abort(403);
+        }
+
+        $model = ctype_digit($bank)
+            ? GoalBank::query()->find((int) $bank)
+            : GoalBank::resolveForLender($request->query('code'), $bank);
+
+        $results = $model
+            ? $model->bankers()
+                ->orderByDesc('last_used_at')
+                ->orderBy('name')
+                ->limit(100)
+                ->get(['id', 'name', 'contact', 'email'])
+                ->map(fn ($b) => [
+                    'id' => (int) $b->id,
+                    'name' => (string) $b->name,
+                    'contact' => (string) ($b->contact ?? ''),
+                    'email' => (string) ($b->email ?? ''),
+                ])
+                ->values()
+                ->all()
+            : [];
+
+        return response()->json(['ok' => true, 'results' => $results]);
+    }
     protected function authorizeMasters(): void
     {
         $user = auth()->user();

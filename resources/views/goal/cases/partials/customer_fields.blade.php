@@ -328,7 +328,7 @@
     </div>
 
     {{-- Residence --}}
-    <div class="cw-card-tw">
+    <div class="cw-card-tw" id="cwResidenceCard">
         <div class="cw-card-head">
             <span class="cw-ico"><i class="bi bi-house-door"></i></span>
             <h6 class="cw-card-title">Residence</h6>
@@ -340,9 +340,17 @@
                     <button type="button" class="cw-party-head cw-party-head-app mb-0 cust-party-btn active" data-party="applicant">
                         <i class="bi bi-person-fill"></i><span>Applicant</span>
                     </button>
-                    <button type="button" class="cw-party-head cw-party-head-co mb-0 cust-party-btn" data-party="co_applicant">
-                        <i class="bi bi-people-fill"></i><span>Co-Applicant</span>
-                    </button>
+                    @php $resSameAsApp = (string) ($res['co_same_as_applicant'] ?? '') === '1'; @endphp
+                    <div class="cw-res-co-head">
+                        <button type="button" class="cw-party-head cw-party-head-co mb-0 cust-party-btn" data-party="co_applicant">
+                            <i class="bi bi-people-fill"></i><span>Co-Applicant</span>
+                        </button>
+                        <input type="hidden" name="customer_details[residence][co_same_as_applicant]" value="0">
+                        <label class="cw-res-same" for="cwResSameAsApplicant">
+                            <input type="checkbox" id="cwResSameAsApplicant" name="customer_details[residence][co_same_as_applicant]" value="1" @checked($resSameAsApp) {{ $dis }}>
+                            <span>Same as applicant</span>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="cw-emp-row">
@@ -714,3 +722,72 @@
 
     <input type="hidden" name="customer_name" id="cw_customer_name" value="{{ old('customer_name', $case->enteredCustomerName()) }}">
     <input type="hidden" name="mobile" id="cw_mobile" value="{{ old('mobile', $case->mobile) }}">
+
+@once
+@push('styles')
+<style>
+.cw-res-co-head{position:relative}
+.cw-res-co-head .cw-party-head{padding-right:10.5rem}
+.cw-res-same{position:absolute;right:.75rem;top:50%;transform:translateY(-50%);display:inline-flex;align-items:center;gap:.45rem;font-size:.84rem;font-weight:600;color:#6d28d9;cursor:pointer;user-select:none}
+.cw-res-same input{width:15px;height:15px;accent-color:#7c3aed;cursor:pointer}
+.cw-res-same input:disabled{cursor:default}
+#cwResidenceCard.cw-res-synced [data-party-field="co_applicant"] .cw-input{background:#f8fafc;color:#475569}
+</style>
+@endpush
+@push('scripts')
+<script>
+(function () {
+    function init() {
+        var card = document.getElementById('cwResidenceCard');
+        var box = document.getElementById('cwResSameAsApplicant');
+        if (!card || !box) return;
+
+        // Pair each applicant field with the co-applicant field in the same row.
+        var pairs = [];
+        card.querySelectorAll('.cw-emp-row').forEach(function (row) {
+            var app = row.querySelector('[data-party-field="applicant"]');
+            var co = row.querySelector('[data-party-field="co_applicant"]');
+            if (!app || !co) return;
+            var a = app.querySelectorAll('input:not([type=hidden]):not([type=checkbox]), textarea, select');
+            var c = co.querySelectorAll('input:not([type=hidden]):not([type=checkbox]), textarea, select');
+            for (var i = 0; i < Math.min(a.length, c.length); i++) {
+                // Notes stay separate for each party — never copied.
+                if (/\[note_/.test(c[i].name || '')) continue;
+                pairs.push({ app: a[i], co: c[i], wasRo: c[i].readOnly });
+            }
+        });
+
+        function fire(el) {
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        function copyAll() {
+            pairs.forEach(function (p) {
+                if (p.co.value !== p.app.value) { p.co.value = p.app.value; fire(p.co); }
+            });
+        }
+        function apply() {
+            var on = box.checked;
+            card.classList.toggle('cw-res-synced', on);
+            pairs.forEach(function (p) { p.co.readOnly = on ? true : p.wasRo; });
+            if (on) copyAll();
+        }
+
+        pairs.forEach(function (p) {
+            ['input', 'change'].forEach(function (ev) {
+                p.app.addEventListener(ev, function () {
+                    if (box.checked && p.co.value !== p.app.value) { p.co.value = p.app.value; fire(p.co); }
+                });
+            });
+        });
+        box.addEventListener('change', apply);
+        if (box.checked) {
+            card.classList.add('cw-res-synced');
+            pairs.forEach(function (p) { p.co.readOnly = true; });
+        }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
+@endpush
+@endonce

@@ -71,6 +71,7 @@ Route::prefix('goal')->name('goal.')->group(function () {
     Route::put('masters/purposes/{purpose}', [GoalLoanPurposeController::class, 'update'])->name('masters.purposes.update');
 
     Route::get('masters/banks/search', [GoalBankController::class, 'search'])->name('masters.banks.search');
+    Route::get('masters/banks/{bank}/bankers', [GoalBankController::class, 'bankers'])->name('masters.banks.bankers');
     Route::get('masters/banks', [GoalBankController::class, 'index'])->name('masters.banks.index');
     Route::post('masters/banks', [GoalBankController::class, 'store'])->name('masters.banks.store');
     Route::put('masters/banks/{bank}', [GoalBankController::class, 'update'])->name('masters.banks.update');

@@ -143,6 +143,19 @@
 .cw-page .cw-input.is-invalid,
 .cw-page .cw-select.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
 .cw-page .cw-input-group.is-invalid{border-color:#f87171 !important;box-shadow:0 0 0 2px rgba(248,113,113,.18)}
+/* Banker Name: saved bankers of the selected bank */
+.cw-page .cw-banker-pick{position:relative}
+.cw-page .cw-banker-caret{display:flex;align-items:center;padding:0 .55rem;color:#94a3b8;font-size:.7rem;cursor:pointer}
+.cw-page .cw-banker-pick input[readonly] ~ .cw-banker-caret,
+.cw-page .cw-banker-pick input[disabled] ~ .cw-banker-caret{display:none}
+.cw-page .cw-banker-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:240px;overflow-y:auto;
+    background:#fff;border:1px solid #e2e8f0;border-radius:.5rem;box-shadow:0 10px 24px rgba(15,23,42,.12);padding:.25rem}
+.cw-page .cw-banker-menu[hidden]{display:none}
+.cw-page .cw-banker-opt{display:block;width:100%;text-align:left;border:0;background:none;padding:.45rem .6rem;border-radius:.375rem;cursor:pointer}
+.cw-page .cw-banker-opt:hover,.cw-page .cw-banker-opt.is-active{background:#eff6ff}
+.cw-page .cw-banker-opt-name{display:block;font-size:.84rem;font-weight:600;color:#0f172a}
+.cw-page .cw-banker-opt-meta{display:block;font-size:.74rem;color:#64748b;margin-top:1px}
+.cw-page .cw-banker-empty{padding:.5rem .6rem;font-size:.78rem;color:#64748b}
 .cw-page .select2-container .select2-selection.is-invalid{border-color:#f87171 !important}
 .cw-page .cw-consent-check{cursor:pointer;justify-content:flex-start}
 .cw-page .cw-consent-check input{width:16px;height:16px;margin:0;flex:0 0 auto;accent-color:var(--theme-primary)}
@@ -3921,6 +3934,133 @@
     // Flatpickr global init also runs on DOMContentLoaded — re-bind shortly after
     setTimeout(bindAllDobAge, 0);
     setTimeout(bindAllDobAge, 200);
+
+    (function initBankerPicker() {
+        var input = document.getElementById('cwBmBankerName');
+        var menu = document.getElementById('cwBmBankerMenu');
+        var pick = document.getElementById('cwBmBankerPick');
+        if (!input || !menu || !pick) return;
+        var urlTpl = input.getAttribute('data-bankers-url') || '';
+        var contactEl = document.getElementById('cwBmBankerContact');
+        var mailEl = document.getElementById('cwBmBankerMail');
+        var cache = {};
+        var list = [];
+        var active = -1;
+
+        function bankKey() {
+            var id = String((document.getElementById('cwBmBankId') || {}).value || '').trim();
+            if (/^\d+$/.test(id)) return id;
+            return String((document.getElementById('cwBmBankName') || {}).value || '').trim();
+        }
+        function editable() { return !input.readOnly && !input.disabled; }
+        function esc(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+            });
+        }
+        function hide() { menu.hidden = true; active = -1; }
+        function setVal(el, v) {
+            if (!el) return;
+            el.value = v;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        function choose(b) {
+            setVal(input, b.name);
+            setVal(contactEl, b.contact || '');
+            setVal(mailEl, b.email || '');
+            hide();
+        }
+        function render() {
+            var term = String(input.value || '').trim().toLowerCase();
+            var key = bankKey();
+            if (!key) {
+                menu.innerHTML = '<div class="cw-banker-empty">Select a Suggested Bank to see its bankers.</div>';
+                menu.hidden = false;
+                return;
+            }
+            var all = cache[key];
+            if (!all) {
+                menu.innerHTML = '<div class="cw-banker-empty">Loading bankers…</div>';
+                menu.hidden = false;
+                return;
+            }
+            list = all.filter(function (b) {
+                if (!term) return true;
+                return (b.name + ' ' + b.contact + ' ' + b.email).toLowerCase().indexOf(term) !== -1;
+            });
+            if (!list.length) {
+                menu.innerHTML = '<div class="cw-banker-empty">' + (all.length
+                    ? 'No saved banker matches. A new banker is saved when you save the recommendation.'
+                    : 'No bankers saved for this bank yet. Type the details; they are saved with the recommendation.') + '</div>';
+                menu.hidden = false;
+                return;
+            }
+            menu.innerHTML = list.map(function (b, i) {
+                var meta = [b.contact, b.email].filter(Boolean).join(' · ');
+                return '<button type="button" class="cw-banker-opt' + (i === active ? ' is-active' : '') + '" data-i="' + i + '">'
+                    + '<span class="cw-banker-opt-name">' + esc(b.name) + '</span>'
+                    + (meta ? '<span class="cw-banker-opt-meta">' + esc(meta) + '</span>' : '')
+                    + '</button>';
+            }).join('');
+            menu.hidden = false;
+        }
+        function load(force) {
+            var key = bankKey();
+            if (!key || !urlTpl) { render(); return; }
+            if (cache[key] && !force) { render(); return; }
+            render();
+            var url = urlTpl.replace('__BANK__', encodeURIComponent(key));
+            var code = String((document.getElementById('cwBmBankCode') || {}).value || '').trim();
+            if (code) url += (url.indexOf('?') === -1 ? '?' : '&') + 'code=' + encodeURIComponent(code);
+            fetch(url, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                .then(function (r) { return r.ok ? r.json() : { results: [] }; })
+                .then(function (j) { cache[key] = (j && j.results) || []; if (!menu.hidden) render(); })
+                .catch(function () { cache[key] = []; if (!menu.hidden) render(); });
+        }
+
+        input.addEventListener('focus', function () { if (editable()) load(true); });
+        input.addEventListener('input', function () { if (editable() && document.activeElement === input) { active = -1; render(); } });
+        input.addEventListener('keydown', function (e) {
+            if (menu.hidden || !list.length) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); active = Math.min(active + 1, list.length - 1); render(); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(active - 1, 0); render(); }
+            else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(list[active]); }
+            else if (e.key === 'Escape') { hide(); }
+        });
+        menu.addEventListener('mousedown', function (e) {
+            var btn = e.target.closest('.cw-banker-opt');
+            if (!btn) return;
+            e.preventDefault();
+            choose(list[+btn.getAttribute('data-i')]);
+        });
+        var caret = pick.querySelector('.cw-banker-caret');
+        if (caret) caret.addEventListener('mousedown', function (e) {
+            e.preventDefault();
+            if (!editable()) return;
+            if (menu.hidden) { input.focus(); load(false); } else { hide(); }
+        });
+        input.addEventListener('blur', function () { setTimeout(hide, 120); });
+        document.addEventListener('click', function (e) { if (!pick.contains(e.target)) hide(); });
+        // Bank changed: clear banker details so a banker of the new bank is picked.
+        var lastBank = bankKey();
+        function onBankChange() {
+            // Run after the bank fields (id/name) have been updated by the bank picker.
+            setTimeout(function () {
+                var now = bankKey();
+                if (now === lastBank) return;
+                lastBank = now;
+                hide();
+                if (!editable()) return;
+                setVal(input, '');
+                setVal(contactEl, '');
+                setVal(mailEl, '');
+            }, 0);
+        }
+        if (window.jQuery) {
+            jQuery(document).on('change select2:select select2:clear', '#cwBmSuggestedBank', onBankChange);
+        }
+    })();
 
     (function initBmSuggestedBank() {
         if (!window.jQuery || !jQuery.fn.select2) return;

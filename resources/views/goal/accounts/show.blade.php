@@ -585,7 +585,7 @@
                             <div class="col-md-6">
                                 <label class="form-label" for="bankLoanAmount">Loan Amount <span class="req">*</span></label>
                                 <input type="text" inputmode="decimal" autocomplete="off" name="loan_amount" id="bankLoanAmount" class="form-control" required
-                                       value="{{ old('loan_amount', $item->invoice_loan_amount !== null && (float) $item->invoice_loan_amount > 0 ? number_format((float) $item->invoice_loan_amount, 2, '.', ',') : '') }}"
+                                       value="{{ old('loan_amount', $item->bank_loan_amount !== null && (float) $item->bank_loan_amount > 0 ? number_format((float) $item->bank_loan_amount, 2, '.', ',') : '') }}"
                                        placeholder="Loan amount from bank invoice">
                             </div>
                             <div class="col-md-3">
