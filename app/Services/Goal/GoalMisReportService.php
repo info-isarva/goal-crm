@@ -23,6 +23,7 @@ class GoalMisReportService
         'visit_followup' => ['Visit & Follow-up Report', 'operational', 'Visits, calls and follow-up activity.'],
         'exception_report' => ['Exception Report', 'operational', 'Items needing management attention.'],
         'case_summary' => ['Case Summary Report', 'operational', 'Consolidated case lifecycle view.'],
+        'login_cases' => ['Status Report', 'operational', 'Bank logins in the period: bank, login ID, login amount and current status.'],
         'completed_cases' => ['Completed Cases Report', 'operational', 'Complete Branch MIS commercial sheet for completed loan cases.'],
         'disbursement_summary' => ['Disbursement Summary', 'financial', 'Actual disbursement transactions.'],
         'revenue_ledger' => ['Revenue Ledger', 'financial', 'Revenue generated, received and outstanding.'],
@@ -43,6 +44,7 @@ class GoalMisReportService
         'visit_followup',
         'exception_report',
         'case_summary',
+        'login_cases',
         'disbursement_summary',
         'target_vs_achievement',
     ];
@@ -61,16 +63,73 @@ class GoalMisReportService
      *
      * @return array<string, array{0:string,1:string,2:string}>
      */
+    /**
+     * Reports this user may open. Super Admin: all. When Super Admin has saved the
+     * Report Permission grid, the grid decides per role; otherwise the built-in rules.
+     */
     public function catalogForUser(User $user): array
+    {
+        if ($user->isSuperAdmin()) {
+            return self::REPORTS;
+        }
+
+        $grid = \App\Models\Company::current()->reportRoleAccess();
+        if ($grid !== null) {
+            $roleId = (int) ($user->crm_role_type ?? -1);
+
+            return array_filter(
+                self::REPORTS,
+                fn ($meta, $key) => in_array($roleId, $grid[$key] ?? [], true),
+                ARRAY_FILTER_USE_BOTH
+            );
+        }
+
+        return $this->builtInCatalog($user);
+    }
+
+    /** Built-in rule: field sales see their own-pipeline reports; others see all. */
+    public function builtInCatalog(User $user): array
     {
         $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
         if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && ! $user->isSuperAdmin()) {
             return array_intersect_key(self::REPORTS, array_flip(self::SALES_REPORT_KEYS));
         }
 
-        $reports = self::REPORTS;
+        return self::REPORTS;
+    }
 
-        return $reports;
+    /**
+     * Whether the user may open MIS Reports at all (menu + pages).
+     * With the Report Permission grid saved: yes when at least one report is ticked for the role.
+     */
+    public function canUseMis(User $user): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        if (\App\Models\Company::current()->reportRoleAccess() !== null) {
+            return $this->catalogForUser($user) !== [];
+        }
+
+        return $this->builtInCanUseMis($user);
+    }
+
+    /** Built-in MIS access rule (before the Report Permission grid existed). */
+    public function builtInCanUseMis(User $user): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
+        if (in_array($roleKey, ['pms', 'accounts'], true)) {
+            return $user->hasCrmPermission('mis_reports_guard');
+        }
+
+        return $user->hasCrmPermission('mis_reports_guard')
+            || $user->hasCrmPermission('view_targets_guard')
+            || $user->hasCrmPermission('manage_targets_guard')
+            || $user->hasCrmPermission('branch_mis_guard')
+            || $user->hasCrmPermission('revenue_ledger_guard');
     }
 
     public function userCanAccessReport(User $user, string $reportKey): bool
@@ -96,6 +155,7 @@ class GoalMisReportService
             'visit_followup' => $this->visitFollowup($user, $scopeIds, $range, $filters),
             'exception_report' => $this->exceptionReport($user, $scopeIds, $range, $filters),
             'case_summary' => $this->caseSummary($user, $scopeIds, $range, $filters),
+            'login_cases' => $this->loginCases($user, $scopeIds, $range, $filters),
             'disbursement_summary' => $this->disbursementSummary($user, $scopeIds, $range, $filters),
             'revenue_ledger' => $this->revenueLedger($user, $scopeIds, $range, $filters),
             'payout_ageing' => $this->payoutAgeing($user, $scopeIds, $range, $filters),
@@ -815,7 +875,6 @@ class GoalMisReportService
 
     protected function payinComparison(User $user, array $scopeIds, array $range, array $filters): array
     {
-        $isBm = ! $user->isSuperAdmin() && ((int) ($user->crm_role_type ?? -1) === 8 || app(GoalDashboardService::class)->resolveRoleKey($user) === 'bm');
         $disbs = GoalDisbursement::query()
             ->with([
                 'loanCase.orgUnit',
@@ -831,18 +890,18 @@ class GoalMisReportService
             ->latest('disbursed_on')
             ->limit(2000)
             ->get()
-            ->filter(fn ($d) => ! ($isBm && $d->loanCase && $d->loanCase->isVrmSource()))
             ->values();
 
         $totalDisb = 0.0;
         $totalDisbPayin = 0.0;
         $totalActualPayin = 0.0;
+        $totalActualPayinGst = 0.0;
         $totalPayout = 0.0;
         $totalNetRev = 0.0;
         $branchDisbPayin = [];
         $branchActualPayin = [];
 
-        $rows = $disbs->take(500)->map(function ($d) use (&$totalDisb, &$totalDisbPayin, &$totalActualPayin, &$totalPayout, &$totalNetRev, &$branchDisbPayin, &$branchActualPayin) {
+        $rows = $disbs->take(500)->map(function ($d) use (&$totalDisb, &$totalDisbPayin, &$totalActualPayin, &$totalActualPayinGst, &$totalPayout, &$totalNetRev, &$branchDisbPayin, &$branchActualPayin) {
             $case = $d->loanCase;
             $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
             $acc = $d->accountsItem;
@@ -859,11 +918,24 @@ class GoalMisReportService
             }
 
             $actualPayinPct = $acc?->payin_pct_verified !== null ? (float) $acc->payin_pct_verified : null;
-            $actualPayinAmt = (float) ($acc?->payinReceipts?->sum('amount') ?? 0);
-            if ($actualPayinAmt <= 0 && $acc && $acc->payin_status === 'Completed' && (float) ($acc->invoice_taxable_amount ?? 0) > 0) {
-                $actualPayinAmt = (float) $acc->invoice_taxable_amount;
+            // Receipts are what the bank paid = invoice total (incl. GST).
+            $actualPayinGstAmt = (float) ($acc?->payinReceipts?->sum('amount') ?? 0);
+            $invTaxable = (float) ($acc?->invoice_taxable_amount ?? 0);
+            $invTotal = (float) ($acc?->invoice_total_amount ?? 0);
+            if ($actualPayinGstAmt <= 0 && $acc && $acc->payin_status === 'Completed' && $invTotal > 0) {
+                $actualPayinGstAmt = $invTotal;
+            }
+            // Without GST: scale receipts by the invoice's taxable share (else by GST %).
+            if ($actualPayinGstAmt <= 0) {
+                $actualPayinAmt = 0.0;
+            } elseif ($invTaxable > 0 && $invTotal > 0) {
+                $actualPayinAmt = round($actualPayinGstAmt * ($invTaxable / $invTotal), 2);
+            } else {
+                $gstPct = (float) ($acc?->gst_pct ?? 0);
+                $actualPayinAmt = round($actualPayinGstAmt / (1 + max(0, $gstPct) / 100), 2);
             }
 
+            // Compare like-for-like: both sides without GST.
             $diff = round($actualPayinAmt - $disbPayinAmt, 2);
             $payoutAmt = $case && $case->isNoPayoutSource()
                 ? 0.0
@@ -874,6 +946,7 @@ class GoalMisReportService
             $totalDisb += $disbAmt;
             $totalDisbPayin += $disbPayinAmt;
             $totalActualPayin += $actualPayinAmt;
+            $totalActualPayinGst += $actualPayinGstAmt;
             $totalPayout += $payoutAmt;
             $totalNetRev += $netRevenue;
 
@@ -895,6 +968,7 @@ class GoalMisReportService
                 'actual_payin_pct' => $actualPayinPct !== null ? number_format($actualPayinPct, 2).'%' : '—',
                 'actual_payin_amt' => $this->money($actualPayinAmt),
                 'difference' => $diffFormatted,
+                'actual_payin_gst_amt' => $this->money($actualPayinGstAmt),
                 'payout_amt' => $this->money($payoutAmt),
                 'net_revenue' => $this->money($netRevenue),
                 'payin_status' => $acc?->payin_status ?: 'Pending',
@@ -911,8 +985,9 @@ class GoalMisReportService
             'kpis' => [
                 ['label' => 'Disbursed Volume', 'value' => $this->money($totalDisb), 'tone' => 'blue'],
                 ['label' => 'Disbursed Pay-in', 'value' => $this->money($totalDisbPayin), 'tone' => 'purple'],
-                ['label' => 'Actual Pay-in', 'value' => $this->money($totalActualPayin), 'tone' => 'green'],
+                ['label' => 'Actual Pay-in (excl. GST)', 'value' => $this->money($totalActualPayin), 'tone' => 'green'],
                 ['label' => 'Difference', 'value' => $totalDiffLabel, 'tone' => $totalDiff >= 0 ? 'teal' : 'rose'],
+                ['label' => 'Actual Pay-in (incl. GST)', 'value' => $this->money($totalActualPayinGst), 'tone' => 'teal'],
                 ['label' => 'Net Revenue', 'value' => $this->money($totalNetRev), 'tone' => 'orange'],
             ],
             'charts' => [
@@ -946,19 +1021,178 @@ class GoalMisReportService
                 ['key' => 'disb_payin_pct', 'label' => 'Disb. Pay-in %', 'align' => 'right'],
                 ['key' => 'disb_payin_amt', 'label' => 'Disb. Pay-in Amt', 'align' => 'right'],
                 ['key' => 'actual_payin_pct', 'label' => 'Actual Pay-in %', 'align' => 'right'],
-                ['key' => 'actual_payin_amt', 'label' => 'Actual Pay-in Amt', 'align' => 'right'],
+                ['key' => 'actual_payin_amt', 'label' => 'Actual Pay-in Amt (excl. GST)', 'align' => 'right'],
                 ['key' => 'difference', 'label' => 'Difference', 'align' => 'right'],
+                ['key' => 'actual_payin_gst_amt', 'label' => 'Actual Pay-in Amt (incl. GST)', 'align' => 'right'],
                 ['key' => 'payout_amt', 'label' => 'Payout', 'align' => 'right'],
                 ['key' => 'net_revenue', 'label' => 'Net Revenue', 'align' => 'right'],
                 ['key' => 'payin_status', 'label' => 'Pay-in Status', 'badge' => true],
             ],
             'rows' => $rows,
+            // Totals row shown under the table in Excel / CSV exports.
+            'totals' => [
+                'disb_payin_amt' => $this->money($totalDisbPayin),
+                'actual_payin_amt' => $this->money($totalActualPayin),
+            ],
+        ];
+    }
+
+    /**
+     * Login Cases: one row per bank login (bank application) with login date in the period.
+     */
+    protected function loginCases(User $user, array $scopeIds, array $range, array $filters): array
+    {
+        $apps = GoalBankApplication::query()
+            ->with(['loanCase.orgUnit:id,name', 'loanCase.lead:id,source', 'loanCase.accountsItems.payout', 'loanCase.payouts', 'loanCase.bankApplications:id,goal_loan_case_id', 'loanCase.disbursements', 'disbursements'])
+            ->whereNotNull('login_date')
+            ->whereBetween('login_date', [$range['start']->toDateString(), $range['end']->toDateString()])
+            ->whereHas('loanCase', fn ($q) => $this->applyCaseScope($q, $user, $scopeIds, $filters))
+            // Status filter: login = still at the bank (not yet sanctioned / disbursed / rejected).
+            ->when(($filters['login_status'] ?? '') === 'login', fn ($q) => $q->where(fn ($w) => $w->whereIn('status', ['Bank Login', 'Bank Query', 'Processing'])->orWhereNull('status')->orWhere('status', '')))
+            ->when(($filters['login_status'] ?? '') === 'sanctioned', fn ($q) => $q->where('status', 'Sanctioned'))
+            // Disbursed = disbursed but journey not yet completed; Completed = same rule as Completed Cases.
+            ->when(($filters['login_status'] ?? '') === 'disbursed', fn ($q) => $q->where('status', 'Disbursed')->whereDoesntHave('loanCase', fn ($c) => $c->journeyCompleted()))
+            ->when(($filters['login_status'] ?? '') === 'completed', fn ($q) => $q->whereHas('loanCase', fn ($c) => $c->journeyCompleted()))
+            ->orderByDesc('login_date')
+            ->orderByDesc('id')
+            ->limit(2000)
+            ->get();
+
+        $totalAmt = 0.0;
+        $totalSanAmt = 0.0;
+        $totalDisbAmt = 0.0;
+        $byStatus = [];
+        $byBank = [];
+
+        $rows = $apps->map(function ($a) use (&$totalAmt, &$totalSanAmt, &$totalDisbAmt, &$byStatus, &$byBank) {
+            $case = $a->loanCase;
+            $mis = is_array($case?->branch_mis) ? $case->branch_mis : [];
+            $amt = (float) ($a->requested_amount ?? 0);
+            if ($amt <= 0) {
+                $amt = (float) ($mis['login_amount'] ?? 0);
+            }
+            if ($amt <= 0) {
+                $amt = (float) ($case?->loan_amount ?? 0);
+            }
+            $status = trim((string) $a->status) ?: 'Bank Login';
+            if ($case && in_array($status, ['Sanctioned', 'Disbursed'], true) && $case->isJourneyCompleted()) {
+                $status = 'Completed';
+            }
+            $bank = trim((string) $a->lender_name) ?: '—';
+
+            // Sanction details from this bank login's Sanction step; fall back to the case
+            // when this login is the case's sanctioned lender (or the only login).
+            $sanStage = $a->normalizedProcessStages()['sanction'] ?? [];
+            $sanAmt = (float) ($sanStage['sanction_amount'] ?? 0);
+            $sanDate = ! empty($sanStage['completed']) && ! empty($sanStage['completed_at'])
+                ? Carbon::parse($sanStage['completed_at'])
+                : null;
+            $isCaseLender = $case && (
+                strcasecmp(trim((string) $case->lender_name), trim((string) $a->lender_name)) === 0
+                || $case->bankApplications->count() === 1
+            );
+            if ($isCaseLender && in_array($a->status, ['Sanctioned', 'Disbursed'], true)) {
+                if ($sanAmt <= 0) {
+                    $sanAmt = (float) ($case->sanction_amount ?? ($mis['sanction_amount'] ?? 0));
+                }
+                if (! $sanDate) {
+                    $raw = $case->sanction_date ?? ($mis['sanction_date'] ?? null);
+                    $sanDate = $raw ? Carbon::parse($raw) : null;
+                }
+            }
+
+            // Disbursement: this login's disbursements (tranches summed, latest date);
+            // fall back to the case's unlinked disbursements when this is the case lender.
+            $disbs = $a->disbursements;
+            if ($disbs->isEmpty() && $isCaseLender && $case) {
+                $disbs = $case->disbursements->whereNull('goal_bank_application_id');
+            }
+            $disbAmt = (float) $disbs->sum('amount');
+            $disbDate = $disbs->pluck('disbursed_on')->filter()->max();
+
+            $totalAmt += $amt;
+            $totalSanAmt += max(0, $sanAmt);
+            $totalDisbAmt += max(0, $disbAmt);
+            $byStatus[$status] = ($byStatus[$status] ?? 0) + 1;
+            $byBank[$bank] = ($byBank[$bank] ?? 0) + 1;
+
+            return [
+                'case_ref' => $case?->case_no ?: '—',
+                'customer' => $case?->customer_name ?: '—',
+                'branch' => $case?->orgUnit?->name ?: '—',
+                'source' => $case ? $case->sourceLabel() : '—',
+                'product' => $case?->product ?: '—',
+                'lender' => $bank,
+                'application_ref' => $a->application_ref ?: '—',
+                'login_date' => optional($a->login_date)->format('d M Y') ?: '—',
+                'login_amt' => $this->money($amt),
+                'sanction_date' => $sanDate ? $sanDate->format('d M Y') : '—',
+                'sanction_amt' => $sanAmt > 0 ? $this->money($sanAmt) : '—',
+                'disb_date' => $disbDate ? Carbon::parse($disbDate)->format('d M Y') : '—',
+                'disb_amt' => $disbAmt > 0 ? $this->money($disbAmt) : '—',
+                'status' => $status,
+                'banker' => $a->banker_name ?: '—',
+                '_link' => $case ? route('goal.cases.show', $case) : '#',
+            ];
+        })->take(500)->values()->all();
+
+        $count = fn (array $sts) => array_sum(array_map(fn ($s) => (int) ($byStatus[$s] ?? 0), $sts));
+        arsort($byBank);
+        $bankLabels = array_slice(array_keys($byBank), 0, 10);
+
+        return [
+            'kpis' => [
+                ['label' => 'Total Logins', 'value' => number_format($apps->count()), 'tone' => 'blue'],
+                ['label' => 'Sanctioned', 'value' => number_format($count(['Sanctioned'])), 'tone' => 'purple'],
+                ['label' => 'Disbursed', 'value' => number_format($count(['Disbursed'])), 'tone' => 'green'],
+                ['label' => 'Completed', 'value' => number_format($count(['Completed'])), 'tone' => 'teal'],
+            ],
+            'charts' => [
+                [
+                    'id' => 'loginByBank',
+                    'type' => 'bar',
+                    'title' => 'Logins by Bank',
+                    'labels' => $bankLabels,
+                    'datasets' => [['label' => 'Logins', 'data' => array_map(fn ($b) => $byBank[$b], $bankLabels), 'backgroundColor' => '#4f46e5']],
+                ],
+                [
+                    'id' => 'loginByStatus',
+                    'type' => 'doughnut',
+                    'title' => 'Logins by Status',
+                    'labels' => array_keys($byStatus),
+                    'datasets' => [['data' => array_values($byStatus), 'backgroundColor' => $this->palette(count($byStatus))]],
+                ],
+            ],
+            'columns' => [
+                ['key' => 'case_ref', 'label' => 'Case ID', 'link' => true],
+                ['key' => 'customer', 'label' => 'Customer'],
+                ['key' => 'branch', 'label' => 'Branch'],
+                ['key' => 'source', 'label' => 'Source'],
+                ['key' => 'product', 'label' => 'Product'],
+                ['key' => 'lender', 'label' => 'Bank / Lender'],
+                ['key' => 'banker', 'label' => 'Banker'],
+                ['key' => 'application_ref', 'label' => 'Login ID'],
+                ['key' => 'login_date', 'label' => 'Login Date'],
+                ['key' => 'login_amt', 'label' => 'Login Amount', 'align' => 'right'],
+                ['key' => 'sanction_date', 'label' => 'Sanction Date'],
+                ['key' => 'sanction_amt', 'label' => 'Sanction Amount', 'align' => 'right'],
+                ['key' => 'disb_date', 'label' => 'Disbursed Date'],
+                ['key' => 'disb_amt', 'label' => 'Disbursed Amount', 'align' => 'right'],
+                ['key' => 'status', 'label' => 'Status', 'badge' => true],
+            ],
+            'rows' => $rows,
+            'search_keys' => ['case_ref', 'customer', 'branch', 'source', 'lender', 'application_ref', 'status'],
+            'link_key' => '_link',
+            'totals' => [
+                'login_amt' => $this->money($totalAmt),
+                'sanction_amt' => $this->money($totalSanAmt),
+                'disb_amt' => $this->money($totalDisbAmt),
+            ],
         ];
     }
 
     protected function payinPending(User $user, array $scopeIds, array $range, array $filters): array
     {
-        $isBm = ! $user->isSuperAdmin() && ((int) ($user->crm_role_type ?? -1) === 8 || app(GoalDashboardService::class)->resolveRoleKey($user) === 'bm');
         $disbs = GoalDisbursement::query()
             ->with(['loanCase.orgUnit', 'loanCase.owner:id,name', 'loanCase.lead:id,source', 'application', 'accountsItem.payinReceipts', 'revenueEntry'])
             ->whereBetween('disbursed_on', [$range['start'], $range['end']])
@@ -966,10 +1200,7 @@ class GoalMisReportService
             ->latest('disbursed_on')
             ->limit(2000)
             ->get()
-            ->filter(function ($d) use ($isBm) {
-                if ($isBm && $d->loanCase && $d->loanCase->isVrmSource()) {
-                    return false;
-                }
+            ->filter(function ($d) {
                 return ($d->accountsItem?->payin_status ?? 'Pending') !== 'Completed';
             })
             ->values();

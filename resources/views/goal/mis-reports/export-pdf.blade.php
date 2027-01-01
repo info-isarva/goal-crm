@@ -125,54 +125,20 @@
 
     <table class="meta-box">
         <tr>
-            <td width="34%">
+            <td width="50%">
                 <div class="meta-label">Period</div>
                 <div class="meta-value">{{ $report['period_label'] ?? '—' }}</div>
             </td>
-            <td width="22%">
+            <td width="25%">
                 <div class="meta-label">Financial Year</div>
                 <div class="meta-value">{{ !empty($report['fy']) ? $report['fy'] : 'Current' }}</div>
             </td>
-            <td width="22%">
-                <div class="meta-label">Category</div>
-                <div class="meta-value">{{ ucfirst((string) ($report['group'] ?? 'Report')) }}</div>
-            </td>
-            <td width="22%">
+            <td width="25%">
                 <div class="meta-label">Records</div>
                 <div class="meta-value">{{ number_format(count($report['rows'] ?? [])) }}</div>
             </td>
         </tr>
-        <tr>
-            <td colspan="4" style="border-top:1px solid #e2e8f0">
-                <div class="meta-label">Description</div>
-                <div class="meta-value" style="font-weight:600;color:#334155">{{ $report['description'] ?? '' }}</div>
-            </td>
-        </tr>
     </table>
-
-    <div class="section-title">KPI Summary</div>
-    @forelse($kpiChunks as $chunk)
-        <table class="kpi-wrap">
-            <tr>
-                @foreach($chunk as $kpi)
-                    @php
-                        $tone = $kpi['tone'] ?? 'slate';
-                        $colors = $toneMap[$tone] ?? $toneMap['slate'];
-                    @endphp
-                    <td class="kpi-card" width="{{ round(100 / max(count($chunk), 1)) }}%">
-                        <div class="kpi-label">{{ $kpi['label'] ?? '' }}</div>
-                        <div class="kpi-value">{{ $kpi['value'] ?? '—' }}</div>
-                        <div class="kpi-bar" style="background:{{ $colors[1] }}"></div>
-                    </td>
-                @endforeach
-                @for($i = count($chunk); $i < 4; $i++)
-                    <td width="{{ round(100 / 4) }}%"></td>
-                @endfor
-            </tr>
-        </table>
-    @empty
-        <div class="empty">No KPI data for this report.</div>
-    @endforelse
 
     <div class="section-title">Detailed Records</div>
     <table class="data-table">

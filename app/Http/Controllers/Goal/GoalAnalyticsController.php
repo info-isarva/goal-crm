@@ -237,21 +237,9 @@ class GoalAnalyticsController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
-        if (in_array($roleKey, ['pms', 'accounts'], true)
-            && ! $user->hasCrmPermission('mis_reports_guard')
-            && ! $user->isSuperAdmin()) {
+        // Report Permission grid (Super Admin) or the built-in rule decides.
+        if (! app(\App\Services\Goal\GoalMisReportService::class)->canUseMis($user)) {
             abort(403, 'MIS Reports are not available for this role.');
-        }
-
-        $can = $user->isSuperAdmin()
-            || $user->hasCrmPermission('mis_reports_guard')
-            || $user->hasCrmPermission('view_targets_guard')
-            || $user->hasCrmPermission('manage_targets_guard')
-            || $user->hasCrmPermission('branch_mis_guard')
-            || ($user->hasCrmPermission('revenue_ledger_guard') && ! in_array($roleKey, ['pms', 'accounts'], true));
-        if (! $can) {
-            abort(403, 'Unauthorized action.');
         }
     }
 

@@ -209,9 +209,17 @@ class FinancialYearService
             [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
         }
 
-        // Dates outside selected FY → snap back to that FY (fixes FY vs date mismatch).
-        if ($from->lt($fyFrom) || $to->gt($fyTo) || $to->lt($fyFrom) || $from->gt($fyTo)) {
-            return $defaults;
+        // Dates outside the selected FY: the picked dates win, and the FY follows
+        // the start date (previously the dates were reset to the whole FY).
+        if ($from->lt($fyFrom) || $from->gt($fyTo)) {
+            $fy = FinancialYear::query()
+                ->orderByDesc('from_date')
+                ->get()
+                ->first(function (FinancialYear $row) use ($from) {
+                    [$rf, $rt] = $this->range($row);
+
+                    return $from->betweenIncluded($rf, $rt);
+                }) ?? $fy;
         }
 
         return [

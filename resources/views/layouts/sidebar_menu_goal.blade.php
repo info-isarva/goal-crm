@@ -110,7 +110,7 @@
 </li>
 @endif
 {{-- PMS/Accounts: never show MIS/Scheduled. Other roles: explicit guard, super, or PerfFin. --}}
-@if(! $hideMisScheduledNav && ($can('mis_reports_guard') || $isSuper || $canPerfFin))
+@if(auth()->user() && app(\App\Services\Goal\GoalMisReportService::class)->canUseMis(auth()->user()))
 <li class="nav-item">
     <a class="nav-link {{ request()->routeIs('goal.mis-reports', 'goal.mis-reports.*') ? 'active' : '' }}" href="{{ route('goal.mis-reports') }}">
         <i class="bi bi-file-earmark-bar-graph"></i> <span class="nav-label">MIS Reports</span>

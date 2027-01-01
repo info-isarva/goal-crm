@@ -315,6 +315,8 @@ Route::middleware(['auth', 'compliance.consent'])->group(function () {
     // Setting Permission (Super Admin): which roles see each Settings hub item
     Route::get('/setting-permission', [\App\Http\Controllers\SettingPermissionController::class, 'edit'])->name('settings_permission.edit');
     Route::post('/setting-permission', [\App\Http\Controllers\SettingPermissionController::class, 'update'])->name('settings_permission.update');
+    Route::get('/report-permission', [\App\Http\Controllers\ReportPermissionController::class, 'edit'])->name('report_permission.edit');
+    Route::post('/report-permission', [\App\Http\Controllers\ReportPermissionController::class, 'update'])->name('report_permission.update');
 
     Route::get('/goal-commercial-rates', [\App\Http\Controllers\GoalCommercialRatesSettingController::class, 'edit'])->name('goal_commercial_rates.settings.edit');
     Route::post('/goal-commercial-rates', [\App\Http\Controllers\GoalCommercialRatesSettingController::class, 'update'])->name('goal_commercial_rates.settings.update');

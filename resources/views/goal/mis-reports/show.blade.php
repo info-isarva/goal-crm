@@ -3,6 +3,10 @@
 @php
     $f = $filters ?? ($report['filters'] ?? []);
     $opts = $filterOptions ?? [];
+    // Branch-level roles (BM and below) work inside one branch: no Region / Cluster / Branch filters.
+    $misUser = $user ?? auth()->user();
+    $hideOrgFilters = $misUser && ! $misUser->isSuperAdmin()
+        && in_array(app(\App\Services\Goal\GoalDashboardService::class)->resolveRoleKey($misUser), ['bm', 'vrm', 'jsm', 'sm', 'ssm'], true);
     $key = $report['key'] ?? 'branch_mis';
     $columns = $report['columns'] ?? [];
     $rows = $report['rows'] ?? [];
@@ -20,6 +24,7 @@
         'branch' => $f['branch'] ?? null,
         'product' => $f['product'] ?? null,
         'owner' => $f['owner'] ?? null,
+        'login_status' => $f['login_status'] ?? null,
     ], fn ($v) => $v !== null && $v !== '');
     $kpiTone = [
         'blue' => 't-blue', 'teal' => 't-teal', 'amber' => 't-amber', 'green' => 't-green',
@@ -36,6 +41,7 @@
         'visit_followup' => 'bi-geo-alt-fill',
         'exception_report' => 'bi-exclamation-octagon-fill',
         'case_summary' => 'bi-folder2-open',
+        'login_cases' => 'bi-box-arrow-in-right',
         'disbursement_summary' => 'bi-cash-stack',
         'revenue_ledger' => 'bi-receipt',
         'payout_ageing' => 'bi-clock-history',
@@ -293,18 +299,22 @@
 .mis-show .ms-alert{margin-bottom:.75rem;padding:12px 14px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:.86rem;font-weight:600}
 
 .mis-show .ms-dl-drop{position:relative}
-.mis-show .ms-export-menu{
-    min-width:230px;padding:.45rem 0;border-radius:12px;border:1px solid #e2e8f0;
-    box-shadow:0 12px 28px rgba(15,23,42,.12)
+/* Download menu: tw-ui.js moves open dropdowns to <body>, so these rules must not
+   depend on .mis-show, and must sit above the filter bar's Select2 boxes (z 10050). */
+.ms-export-menu{
+    min-width:230px;padding:.45rem 0 !important;border-radius:12px;border:1px solid #e2e8f0;background:#fff;
+    box-shadow:0 12px 28px rgba(15,23,42,.12);z-index:10060 !important
 }
-.mis-show .ms-export-menu .dropdown-header{
-    font-size:.68rem;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;padding:.4rem 1rem .15rem
+.ms-export-menu .dropdown-header{
+    font-size:.68rem;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;padding:.4rem 1rem .15rem;margin:0
 }
-.mis-show .ms-export-menu .dropdown-item{
-    display:flex;align-items:flex-start;gap:10px;padding:.65rem 1rem;font-size:.84rem;font-weight:600;min-height:44px
+.ms-export-menu .dropdown-item{
+    display:flex !important;align-items:flex-start;gap:10px;padding:.6rem 1rem;font-size:.84rem;font-weight:600;color:#0f172a;border-radius:0
 }
-.mis-show .ms-export-menu .dropdown-item i{font-size:1.1rem;margin-top:1px}
-.mis-show .ms-export-menu .dropdown-item .sub{display:block;font-size:.72rem;font-weight:500;color:#64748b;margin-top:1px}
+.ms-export-menu .dropdown-item:hover{background:#f1f5f9}
+.ms-export-menu .dropdown-item i{font-size:1.1rem;line-height:1.2;margin-top:1px}
+.ms-export-menu .ms-exp-text{display:flex;flex-direction:column;line-height:1.25}
+.ms-export-menu .ms-exp-text .sub{font-size:.72rem;font-weight:500;color:#64748b;margin-top:2px}
 
 @media (max-width:1200px){
     .mis-show .ms-filters{flex-wrap:wrap}
@@ -357,13 +367,13 @@
                     <li>
                         <a class="dropdown-item" href="{{ route('goal.mis-reports.export', array_merge($exportQs, ['report' => $key, 'format' => 'pdf'])) }}">
                             <i class="bi bi-file-earmark-pdf-fill text-danger"></i>
-                            <span>PDF<span class="sub">Print-ready</span></span>
+                            <span class="ms-exp-text">PDF<span class="sub">Print-ready</span></span>
                         </a>
                     </li>
                     <li>
                         <a class="dropdown-item" href="{{ route('goal.mis-reports.export', array_merge($exportQs, ['report' => $key, 'format' => 'xlsx'])) }}">
                             <i class="bi bi-file-earmark-excel-fill text-success"></i>
-                            <span>Excel <span class="sub">Analysis</span></span>
+                            <span class="ms-exp-text">Excel<span class="sub">Analysis</span></span>
                         </a>
                     </li>
                 </ul>
@@ -403,6 +413,7 @@
             <input type="hidden" name="date_from" id="msDateFrom" value="{{ $f['date_from'] ?? '' }}">
             <input type="hidden" name="date_to" id="msDateTo" value="{{ $f['date_to'] ?? '' }}">
         </div>
+        @unless($hideOrgFilters)
         <div class="ms-f-region">
             <label for="msRegion">Region</label>
             <select name="region" id="msRegion" class="form-select">
@@ -430,6 +441,7 @@
                 @endforeach
             </select>
         </div>
+        @endunless
         <div class="ms-f-product">
             <label for="msProduct">Product</label>
             <select name="product" id="msProduct" class="form-select">
@@ -440,6 +452,16 @@
                 @endforeach
             </select>
         </div>
+        @if($key === 'login_cases')
+        <div class="ms-f-product">
+            <label for="msLoginStatus">Status</label>
+            <select name="login_status" id="msLoginStatus" class="form-select">
+                @foreach(['' => 'All Cases', 'login' => 'Login Cases', 'sanctioned' => 'Sanctioned Cases', 'disbursed' => 'Disbursed Cases', 'completed' => 'Completed Cases'] as $lsVal => $lsLabel)
+                    <option value="{{ $lsVal }}" @selected((string) ($f['login_status'] ?? '') === $lsVal)>{{ $lsLabel }}</option>
+                @endforeach
+            </select>
+        </div>
+        @endif
         <div class="ms-filter-actions">
             <label aria-hidden="true">&nbsp;</label>
             <div class="ms-filter-actions-row">
@@ -665,7 +687,7 @@
                                         <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-weight:700;font-size:.74rem;{{ $diffStyle }}">{{ $val }}</span>
                                     @elseif($ck === 'disb_payin_amt')
                                         <span style="color:#4f46e5;font-weight:700;">{{ $val }}</span>
-                                    @elseif($ck === 'actual_payin_amt')
+                                    @elseif($ck === 'actual_payin_amt' || $ck === 'actual_payin_gst_amt')
                                         <span style="color:#059669;font-weight:700;">{{ $val }}</span>
                                     @elseif($ck === 'payout_amt')
                                         <span style="color:#d97706;font-weight:700;">{{ $val }}</span>

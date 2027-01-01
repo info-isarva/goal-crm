@@ -28,6 +28,7 @@ class Company extends Model
         'goal_case_required_fields',
         'goal_commercial_rates',
         'settings_role_access',
+        'report_role_access',
         'expire_date',
     ];
 
@@ -42,6 +43,7 @@ class Company extends Model
         'goal_case_required_fields' => 'array',
         'goal_commercial_rates' => 'array',
         'settings_role_access' => 'array',
+        'report_role_access' => 'array',
         'expire_date' => 'date',
     ];
 
@@ -62,6 +64,27 @@ class Company extends Model
         $out = [];
         foreach ($map as $settingId => $roleIds) {
             $out[(string) $settingId] = array_values(array_unique(array_map('intval', (array) $roleIds)));
+        }
+
+        return $out;
+    }
+
+    /**
+     * Report Permission grid: MIS report key => role ids allowed to open it.
+     * Null = the grid was never saved (built-in report rules apply).
+     *
+     * @return array<string, array<int, int>>|null
+     */
+    public function reportRoleAccess(): ?array
+    {
+        $map = $this->report_role_access;
+        if (! is_array($map)) {
+            return null;
+        }
+
+        $out = [];
+        foreach ($map as $key => $roleIds) {
+            $out[(string) $key] = array_values(array_unique(array_map('intval', (array) $roleIds)));
         }
 
         return $out;

@@ -23,6 +23,7 @@ class GoalScheduledReport extends Model
         'visit_followup' => 'MIS — Visit & Follow-up',
         'exception_report' => 'MIS — Exception Report',
         'case_summary' => 'MIS — Case Summary',
+        'login_cases' => 'MIS — Status Report',
         'disbursement_summary' => 'MIS — Disbursement Summary',
         'revenue_ledger' => 'MIS — Revenue Ledger',
         'payout_ageing' => 'MIS — Payout Ageing',

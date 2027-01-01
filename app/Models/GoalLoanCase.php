@@ -153,6 +153,35 @@ class GoalLoanCase extends Model
     }
 
     /**
+     * Display label for the case source (same labels as the case page).
+     */
+    public function sourceLabel(): string
+    {
+        $cd = is_array($this->customer_details) ? $this->customer_details : [];
+        if (filled($cd['case_source_label'] ?? null)) {
+            return (string) $cd['case_source_label'];
+        }
+        $raw = ($cd['case_source'] ?? null) ?: (($cd['lead_source'] ?? null) ?: $this->lead?->source);
+        if (! filled($raw)) {
+            return '—';
+        }
+        $map = [
+            'direct_case' => 'Direct Source',
+            'direct_source' => 'Direct Source',
+            'connector_source' => 'Connector Source',
+            'distributor_source' => 'Distribution/Aggregator Source',
+            'vrm' => 'VRM Calling',
+            'vrm_calling' => 'VRM Calling',
+            'walk_in' => 'Walk-in',
+            'referral' => 'Referral',
+            'partner' => 'Partner',
+            'digital' => 'Digital',
+        ];
+
+        return $map[strtolower((string) $raw)] ?? \Illuminate\Support\Str::title(str_replace('_', ' ', (string) $raw));
+    }
+
+    /**
      * Whether this loan case is a Direct Source case (no external payout applicable).
      */
     public function isDirectSource(): bool

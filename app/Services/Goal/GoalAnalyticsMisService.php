@@ -1397,6 +1397,19 @@ class GoalAnalyticsMisService
                 'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'loan_processing', 'format' => 'xlsx'])),
             ],
             [
+                'key' => 'login_cases',
+                'name' => 'Status Report',
+                'group' => 'operational',
+                'category' => 'Operational',
+                'description' => 'Bank logins in the period with bank, application ref, login amount and current status.',
+                'icon' => 'bi-box-arrow-in-right',
+                'tone' => 'blue',
+                'period' => $period,
+                'scope' => 'Role scoped',
+                'view' => route('goal.mis-reports.show', array_merge($qs, ['report' => 'login_cases'])),
+                'export' => route('goal.mis-reports.export', array_merge($qs, ['report' => 'login_cases', 'format' => 'xlsx'])),
+            ],
+            [
                 'key' => 'visit_followup',
                 'name' => 'Visit & Follow-up Report',
                 'group' => 'operational',
@@ -1574,6 +1587,7 @@ class GoalAnalyticsMisService
             'completed_cases' => ['branch_cases', 'Branch & Case MIS'],
             'case_summary' => ['branch_cases', 'Branch & Case MIS'],
             'loan_processing' => ['branch_cases', 'Branch & Case MIS'],
+            'login_cases' => ['branch_cases', 'Branch & Case MIS'],
             'lead_performance' => ['leads_activity', 'Leads & Activity'],
             'visit_followup' => ['leads_activity', 'Leads & Activity'],
             'exception_report' => ['leads_activity', 'Leads & Activity'],
@@ -1596,8 +1610,13 @@ class GoalAnalyticsMisService
         }
         unset($item);
 
-        // Sales (SSM/SM/JSM): own pipeline + target only — hide finance/mgmt roll-ups.
-        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true) && (! $user || ! $user->isSuperAdmin())) {
+        // Only reports this user may open (Report Permission grid or built-in rule).
+        if ($user) {
+            $allowed = array_keys(app(GoalMisReportService::class)->catalogForUser($user));
+
+            return array_values(array_filter($all, fn ($r) => in_array($r['key'], $allowed, true)));
+        }
+        if (in_array($roleKey, ['sm', 'jsm', 'ssm'], true)) {
             $allowed = GoalMisReportService::SALES_REPORT_KEYS;
 
             return array_values(array_filter($all, fn ($r) => in_array($r['key'], $allowed, true)));

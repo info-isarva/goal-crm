@@ -13,6 +13,9 @@ use Throwable;
 
 class GoalMisReportController extends Controller
 {
+    /** Row index (0-based) of the export totals row, styled bold in Excel. */
+    protected ?int $xlsxTotalRowIndex = null;
+
     public function __construct(
         protected GoalMisReportService $reports,
         protected GoalAnalyticsMisService $analytics
@@ -119,11 +122,7 @@ class GoalMisReportController extends Controller
             $rows[] = ['Generated For', $user->name];
             $rows[] = ['Scope', $report['scope_label'] ?? '—'];
             $rows[] = ['Period', $report['period_label'] ?? ''];
-            $rows[] = [];
-            $rows[] = ['KPI', 'Value'];
-            foreach (($report['kpis'] ?? []) as $kpi) {
-                $rows[] = [$kpi['label'] ?? '', $kpi['value'] ?? ''];
-            }
+            // KPI summary is shown on screen / PDF only — not in Excel/CSV exports.
             $rows[] = [];
         }
 
@@ -142,6 +141,23 @@ class GoalMisReportController extends Controller
                 $line[] = $row[$key] ?? '';
             }
             $rows[] = $line;
+        }
+
+        // Optional totals row (e.g. Pay-in Comparison): "Total" in the first column.
+        $totals = $report['totals'] ?? [];
+        if ($totals !== [] && ($report['rows'] ?? []) !== []) {
+            $line = [];
+            $first = true;
+            foreach ($columns as $col) {
+                $key = $col['key'] ?? '';
+                if ($key === '' || str_starts_with($key, '_')) {
+                    continue;
+                }
+                $line[] = $totals[$key] ?? ($first ? 'Total' : '');
+                $first = false;
+            }
+            $rows[] = $line;
+            $this->xlsxTotalRowIndex = count($rows) - 1;
         }
 
         return $rows;
@@ -168,6 +184,7 @@ class GoalMisReportController extends Controller
             // Identify section headers: row 1 is banner, 'KPI' row is KPI table header,
             // and the first row after the second blank row is the main report table header.
             $blankCount = 0;
+            $hasKpi = collect($rows)->contains(fn ($r) => ($r[0] ?? null) === 'KPI');
             $inKpiTable = false;
             $inMainTable = false;
             $mainDataIdx = 0;
@@ -220,7 +237,7 @@ class GoalMisReportController extends Controller
                 }
 
                 // KPI section (between 1st and 2nd blank line)
-                if (! $plain && $blankCount === 1) {
+                if (! $plain && $hasKpi && $blankCount === 1) {
                     $isHdr = ! $inKpiTable;
                     $inKpiTable = true;
                     $ht = $isHdr ? 23 : 20;
@@ -245,6 +262,9 @@ class GoalMisReportController extends Controller
                 }
                 $ht = $isHdr ? 24 : 20;
                 $rowStyle = $isHdr ? 4 : (($mainDataIdx % 2 === 0) ? 6 : 5);
+                if ($this->xlsxTotalRowIndex !== null && $rIdx === $this->xlsxTotalRowIndex) {
+                    $rowStyle = 2; // bold, light grey — totals row
+                }
                 $sheet .= '<row r="'.$rowNum.'" ht="'.$ht.'" customHeight="1">';
                 foreach ($vals as $cIdx => $val) {
                     $str = (string) $val;
@@ -369,21 +389,9 @@ class GoalMisReportController extends Controller
             abort(403, 'Unauthorized action.');
         }
 
-        $roleKey = app(GoalDashboardService::class)->resolveRoleKey($user);
-        if (in_array($roleKey, ['pms', 'accounts'], true)
-            && ! $user->hasCrmPermission('mis_reports_guard')
-            && ! $user->isSuperAdmin()) {
+        // Report Permission grid (Super Admin) or the built-in rule decides.
+        if (! app(GoalMisReportService::class)->canUseMis($user)) {
             abort(403, 'MIS Reports are not available for this role.');
-        }
-
-        $can = $user->isSuperAdmin()
-            || $user->hasCrmPermission('mis_reports_guard')
-            || $user->hasCrmPermission('view_targets_guard')
-            || $user->hasCrmPermission('manage_targets_guard')
-            || $user->hasCrmPermission('branch_mis_guard')
-            || ($user->hasCrmPermission('revenue_ledger_guard') && ! in_array($roleKey, ['pms', 'accounts'], true));
-        if (! $can) {
-            abort(403, 'Unauthorized action.');
         }
     }
 
@@ -406,6 +414,7 @@ class GoalMisReportController extends Controller
             'owner' => request('owner'),
             'lead_source' => request('lead_source'),
             'lead_status' => request('lead_status'),
+            'login_status' => in_array(request('login_status'), ['login', 'sanctioned', 'disbursed', 'completed'], true) ? request('login_status') : '',
             'q' => (string) request('q', ''),
         ];
     }

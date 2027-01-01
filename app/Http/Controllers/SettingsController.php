@@ -88,7 +88,7 @@ class SettingsController extends Controller
     public static function builtInRoleAccess(iterable $roles): array
     {
         $self = new static();
-        $catalog = collect($self->settingsCatalog())->reject(fn ($i) => $i['id'] === 'settings_permission');
+        $catalog = collect($self->settingsCatalog())->reject(fn ($i) => in_array($i['id'], ['settings_permission', 'report_permission'], true));
         $out = [];
         foreach ($roles as $role) {
             $users = \App\Models\User::query()->where('crm_role_type', $role->id)->get();
@@ -115,7 +115,7 @@ class SettingsController extends Controller
     public static function permissionCatalog(): array
     {
         return collect((new static())->settingsCatalog())
-            ->reject(fn (array $item) => $item['id'] === 'settings_permission')
+            ->reject(fn (array $item) => in_array($item['id'], ['settings_permission', 'report_permission'], true))
             ->map(fn (array $item) => [
                 'id' => (string) $item['id'],
                 'name' => (string) $item['name'],
@@ -275,6 +275,16 @@ class SettingsController extends Controller
                 'icon' => 'bi-ui-checks',
                 'icon_color' => '#0f766e',
                 'route' => 'settings_permission.edit',
+                'admin_only' => true,
+            ],
+            [
+                'id' => 'report_permission',
+                'name' => 'Report Permission',
+                'description' => 'Choose which roles can see and open each MIS report.',
+                'category' => 'Users & Permissions',
+                'icon' => 'bi-file-earmark-lock',
+                'icon_color' => '#4f46e5',
+                'route' => 'report_permission.edit',
                 'admin_only' => true,
             ],
             [
@@ -532,6 +542,7 @@ class SettingsController extends Controller
             'social_ads.forms.edit' => 'Ad Form Settings',
             'permissions.index' => 'Permissions',
             'settings_permission.edit' => 'Setting Permission',
+            'report_permission.edit' => 'Report Permission',
             'roles.index' => 'Roles',
             'tax_rates.index' => 'Tax Rates',
             'product_categories.index' => 'Product Categories',
@@ -587,6 +598,7 @@ class SettingsController extends Controller
             'social_ads.',
             'permissions.',
             'settings_permission.',
+            'report_permission.',
             'roles.',
             'tax_rates.',
             'product_categories.',
